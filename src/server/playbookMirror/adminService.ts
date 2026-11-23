@@ -136,18 +136,38 @@ export async function publishedContext(db: AnyDb): Promise<PublishedContext | nu
   };
 }
 
+/**
+ * "Last synced" on the Product Playbook page: when the sheet was last found to match the published copy.
+ * An unchanged sheet creates no new copy, so the copy's own time (fetchedAt) stays old while the daily check keeps
+ * finding it current. When the last successful check ended on the published copy (the sheet was unchanged, or this
+ * copy was just published), that check's time is used. Otherwise (the sheet changed and the newer copy was held back,
+ * or an admin rolled back to an earlier copy) the published copy's own time.
+ */
+export function lastSyncedAt(
+  published: { snapshotId: number; fetchedAt: Date | string },
+  syncState: { lastSuccessAt: Date | null; lastSnapshotId: number | null } | undefined
+): Date {
+  const copyTime = new Date(published.fetchedAt);
+  if (!syncState?.lastSuccessAt || syncState.lastSnapshotId !== published.snapshotId) return copyTime;
+  const checkedAt = new Date(syncState.lastSuccessAt);
+  return checkedAt > copyTime ? checkedAt : copyTime;
+}
+
 export async function readMeta(db: AnyDb, now: Date = new Date()) {
   const ctx = await publishedContext(db);
   const repos = createRepositories(db);
-  const structure = await repos.playbookMirrorStructure.accepted("Health");
+  const [structure, syncState] = await Promise.all([repos.playbookMirrorStructure.accepted("Health"), repos.playbookMirrorSnapshots.getSyncState("Health")]);
   const plans = visiblePlans(structure.plans, ctx);
-  const fetchedAt = ctx ? new Date(ctx.fetchedAt) : null;
+  const syncedAt = ctx ? lastSyncedAt(ctx, syncState) : null;
   return {
     published: !!ctx,
     snapshotId: ctx?.snapshotId ?? null,
     publishedAt: ctx?.publishedAt ?? null,
+    /** When the published copy itself was read from the sheet. */
     playbookAsOf: ctx?.fetchedAt ?? null,
-    stale: fetchedAt ? now.getTime() - fetchedAt.getTime() > STALE_AFTER_MS : null,
+    /** Shown as "Last synced"; the "more than a day old" warning is based on it too. */
+    lastSyncedAt: syncedAt,
+    stale: syncedAt ? now.getTime() - syncedAt.getTime() > STALE_AFTER_MS : null,
     plans: plans.map((p) => ({ planKey: p.planKey, insurer: p.insurer, displayName: p.displayName, header: p.expectedHeader, status: p.status })),
     features: ctx
       ? structure.features

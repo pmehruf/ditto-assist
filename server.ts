@@ -7998,12 +7998,26 @@ app.post("/api/playbook-mirror/snapshots/:id/reject", requireAuth, async (req, r
 app.get("/api/playbook-mirror/read/meta", requireAuth, async (req, res) => {
   try {
     if (!(await requireFeatureAccess(req, res, "product_playbook", "Viewer", "Viewing the Product Playbook"))) return;
-    // Daily automatic update, started in the background (never delays or fails this request).
-    void maybeAutoUpdatePlaybook(getDb());
     return res.json(await readMeta(getDb()));
   } catch (err: any) {
     console.error("Playbook mirror: read meta failed:", err);
     return res.status(500).json({ error: `Failed to read the Playbook mirror: ${err.message}` });
+  }
+});
+
+// Daily automatic update (autoSync.ts). The Product Playbook page sends this once each time it opens and never waits
+// for the answer. The update runs INSIDE this request, which stays open until it has finished: Cloud Run gives the
+// app CPU only while it is answering a request, so an update left running after a response stalls. It takes no
+// input and does something only when an update is due (20 h after the last successful one, 1 h after a failed one,
+// one at a time) — the same update viewing the page has started since 23 Nov.
+app.post("/api/playbook-mirror/auto-update", requireAuth, async (req, res) => {
+  try {
+    if (!(await requireFeatureAccess(req, res, "product_playbook", "Viewer", "Viewing the Product Playbook"))) return;
+    await maybeAutoUpdatePlaybook(getDb());
+    return res.status(204).end();
+  } catch (err) {
+    console.error("Playbook mirror: automatic update request failed:", err);
+    return res.status(500).json({ error: "The automatic Playbook update failed." });
   }
 });
 

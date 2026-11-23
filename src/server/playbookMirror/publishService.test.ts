@@ -12,7 +12,7 @@ import { PlaybookMirrorStructureRepository } from "../db/repositories/playbookMi
 import { syncPlaybookMirror, type MirrorTextClient } from "./sync.js";
 import { proposeFromSnapshot } from "./structureService.js";
 import { publishSnapshot, rejectSnapshot, rollBackTo } from "./publishService.js";
-import { overview, readCellsFor, readMeta } from "./adminService.js";
+import { lastSyncedAt, overview, readCellsFor, readMeta } from "./adminService.js";
 import { SYNTHETIC_TABS, syntheticGrid, syntheticScan } from "./__fixtures__/syntheticSheet.js";
 
 const client = (grid: unknown, scan: unknown): MirrorTextClient => ({
@@ -117,5 +117,54 @@ describe("manual publishing, roll back, reject, status confirmation, read API (s
     expect(r.cells.find((x) => x.a1 === "D2")?.rawText).toBe("1) Heading\nDetail text and link");
     expect(r.cells.some((x) => /^A\d/.test(x.a1) || /^A\d/.test(x.readFrom))).toBe(false);
     expect(r.cells.some((x) => x.a1 === "D4")).toBe(false); // row 4 is hidden in the synthetic sheet
+  });
+
+  it("read API: \"Last synced\" (and the out-of-date warning) follow the daily check while the sheet is unchanged; the copy keeps its own time", async () => {
+    const HOUR = 60 * 60 * 1000;
+    const g = syntheticGrid();
+    (g.sheets[0].data[0].rowData[2].values[4] as any).userEnteredValue.stringValue = "-synced";
+    const publish = (id: number) => publishSnapshot(db, id, "auto (verified)");
+    const sync = (grid: unknown, at: Date) => syncPlaybookMirror({ tabs: SYNTHETIC_TABS, snapshots, structure, publish, trigger: "auto", getClient: async () => client(grid, syntheticScan()), now: () => at });
+    const first = await sync(g, new Date());
+    expect(first.status).toBe("published");
+    const copyTime = (await snapshots.get(first.snapshotId!))!.fetchedAt;
+
+    // Three days later the daily check finds the sheet unchanged: no new copy, but "Last synced" moves on.
+    const checked = new Date(copyTime.getTime() + 72 * HOUR);
+    expect(await sync(g, checked)).toMatchObject({ skipped: true, snapshotId: first.snapshotId });
+    const meta = await readMeta(db, new Date(checked.getTime() + HOUR));
+    expect(meta).toMatchObject({ snapshotId: first.snapshotId, lastSyncedAt: checked, playbookAsOf: copyTime, stale: false });
+    expect((await readMeta(db, new Date(checked.getTime() + 25 * HOUR))).stale).toBe(true); // no successful check for a day
+
+    // Then the sheet's layout changes and the new copy is held back: advisors still see the old copy, which is no
+    // longer current, so its own time is shown (and it counts as out of date).
+    const renamed = syntheticGrid();
+    (renamed.sheets[0].data[0].rowData[0].values[4] as any).userEnteredValue.stringValue = "Plan Beta (renamed)";
+    const heldAt = new Date(checked.getTime() + 2 * HOUR);
+    expect(await sync(renamed, heldAt)).toMatchObject({ status: "rejected" });
+    expect(await readMeta(db, new Date(heldAt.getTime() + HOUR))).toMatchObject({ snapshotId: first.snapshotId, lastSyncedAt: copyTime, playbookAsOf: copyTime, stale: true });
+  });
+});
+
+describe("lastSyncedAt (the Product Playbook page's \"Last synced\")", () => {
+  const copy = { snapshotId: 7, fetchedAt: new Date("2026-11-07T10:00:00Z") };
+  const checkedAt = new Date("2026-11-24T06:30:00Z");
+
+  it("is the last successful check's time when that check ended on the published copy", () => {
+    expect(lastSyncedAt(copy, { lastSuccessAt: checkedAt, lastSnapshotId: 7 })).toEqual(checkedAt);
+  });
+
+  it("is the copy's own time when the last check ended on another copy (held back, or rolled back from) or never succeeded", () => {
+    expect(lastSyncedAt(copy, { lastSuccessAt: checkedAt, lastSnapshotId: 8 })).toEqual(copy.fetchedAt);
+    expect(lastSyncedAt(copy, { lastSuccessAt: null, lastSnapshotId: null })).toEqual(copy.fetchedAt);
+    expect(lastSyncedAt(copy, undefined)).toEqual(copy.fetchedAt);
+  });
+
+  it("is never older than the copy itself (clock differences)", () => {
+    expect(lastSyncedAt(copy, { lastSuccessAt: new Date("2026-11-07T09:59:58Z"), lastSnapshotId: 7 })).toEqual(copy.fetchedAt);
+  });
+
+  it("accepts the copy's time as text, as some database drivers return it", () => {
+    expect(lastSyncedAt({ snapshotId: 7, fetchedAt: "2026-11-07T10:00:00.000Z" }, undefined)).toEqual(copy.fetchedAt);
   });
 });

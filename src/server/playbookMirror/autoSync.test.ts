@@ -3,6 +3,8 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
+import fs from "fs";
+import path from "path";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 // Stand-ins for the database, the Google client and the sync itself: these tests cover only when the daily update
@@ -132,5 +134,45 @@ describe("maybeAutoUpdatePlaybook", () => {
     fake.syncImpl = null;
     await maybeAutoUpdatePlaybook(db, NOW); // the guard is released afterwards
     expect(fake.syncCalls).toHaveLength(2);
+  });
+
+  it("resolves only once the whole update, publishing included, has finished (so the request waiting for it keeps the app running)", async () => {
+    ready();
+    let release!: () => void;
+    const googleAnswers = new Promise<void>((resolve) => { release = resolve; });
+    fake.syncImpl = async () => {
+      await googleAnswers;
+      await fake.syncCalls[0].publish(7);
+      return { ok: true };
+    };
+    let finished = false;
+    const run = maybeAutoUpdatePlaybook(db, NOW).then(() => { finished = true; });
+    await vi.waitFor(() => expect(fake.syncCalls).toHaveLength(1));
+    await new Promise((resolve) => setTimeout(resolve, 20));
+    expect(finished).toBe(false); // still waiting for the update
+    release();
+    await run;
+    expect(finished).toBe(true);
+    expect(fake.publishCalls).toHaveLength(1); // published before it resolved
+  });
+});
+
+describe("where the automatic update runs", () => {
+  const read = (file: string) => fs.readFileSync(path.join(__dirname, file), "utf8").replace(/\r\n/g, "\n");
+
+  it("the server runs it only inside POST /api/playbook-mirror/auto-update, waiting for it — never in the background", () => {
+    const server = read("../../../server.ts");
+    const calls = [...server.matchAll(/^.*maybeAutoUpdatePlaybook\(.*$/gm)].map((m) => m[0].trim());
+    expect(calls).toEqual(["await maybeAutoUpdatePlaybook(getDb());"]);
+    const route = server.slice(server.indexOf('app.post("/api/playbook-mirror/auto-update"'));
+    expect(route.startsWith("app.post(")).toBe(true);
+    expect(route.indexOf("await maybeAutoUpdatePlaybook(getDb());")).toBeLessThan(route.indexOf("\n});"));
+  });
+
+  it("the Playbook page asks for it in the background, without waiting for it or showing its outcome", () => {
+    const page = read("../../pages/PlaybookPage.tsx");
+    expect(page.match(/\/api\/playbook-mirror\/auto-update/g)).toHaveLength(1);
+    expect(page).toMatch(/fetch\("\/api\/playbook-mirror\/auto-update", \{ method: "POST"[^}]*\}\)\.catch\(\(\) => \{\}\)/);
+    expect(page).not.toMatch(/await fetch\("\/api\/playbook-mirror\/auto-update"/);
   });
 });
