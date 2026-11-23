@@ -1,0 +1,309 @@
+[withStagingDb] STAGING database ep-billowing-tree-aozzcai1-pooler.c-2.ap-southeast-1.aws.neon.tech — running scripts/onboardPlan.ts care-heart
+◇ injected env (0) from .env // tip: ⌘ enable debugging { debug: true }
+Database: ep-billowing-tree-aozzcai1-pooler.c-2.ap-southeast-1.aws.neon.tech
+Plan: Care Heart (Care Health Insurance)
+Mode: dry run (nothing is written) | plan-only rules: ON
+
+== Owner decisions this run uses ==
+  - Catch-all: question III (hospitalised / investigation / medication / treatment / surgery); the repeated eye / ear / nose / throat row is dropped
+  Confirmed by the owner: NO (dry run only)
+
+== Care Heart (Care Health Insurance) — 16 questions ==
+  2      [Specific] Does any person(s) to be insured have undergone any procedure or surgery for any cardiac ailment?
+  1.1    [Specific] Cancer,Tumor,Polyp or Cyst
+  1.2    [Specific] HIV/SLE/ Arthritis/ Scleroderma / Psoriasis/ bleeding or clotting disorders or any other diseases of Blood, Bone marrow/ Immunity or Skin
+  1.3    [Specific] Asthma / Tuberculosis / COPD/ Pleural effusion / Bronchitis / Emphysema or any other disease of Lungs, Pleura and airway or Respiratory disease
+  1.4    [Specific] Thyroid disease/ Cushing's disease/ Parathyroid Disease/ Addison's disease / Pituitary tumor/ disease or any other disorder of Endocrine system
+  1.5    [Specific] Kidney stone/Renal Failure/ Dialysis/ Chronic Kidney Disease/ Prostate Disease or any other disease of Kidney, Urinary Tract or reproductive organs
+  1.6    [Specific] Cirrhosis/Hepatitis/Wilson disease/Pancreatitis/Liver, Crohn disease/Ulcerative Colitis/Piles/Gall bladder,Stomach/Intestine/Digestive system disease
+  1.7    [Specific] Stroke/Paralysis/TransientIschemicAttack/MultipleSclerosis/Epilepsy /Mental-Psychiatricillness/Parkinson/Alzeihmer/Depression /Dementia/NervousSystem
+  1.8    [Specific] Motor Neuron Disease/ Muscular dystrophies/ Myasthenia Gravis or any other disease of Neuromuscular system muscles and/or nervous system
+  1.9    [Specific] Are you or anyone of your family member 1st blood relationship suffering from any of the following conditions: Downs Syndrome/Turners Syndrome/Sickle Cell An...
+  1.10   [Specific] Disease or disorder of eye, ear, nose or throat except any sight related problems corrected by prescription lenses
+  I      [Umbrella] Have you been advised for any other/repeat procedure or admission?
+  II     [Specific] Diabetes Mellitus / High Blood Sugar / Diabetes on Insulin or medication
+  III    [Catch-all] Has any of the Proposed to be Insured been hospitalized/recommended to take investigation/medication or has been under any prolonged treatment/undergone surg...
+  IV     [Specific] Have you ever been diagnosed for any cardiac ailment /disorder?
+  V      [Specific] Hypertension / High Blood Pressure/ High Cholesterol
+
+== Category map: 22 categories have a question of their own; the other 16 go to the catch-all ==
+  acute_infection          -> catch-all a shared rule sends acute infections to the catch-all
+  acute_trauma             -> catch-all a shared rule sends injuries to the catch-all
+  allergy                  -> catch-all no allergy question
+  ambiguous_symptom        -> catch-all symptoms go to the catch-all
+  autoimmune               -> 1.2       '... any other diseases of ... Immunity' (SLE, arthritis, scleroderma and psoriasis are named)
+  benign_growth            -> 1.1       'Cancer, Tumor, Polyp or Cyst'
+  blood                    -> 1.2       '... bleeding or clotting disorders or any other diseases of Blood, Bone marrow'
+  covid                    -> catch-all no Covid question
+  diabetes                 -> II        the whole category is diabetes
+  digestive                -> 1.6       '... Stomach / Intestine / Digestive system disease'
+  endocrine                -> 1.4       '... any other disorder of Endocrine system'
+  ent                      -> 1.10      'Disease or disorder of eye, ear, nose or throat'
+  eosinophilia_finding     -> catch-all a blood-test finding
+  eye                      -> 1.10      'Disease or disorder of eye ...' (sight problems corrected by glasses are excluded and mapped one by one)
+  eyeEnt                   -> 1.10      'Disease or disorder of eye, ear, nose or throat'
+  genetic                  -> catch-all no general birth-defect question; the conditions question 1.9 names, and heart defects, are mapped one by one
+  gynecomastia             -> catch-all no question
+  heart                    -> IV        'Have you ever been diagnosed for any cardiac ailment / disorder?'; heart procedures are mapped one by one to Q2
+  hiv                      -> catch-all HIV is named in question 1.2 and mapped one by one; other sexually transmitted infections have no question
+  hypertension             -> V         'Hypertension / High Blood Pressure'
+  investigation_procedure  -> catch-all a test, not a diagnosis
+  kidney                   -> 1.5       '... any other disease of Kidney, Urinary Tract'
+  lifestyle                -> catch-all no lifestyle question here (the shared lifestyle rule answers it)
+  lipid                    -> V         'High Cholesterol' is named in question V
+  liver                    -> 1.6       'Cirrhosis / Hepatitis / Wilson disease / Pancreatitis / Liver'
+  musculoskeletal          -> catch-all no bone / joint question; arthritis (named in 1.2) is mapped one by one
+  natural_life_stage       -> catch-all not an ailment (the life-stage rule answers it)
+  neoplasm                 -> 1.1       'Cancer'
+  neuro                    -> 1.7       'Stroke / Paralysis / ... / Nervous System'; the neuromuscular diseases question 1.8 names are mapped one by one
+  neuro_mild               -> 1.7       Bell's palsy is a nerve disorder ('Nervous System')
+  psychiatric              -> 1.7       'Mental-Psychiatric illness / Depression'
+  reproductive             -> 1.5       '... or reproductive organs'
+  respiratory              -> 1.3       '... any other disease of Lungs, Pleura and airway or Respiratory disease'
+  sarcoidosis              -> 1.3       sarcoidosis mostly affects the lungs (as on Optima Secure)
+  skin                     -> 1.2       '... any other diseases of ... Skin'
+  vascular_fallback        -> catch-all no vein question
+  sleep                    -> catch-all no sleep question; sleep apnoea is mapped to 1.3 (an airway disorder)
+  gestational              -> catch-all holds only pre-eclampsia
+
+== Plan-specific PED mappings: 188 to write (188 named + 0 protective), 656 skipped because shared routing already lands on the right question ==
+  2      Heart transplant
+  1.1    Glioma, Mesothelioma, Neuroblastoma, Retinoblastoma, Fibroid, Fibroma, Uterine myoma, Liver cyst, Ovarian cyst, Bartholin cyst, Testicular cyst, Sebaceous cyst, Pilonidal cyst
+  1.2    Acquired Immunodeficiency Syndrome, Osteoarthritis, Gout, Septic arthritis, Reactive arthritis, Psoriatic arthritis, Rheumatism, Bullous pemphigoid, Pemphigus vulgaris, Common variable immunodeficiency, Selective iga deficiency, Hypogammaglobulinaemia, Complement deficiency, Antiphospholipid syndrome, Factor v leiden deficiency, Disseminated intravascular coagulation, Spherocytosis, Agranulocytosis, Thrombocythaemia, Acne vulgaris, Lichen planus, Impetigo, Folliculitis, Furuncle, Erysipelas, Stevens-johnson syndrome, Lupus nephritis
+  1.3    Asbestosis, Silicosis, Pneumoconiosis, Hypersensitivity pneumonitis, Pleural empyema, Pleuritis, Haemothorax, Cystic fibrosis lungs, Alpha-1 antitrypsin deficiency, Lung disorder
+  1.4    Conn's syndrome, Primary hyperaldosteronism, Thyroiditis, Congenital Hypothyroidism
+  1.5    Iga nephropathy, Fsgs, Membranous nephropathy, Nephritic syndrome, Overactive bladder, Enlarged Prostate, Prostataomegaly, Kidney ailment, Renal artery stenosis, Pelvic inflammatory disease, Congenital Solitary Kidney, Renal Agenesis, Bladder Exstrophy, Diabetic nephropathy, Dysfunctional Uterine Bleeding
+  1.6    Primary biliary cholangitis, Primary sclerosing cholangitis, Wilson's disease, Hepatic encephalopathy, Cholestasis, Gallstones, Choledocholithiasis, Barrett's oesophagus, Oesophagitis, Gastroparesis, Intestinal obstruction, Helicobacter pylori infection, Digestive system ailment, Rectal prolapse, Pancreatic insufficiency, Gastro-Oesophageal Reflux Disease, Biliary Atresia
+  1.7    Huntington's disease, Hydrocephalus, Multiple system atrophy, Progressive supranuclear palsy, Syringomyelia, Subarachnoid haemorrhage, Cerebral venous thrombosis, Status epilepticus, Cluster headache, Tension headache, Restless legs syndrome, Tourette syndrome, Neuromyelitis optica, Traumatic brain injury, Poliomyelitis, Spina bifida, Congenital Hydrocephalus, Arnold-Chiari Malformation, Dandy-Walker Malformation, Microcephaly, Anencephaly, Encephalocele, Holoprosencephaly, Agoraphobia, Arfid, Brief psychotic disorder, Conversion disorder, Cyclothymia, Delusional disorder, Dysthymia, Schizoaffective disorder, Seasonal affective disorder, Somatisation disorder, Specific phobia, Alcohol use disorder, Alcoholism, Cannabis use disorder, Opioid dependence, Attention-Deficit/Hyperactivity Disorder, Normal pressure hydrocephalus, Spinocerebellar ataxia
+  1.8    Als, Muscular dystrophy, Spinal muscular atrophy, Spinal muscular atrophy SMA, Charcot Marie Tooth disease, Charcot-marie-tooth disease, Polymyositis, Dermatomyositis, Guillain-barré syndrome, Guillain-Barre syndrome, Guillain Barre syndrome, GBS, Chronic inflammatory demyelinating polyneuropathy
+  1.10   Cholesteatoma, Otosclerosis, Perforated eardrum, Throat disease, Nose disease, Amblyopia, Corneal dystrophy, Epiretinal membrane, Retinitis pigmentosa, Optic atrophy, Epistaxis, Septoplasty
+  III    Myopia, Hyperopia, Hypermetropia, Astigmatism, Presbyopia, Choanal Atresia, Craniosynostosis, DiGeorge Syndrome, Ehlers-Danlos Syndrome, Gastroschisis, Imperforate Anus, Omphalocele, Prune Belly Syndrome, Tracheoesophageal Fistula
+  IV     Congestive cardiac failure, Cardiac amyloidosis, Long qt syndrome, Wolff-parkinson-white syndrome, Mitral valve regurgitation, Nstemi, Stemi, Pulmonary hypertension, Aortic dissection, Congenital heart defect, ASD, Atrial septal defect, Ventricular septal defect, Coarctation of Aorta, Hypoplastic Left Heart Syndrome, Patent Ductus Arteriosus, Tetralogy of fallot, Total Anomalous Pulmonary Venous Return, Transposition of Great Arteries, Truncus Arteriosus
+  V      Malignant hypertension
+  Already correct without a mapping (not written): Angioplasty, Coronary stent, Stent, Coronary artery bypass, Bypass surgery, Pacemaker, Pacemaker implantation, ICD implantation, Implantable Cardioverter Defibrillator, Defibrillator, Valve replacement, Infective endocarditis, Supraventricular tachycardia, Tricuspid valve disease, Congenital heart disease, Mixed dyslipidaemia, Lipid disorder, Cancer, Adrenal cancer, Brain tumour, Carcinoid tumour, Gallbladder cancer, Leukemia, Lymphoma, Non-hodgkin's lymphoma, Mouth cancer, Nasopharyngeal cancer, Oesophageal cancer, Oral cancer, Tumor, Growth, Adenoma, Polyp, Papilloma, Cyst, Dermoid cyst, Baker's cyst, Renal cyst, Hepatic cyst, HIV infection, AIDS, hiv positive, positive hiv test, Hiv-related immunodeficiency, Arthritis, Scleroderma, Haemolytic anaemia, Pernicious anaemia, Folate deficiency anaemia, Vitamin b12 deficiency anaemia, Neutropenia, Bone marrow failure, Hypereosinophilic syndrome, Rosacea, Melasma, Seborrhoeic dermatitis, Skin disease, Androgenic alopecia, Bronchitis, Idiopathic pulmonary fibrosis, Tuberculosis, Obstructive sleep apnea, Sleep apnea, Osa, Cystic fibrosis, Adrenal hyperplasia, Endocrine disorder, Thyroid nodule, Polycystic kidney disease, Pyelonephritis, Urinary incontinence, Erectile dysfunction, Diabetic nephropathy kidney, Cirrhosis, Liver cirrhosis, Fatty liver disease, Liver disease, Alcoholic liver disease, Autoimmune hepatitis, Hepatitis b, Hepatitis c, Hepatitis d, Hepatitis e, Liver failure, Portal hypertension, Cholelithiasis, Cholecystitis, Cholangitis, Achalasia, Microscopic colitis, Stomach ulcer, Autonomic neuropathy, Neuropathy, Lewy body dementia, Vascular dementia, Paralysis, Febrile seizures, Fits, Anorexia nervosa, Autism spectrum disorder, Binge eating disorder, Bulimia nervosa, Major depressive disorder, Social anxiety disorder, Motor neuron disease, Myasthenia gravis, Down syndrome, Down syndrome genetic, Turner syndrome, Turner syndrome genetic, Sickle cell anaemia, G6PD deficiency, G6PD deficiency metabolic, Ear disease, Eye disorder, Vision disorder, Age-related macular degeneration, Central serous retinopathy, Conjunctivitis, Conductive hearing loss, Vasomotor rhinitis, Adenoidectomy, Hypertensive retinopathy, ADHD, AFib, AV block, Abdominal tuberculosis, Abnormal thyroid, Absence seizure, Acid peptic disease, Acoustic neuroma, Acoustic neuroma ear, Acromegaly, Acromegaly hormone, Acute kidney injury, Acute lymphocytic leukemia, Acute myeloid leukemia, Acute pancreatitis, Addison disease, Adenocarcinoma colon, Adenofibroma, Adenofibroma breast, Adenoid, Adenoid hypertrophy, Adenoma adrenal, Adenoma parathyroid, Adenoma thyroid, Adenomyosis, Adrenal insufficiency, Allergic conjunctivitis, Allergic rhinitis, Alopecia, Alopecia areata, Alzheimer's disease, Amyloidosis, Amyloidosis systemic, Anal fissure, Anal fistula, Anaplastic thyroid cancer, Anemia, Angina, Angina pectoris, Ankylosing spondylitis, Anorexia, Anxiety, Aortic aneurysm, Aortic regurgitation, Aortic stenosis, Aplastic anaemia, Aplastic anemia critical, Appendicitis, Ascites, Asthma, Astrocytoma, Astrocytoma brain, Atopic dermatitis, Atrial fibrillation, Atrial flutter, Atrial myxoma, Autism, Autoimmune disease, BPH, BPH surgery, Basal cell carcinoma, Basal cell carcinoma bcc, Behcet disease, Bell's palsy, Benign brain tumor, Benign growth, Benign prostatic hyperplasia, Bipolar disorder, Bladder cancer, Bladder stone, Bladder tumor neoplasm, Bleeding disorder, Blepharitis, Bone marrow hypoplasia, Borderline diabetic, Brain abscess, Brain hemorrhage, Breast calcification, Breast cancer, Breast cyst, Breast cyst benign, Breast lump, Bronchiectasis, Bronchogenic carcinoma, Bulimia, Bundle branch block, Cataract, Celiac disease, Celiac enteropathy, Cellulitis, Cerebral palsy, Cerebrovascular Accident, Cervical cancer, Chalazion, Cholecystectomy, Cholelithiasis surgery, Chondrosarcoma, Chondrosarcoma joints, Chronic bronchitis, Chronic kidney disease, Chronic lymphocytic leukemia, Chronic myeloid leukemia, Chronic obstructive pulmonary disease, Chronic pancreatitis, Chronic sinusitis, Clotting disorder, Clotting factor deficiency, Coagulation disorder, Coagulation pathway defect, Cold sores, Colon cancer, Colon polyp, Colorectal cancer, Colorectal cancer neoplasm, Congenital adrenal hyperplasia, Congestive heart failure, Contact dermatitis, Coronary artery disease, Coronary artery spasm, Craniopharyngioma, Craniopharyngioma brain, Crohn's disease, Cushing syndrome, Cystitis, DCIS breast, DKA, Dementia, Demyelinating disease, Depression, Depressive disorder, Dermatitis, Deviated nasal septum, Deviated septum, Diabetes insipidus, Diabetic foot, Diabetic foot infection, Diabetic foot ulcer, Diabetic ketoacidosis, Diabetic neuropathy nerve, Diabetic retinopathy, Diabetic retinopathy eye, Dialysis, Dilated cardiomyopathy, Diverticulitis, Dry eye syndrome, Ductal carcinoma in situ, Duodenal ulcer, Dysmenorrhea, ESRD, Ear Clogging, Eclampsia, Eczema, Emphysema, Encephalitis, End stage renal disease, Endocarditis, Endometrial cancer, Endometriosis, Ependymoma brain, Epididymitis, Epilepsy, Erdheim-Chester disease, Essential hypertension htn, Essential thrombocythemia, Essential tremor, Ewing sarcoma, Ewing sarcoma bones, Facial paralysis, Factor ix deficiency, Factor viii deficiency, Female infertility, Femoral hernia, Fibroadenoma, Fibroadenoma breast, Fibrocystic breast disease, Fissurectomy, Fistulectomy, Follicular thyroid cancer, Friedreich ataxia, Friedreich ataxia genetic, GBM, GDM, GORD, Gall bladder removal, Gall bladder stone, Gallbladder disease, Gallbladder stone, Ganglioma, Gastric cancer, Gastric erosion, Gastric polyp, Gastric problem, Gastric ulcer, Gastritis, Gastroesophageal Reflux Disease, Generalised anxiety disorder, Genitourinary tuberculosis, Gestational diabetes, Gestational hypertension, Giant cell arteritis, Gigantism, Gigantism hormone, Glaucoma, Glioblastoma, Glioblastoma multiforme, Glomerulonephritis, Goitre, Graves disease, H. pylori, HCC, HCC liver, HCM, Haemangioma, Haemochromatosis, Haemophilia, Haemorrhoidectomy, Haemorrhoids, Hashimoto's thyroiditis, Hb low, HbA1c high, Hearing loss, Heart block, Heart failure, Heart murmur systolic, Hemochromatosis blood, Hemorrhagic stroke, Hepatitis, Hepatocellular carcinoma, Hepatomegaly, Hereditary spastic paraplegia, Hernioplasty, Herniorrhaphy, Herpes zoster, Hiatal hernia, High TSH, High cholesterol, Hirayama disease, Hives, Hodgkin's lymphoma, Huntington chorea, Huntington chorea neuro, Huntington disease neuro, Hydrocele, Hyperaldosteronism, Hyperaldosteronism adrenal, Hyperglycemia episode, Hyperparathyroidism, Hypertension, Hyperthyroidism, Hypertrophic cardiomyopathy, Hypoglycemia episode, Hypogonadism, Hypoparathyroidism, Hypopituitarism, Hypothyroidism, Impaired fasting glucose, Impaired glucose tolerance, In Vitro Fertilization, Incisional hernia, Infertility, Inflammatory Bowel Disease, Inguinal hernia, Intellectual disability, Interstitial lung disease, Intestinal tuberculosis, Iron deficiency anaemia, Irritable bowel syndrome, Ischaemic heart disease, Ischemic stroke, Jaundice, Kaposi sarcoma, Keloid, Keratoconus, Kidney cancer, Kidney donor, Kidney failure, Kidney stone removal, Kidney transplant, Kidneystone, LCIS breast, Labyrinthitis, Laryngeal tuberculosis, Laryngitis, Left Bundle Branch Block, Leiomyoma, Leiomyosarcoma, Leiomyosarcoma uterus, Leprosy, Leukocytosis, Leukopenia, Lipid profile high, Lipoma, Liposarcoma, Liposarcoma tissue, Liver abscess, Liver cancer, Lobular carcinoma in situ, Low blood sugar finding, Low hemoglobin, Lung cancer, Lung collapse, Lung infection, Lung tb, Lupus diagnosis, Lymph node tuberculosis, Lymphangioma, MCTD diagnosis, MI, MS, Macular degeneration, Male infertility, Malignant melanoma skin, Mds diagnosis, Medullary thyroid cancer, Melanoma, Meniere's disease, Meningioma, Meningioma tumor, Meningitis, Meningococcal meningitis, Menorrhagia, Migraine, Miliary tuberculosis, Mitral regurgitation, Mitral stenosis, Mitral valve prolapse, Mixed connective tissue disease, Moderate intellectual disability, Multiple myeloma, Multiple sclerosis, Myalgic encephalomyelitis, Myelitis, Myelodysplastic syndrome, Myelofibrosis disease, Myeloma diagnosis, Myocardial infarction, Myocarditis, Myxoma, NHL, NIDDM, Narcolepsy, Nasal polyps, Nephrotic syndrome, Non Hodgkin lymphoma, Non insulin dependent diabetes, Non small cell lung cancer, OCD, Obsessive-Compulsive Disorder, Oligodendroglioma brain, Optic neuritis, Osteosarcoma, Osteosarcoma bones, Otitis externa, Otitis media, Ovarian cancer, PCOS, PTSD, Pancreatic cancer, Pancreatitis, Pancytopenia state, Panhypopituitarism, Panic disorder, Papillary thyroid cancer, Paraganglioma tumor, Parkinson disease, Parkinsonism, Peptic ulcer disease, Pericardial effusion, Pericarditis, Peripheral neuropathy, Phaeochromocytoma, Pharyngitis, Pheochromocytoma tumor, Phimosis, Pilonidal sinus, Pituitary adenoma, Pituitary adenoma gland, Plasmacytoma, Platelet low, Pleural effusion, Pleural tuberculosis, Pleurisy, Pneumothorax, Polycystic ovarian syndrome, Polycystic ovary disease, Polycythaemia vera, Polycythemia, Polymyalgia rheumatica, Polyneuropathy, Porphyria, Porphyria metabolic, Post-Traumatic Stress Disorder, Pre-diabetic condition, Prediabetes, Pregnancy induced hypertension, Prolactinoma, Prolactinoma pituitary, Prostate cancer, Prostate cancer neoplasm, Prostate disease, Prostatectomy, Prostatitis, Prostatomegaly, Pseudohypoparathyroidism, Psoriasis, Psoriatic arthritis joint, Psychosis, Pterygium, Puj obstruction, Pulmonary fibrosis, Pulmonary regurgitation, Pulmonary stenosis, Pulmonary tuberculosis, Pylori, RA, RCC kidney, Reactive arthritis joint, Reactive hypoglycemia, Rectal cancer, Reiter syndrome, Renal cancer, Renal cell carcinoma, Renal failure, Renal transplant, Renal tuberculosis, Respiratory failure, Restrictive cardiomyopathy, Retinal detachment, Retinopathy, Rhabdomyosarcoma, Rhabdomyosarcoma muscle, Rheumatic fever, Rheumatic heart disease, Rheumatoid arthritis, Rhinitis, Right Bundle Branch Block, Ringworm, SIADH, Sarcoidosis, Sarcoidosis lungs and lymph, Sarcoidosis of lung, Sarcoidosis systemic, Sarcoma, Sarcoma bones, Scabies, Schizophrenia, Schwannoma, Scleroderma skin, Secondary hypertension htn, Seizure disorder, Seizures, Sensorineural hearing loss, Shingles, Sick sinus syndrome, Sinus surgery, Sinusitis, Sjogren's syndrome, Sle nephritis, Small cell lung cancer, Somatoform pain, Spinal cord injury, Spinal cord tumor, Spinocerebellar ataxia genetic, Splenomegaly, Squamous cell carcinoma, Squamous cell carcinoma scc, Stable angina, Stomach cancer, Strabismus, Stress test abnormal, Stye, Subdural empyema, Syndrome of inappropriate adh, Systemic lupus erythematosus, Systemic vasculitis, TIA, TMT test positive, Teratoma, Thalassaemia, Thrombocytopenia, Thrombocytosis, Thyroid cancer, Thyroid disease, Thyrotoxicosis, Tinnitus, Tonsillectomy, Tonsillitis, Transient ischaemic attack, Tricuspid regurgitation, Tricuspid stenosis, Trigeminal neuralgia, Tuberculous lymphadenitis, Tuberculous meningitis, Tuberculous peritonitis, Type 1 diabetes mellitus, Type 2 diabetes mellitus, Ulcerative colitis, Umbilical hernia, Unstable angina, Ureteric stone, Urinary tract infection, Uropithelial carcinoma, Urticaria, Uterine cancer, Uterine fibroids, Uterus removal, Uveitis, VF, VT, Varicocele, Ventricular fibrillation, Ventricular tachycardia, Vertigo, Vitiligo, Vocal cord nodule, Vocal cord polyp, Von Willebrand disease, Wilson disease liver, Xanthelasma, all cancer, appendicectomy, breast clinic evaluation, cataract operation, cataract surgery, helicobacter pylori, hyperlipidemia treated, hyperlipidemia untreated, hypertension treated, hypertension untreated, hysterectomy, nephrectomy, thyroidectomy, tympanoplasty
+  Not in this database's PED Library (skipped): Goiter (1.4)
+
+== Plan-Specific Restrictions: 0 ==
+
+== Care Heart plan-only rules: 4 ==
+  55  custom.ch_cardiac_procedure        valid  — 2
+  56  custom.ch_heart_words              valid  — IV
+  57  custom.ch_hiv                      valid  — 1.2
+  58  custom.ch_named_inherited          valid  — 1.9
+
+== Direct-wording matches (a typed phrase equal to a piece of a question's wording) — single words and clashes ==
+  cancer (1.1); tumor (1.1); polyp (1.1); cyst (1.1); hiv (1.2); sle (1.2); arthritis (1.2); scleroderma (1.2); psoriasis (1.2); bleeding (1.2); immunity (1.2); skin (1.2); asthma (1.3); tuberculosis (1.3); copd (1.3); bronchitis (1.3); emphysema (1.3); disease (1.4/1.10); dialysis (1.5); cirrhosis (1.6); hepatitis (1.6); pancreatitis (1.6); liver (1.6); piles (1.6); stomach (1.6); intestine (1.6); stroke (1.7); paralysis (1.7); transientischemicattack (1.7); multiplesclerosis (1.7); epilepsy (1.7); mentalpsychiatricillness (1.7); parkinson (1.7); alzeihmer (1.7); depression (1.7); dementia (1.7); nervoussystem (1.7); ear (1.10); nose (1.10); medication (II/III); disorder (IV); hypertension (V)
+
+== Full PED Library sweep: every condition and alias (2293 terms, 1142 conditions) through the live rules ==
+
+  2 Does any person(s) to be insured have undergone any procedur — 12
+    Angioplasty; Bypass surgery; Coronary artery bypass; Coronary stent; Defibrillator; Heart transplant; ICD implantation; Implantable Cardioverter Defibrillator; Pacemaker; Pacemaker implantation; Stent; Valve replacement
+
+  1.1 Cancer,Tumor,Polyp or Cyst — 142
+    Acoustic neuroma; Acoustic neuroma ear; Acute lymphocytic leukemia; Acute myeloid leukemia; Adenocarcinoma colon; Adenofibroma; Adenofibroma breast; Adenoma; Adrenal cancer; Anaplastic thyroid cancer; Astrocytoma; Astrocytoma brain; Baker's cyst; Bartholin cyst; Basal cell carcinoma; Basal cell carcinoma bcc; Benign brain tumor; Benign growth; Bladder cancer; Bladder tumor neoplasm; Brain tumour; Breast calcification; Breast cancer; Breast cyst; Breast cyst benign; Breast lump; Bronchogenic carcinoma; Cancer; Carcinoid tumour; Cervical cancer; Chondrosarcoma; Chondrosarcoma joints; Chronic lymphocytic leukemia; Chronic myeloid leukemia; Colon cancer; Colorectal cancer; Colorectal cancer neoplasm; Craniopharyngioma; Craniopharyngioma brain; Cyst; DCIS breast; Dermoid cyst; Ductal carcinoma in situ; Endometrial cancer; Ependymoma brain; Erdheim-Chester disease; Ewing sarcoma; Ewing sarcoma bones; Fibroadenoma; Fibroadenoma breast; Fibrocystic breast disease; Fibroid; Fibroma; Follicular thyroid cancer; GBM; Gallbladder cancer; Ganglioma; Gastric cancer; Glioblastoma; Glioblastoma multiforme; Glioma; Growth; HCC; HCC liver; Haemangioma; Hepatic cyst; Hepatocellular carcinoma; Hodgkin's lymphoma; Kaposi sarcoma; Kidney cancer; LCIS breast; Leiomyosarcoma; Leiomyosarcoma uterus; Leukemia; Lipoma; Liposarcoma; Liposarcoma tissue; Liver cancer; Liver cyst; Lobular carcinoma in situ; Lung cancer; Lymphangioma; Lymphoma; Malignant melanoma skin; Medullary thyroid cancer; Melanoma; Meningioma; Meningioma tumor; Mesothelioma; Mouth cancer; Multiple myeloma; Myeloma diagnosis; Myxoma; NHL; Nasopharyngeal cancer; Neuroblastoma; Non Hodgkin lymphoma; Non small cell lung cancer; Non-hodgkin's lymphoma; Oesophageal cancer; Oligodendroglioma brain; Oral cancer; Osteosarcoma; Osteosarcoma bones; Ovarian cancer; Ovarian cyst; Pancreatic cancer; Papillary thyroid cancer; Papilloma; Pilonidal cyst; Plasmacytoma; Polyp; Prostate cancer; Prostate cancer neoplasm; RCC kidney; Rectal cancer; Renal cancer; Renal cell carcinoma; Renal cyst; Retinoblastoma; Rhabdomyosarcoma; Rhabdomyosarcoma muscle; Sarcoma; Sarcoma bones; Schwannoma; Sebaceous cyst; Small cell lung cancer; Spinal cord tumor; Squamous cell carcinoma; Squamous cell carcinoma scc; Stomach cancer; Teratoma; Testicular cyst; Thyroid cancer; Tumor; Uropithelial carcinoma; Uterine cancer; Uterine myoma; Vocal cord nodule; Vocal cord polyp; all cancer; breast clinic evaluation
+
+  1.2 HIV/SLE/ Arthritis/ Scleroderma / Psoriasis/ bleeding or clo — 121
+    AIDS; Acne vulgaris; Acquired Immunodeficiency Syndrome; Agranulocytosis; Alopecia; Alopecia areata; Amyloidosis; Amyloidosis systemic; Androgenic alopecia; Anemia; Ankylosing spondylitis; Antiphospholipid syndrome; Aplastic anaemia; Aplastic anemia critical; Arthritis; Atopic dermatitis; Autoimmune disease; Behcet disease; Bleeding disorder; Bone marrow failure; Bone marrow hypoplasia; Bullous pemphigoid; Cellulitis; Clotting disorder; Clotting factor deficiency; Coagulation disorder; Coagulation pathway defect; Cold sores; Common variable immunodeficiency; Complement deficiency; Contact dermatitis; Dermatitis; Disseminated intravascular coagulation; Eczema; Erysipelas; Essential thrombocythemia; Factor ix deficiency; Factor v leiden deficiency; Factor viii deficiency; Folate deficiency anaemia; Folliculitis; Furuncle; Giant cell arteritis; Gout; HIV infection; Haemochromatosis; Haemolytic anaemia; Haemophilia; Hb low; Hemochromatosis blood; Herpes zoster; Hiv-related immunodeficiency; Hives; Hypereosinophilic syndrome; Hypogammaglobulinaemia; Impetigo; Iron deficiency anaemia; Keloid; Leprosy; Leukocytosis; Leukopenia; Lichen planus; Low hemoglobin; Lupus diagnosis; Lupus nephritis; MCTD diagnosis; Mds diagnosis; Melasma; Mixed connective tissue disease; Myelodysplastic syndrome; Myelofibrosis disease; Neutropenia; Osteoarthritis; Pancytopenia state; Pemphigus vulgaris; Pernicious anaemia; Pilonidal sinus; Platelet low; Polycythaemia vera; Polycythemia; Polymyalgia rheumatica; Porphyria; Porphyria metabolic; Psoriasis; Psoriatic arthritis; Psoriatic arthritis joint; RA; Reactive arthritis; Reactive arthritis joint; Reiter syndrome; Rheumatic fever; Rheumatism; Rheumatoid arthritis; Ringworm; Rosacea; Scabies; Scleroderma; Scleroderma skin; Seborrhoeic dermatitis; Selective iga deficiency; Septic arthritis; Shingles; Sjogren's syndrome; Skin disease; Skin tag; Sle nephritis; Spherocytosis; Stevens-johnson syndrome; Systemic lupus erythematosus; Systemic vasculitis; Thalassaemia; Thrombocythaemia; Thrombocytopenia; Thrombocytosis; Urticaria; Vitamin b12 deficiency anaemia; Vitiligo; Von Willebrand disease; Xanthelasma; hiv positive; positive hiv test
+
+  1.3 Asthma / Tuberculosis / COPD/ Pleural effusion / Bronchitis  — 41
+    Alpha-1 antitrypsin deficiency; Asbestosis; Asthma; Bronchiectasis; Bronchitis; Chronic bronchitis; Chronic obstructive pulmonary disease; Cystic fibrosis; Cystic fibrosis lungs; Emphysema; Haemothorax; Hypersensitivity pneumonitis; Idiopathic pulmonary fibrosis; Interstitial lung disease; Laryngeal tuberculosis; Lung collapse; Lung disorder; Lung infection; Lung tb; Lymph node tuberculosis; Miliary tuberculosis; Obstructive sleep apnea; Osa; Pleural effusion; Pleural empyema; Pleural tuberculosis; Pleurisy; Pleuritis; Pneumoconiosis; Pneumothorax; Pulmonary fibrosis; Pulmonary tuberculosis; Respiratory failure; Sarcoidosis; Sarcoidosis lungs and lymph; Sarcoidosis of lung; Sarcoidosis systemic; Silicosis; Sleep apnea; Tuberculosis; Tuberculous lymphadenitis
+
+  1.4 Thyroid disease/ Cushing's disease/ Parathyroid Disease/ Add — 45
+    Abnormal thyroid; Acromegaly; Acromegaly hormone; Addison disease; Adenoma adrenal; Adenoma parathyroid; Adenoma thyroid; Adrenal hyperplasia; Adrenal insufficiency; Congenital Hypothyroidism; Congenital adrenal hyperplasia; Conn's syndrome; Cushing syndrome; Diabetes insipidus; Endocrine disorder; Gigantism; Gigantism hormone; Goitre; Graves disease; Hashimoto's thyroiditis; High TSH; Hyperaldosteronism; Hyperaldosteronism adrenal; Hyperparathyroidism; Hyperthyroidism; Hypoparathyroidism; Hypopituitarism; Hypothyroidism; Panhypopituitarism; Paraganglioma tumor; Phaeochromocytoma; Pheochromocytoma tumor; Pituitary adenoma; Pituitary adenoma gland; Primary hyperaldosteronism; Prolactinoma; Prolactinoma pituitary; Pseudohypoparathyroidism; SIADH; Syndrome of inappropriate adh; Thyroid disease; Thyroid nodule; Thyroiditis; Thyrotoxicosis; thyroidectomy
+
+  1.5 Kidney stone/Renal Failure/ Dialysis/ Chronic Kidney Disease — 70
+    Acute kidney injury; Adenomyosis; BPH; BPH surgery; Benign prostatic hyperplasia; Bladder Exstrophy; Bladder stone; Chronic kidney disease; Congenital Solitary Kidney; Cystitis; Diabetic nephropathy; Diabetic nephropathy kidney; Dialysis; Dysfunctional Uterine Bleeding; Dysmenorrhea; ESRD; End stage renal disease; End-stage renal disease; Endometriosis; Enlarged Prostate; Epididymitis; Erectile dysfunction; Female infertility; Fsgs; Genitourinary tuberculosis; Glomerulonephritis; Hydrocele; Hypogonadism; Iga nephropathy; In Vitro Fertilization; Infertility; Kidney ailment; Kidney donor; Kidney failure; Kidney stone removal; Kidney transplant; Kidneystone; Leiomyoma; Male infertility; Membranous nephropathy; Menorrhagia; Nephritic syndrome; Nephrotic syndrome; Overactive bladder; PCOS; Pelvic inflammatory disease; Phimosis; Polycystic kidney disease; Polycystic ovarian syndrome; Polycystic ovary disease; Prostataomegaly; Prostate disease; Prostatectomy; Prostatitis; Prostatomegaly; Puj obstruction; Pyelonephritis; Renal Agenesis; Renal artery stenosis; Renal failure; Renal transplant; Renal tuberculosis; Ureteric stone; Urinary incontinence; Urinary tract infection; Uterine fibroids; Uterus removal; Varicocele; hysterectomy; nephrectomy
+
+  1.6 Cirrhosis/Hepatitis/Wilson disease/Pancreatitis/Liver, Crohn — 91
+    Abdominal tuberculosis; Achalasia; Acid peptic disease; Acute pancreatitis; Alcoholic liver disease; Anal fissure; Anal fistula; Appendicitis; Ascites; Autoimmune hepatitis; Barrett's oesophagus; Biliary Atresia; Celiac disease; Celiac enteropathy; Cholangitis; Cholecystectomy; Cholecystitis; Choledocholithiasis; Cholelithiasis; Cholelithiasis surgery; Cholestasis; Chronic pancreatitis; Cirrhosis; Colon polyp; Congenital Diaphragmatic Hernia; Crohn's disease; Digestive system ailment; Diverticulitis; Duodenal ulcer; Fatty liver disease; Femoral hernia; Fissurectomy; Fistulectomy; GORD; Gall bladder removal; Gall bladder stone; Gallbladder disease; Gallbladder stone; Gallstones; Gastric erosion; Gastric polyp; Gastric problem; Gastric ulcer; Gastritis; Gastro-Oesophageal Reflux Disease; Gastroesophageal Reflux Disease; Gastroparesis; H. pylori; Haemorrhoidectomy; Haemorrhoids; Helicobacter pylori infection; Hepatic encephalopathy; Hepatitis; Hepatitis b; Hepatitis c; Hepatitis d; Hepatitis e; Hepatomegaly; Hernioplasty; Herniorrhaphy; Hiatal hernia; Incisional hernia; Inflammatory Bowel Disease; Inguinal hernia; Intestinal obstruction; Intestinal tuberculosis; Irritable bowel syndrome; Jaundice; Liver abscess; Liver cirrhosis; Liver disease; Liver failure; Microscopic colitis; Oesophagitis; Pancreatic insufficiency; Pancreatitis; Peptic ulcer disease; Portal hypertension; Primary biliary cholangitis; Primary sclerosing cholangitis; Pylori; Rectal prolapse; Splenomegaly; Stomach ulcer; Tuberculous peritonitis; Ulcerative colitis; Umbilical hernia; Wilson disease liver; Wilson's disease; appendicectomy; helicobacter pylori
+
+  1.7 Stroke/Paralysis/TransientIschemicAttack/MultipleSclerosis/E — 121
+    ADHD; Absence seizure; Agoraphobia; Alcohol use disorder; Alcoholism; Alzheimer's disease; Anencephaly; Anorexia; Anorexia nervosa; Anxiety; Arfid; Arnold-Chiari Malformation; Attention-Deficit/Hyperactivity Disorder; Autism; Autism spectrum disorder; Autonomic neuropathy; Bell's palsy; Binge eating disorder; Bipolar disorder; Brain abscess; Brain hemorrhage; Brief psychotic disorder; Bulimia; Bulimia nervosa; Cannabis use disorder; Carpal tunnel; Cerebral palsy; Cerebral venous thrombosis; Cerebrovascular Accident; Cluster headache; Congenital Hydrocephalus; Conversion disorder; Cyclothymia; Dandy-Walker Malformation; Delusional disorder; Dementia; Demyelinating disease; Depression; Depressive disorder; Diabetic neuropathy nerve; Dysthymia; Encephalitis; Encephalocele; Epilepsy; Essential tremor; Facial paralysis; Febrile seizures; Fits; Friedreich ataxia; Friedreich ataxia genetic; Generalised anxiety disorder; Hemorrhagic stroke; Hereditary spastic paraplegia; Hirayama disease; Holoprosencephaly; Huntington chorea; Huntington chorea neuro; Huntington disease neuro; Huntington's disease; Hydrocephalus; Insomnia; Intellectual disability; Ischemic stroke; Lewy body dementia; MS; Major depressive disorder; Meningitis; Meningococcal meningitis; Microcephaly; Migraine; Moderate intellectual disability; Multiple sclerosis; Multiple system atrophy; Myalgic encephalomyelitis; Myelitis; Narcolepsy; Neuromyelitis optica; Neuropathy; Normal pressure hydrocephalus; OCD; Obsessive-Compulsive Disorder; Opioid dependence; PTSD; Panic disorder; Paralysis; Parkinson disease; Parkinsonism; Peripheral neuropathy; Poliomyelitis; Polyneuropathy; Post-Traumatic Stress Disorder; Progressive supranuclear palsy; Psychosis; Radiculopathy; Restless legs syndrome; Schizoaffective disorder; Schizophrenia; Seasonal affective disorder; Seizure disorder; Seizures; Social anxiety disorder; Somatisation disorder; Somatoform pain; Specific phobia; Spina bifida; Spinal cord injury; Spinocerebellar ataxia; Spinocerebellar ataxia genetic; Status epilepticus; Subarachnoid haemorrhage; Subdural empyema; Syringomyelia; TIA; Tension headache; Tourette syndrome; Transient ischaemic attack; Traumatic brain injury; Trigeminal neuralgia; Tuberculous meningitis; Vascular dementia; Vocal cord paralysis
+
+  1.8 Motor Neuron Disease/ Muscular dystrophies/ Myasthenia Gravi — 15
+    Als; Charcot Marie Tooth disease; Charcot-marie-tooth disease; Chronic inflammatory demyelinating polyneuropathy; Dermatomyositis; GBS; Guillain Barre syndrome; Guillain-Barre syndrome; Guillain-barré syndrome; Motor neuron disease; Muscular dystrophy; Myasthenia gravis; Polymyositis; Spinal muscular atrophy; Spinal muscular atrophy SMA
+
+  1.9 Are you or anyone of your family member 1st blood relationsh — 7
+    Down syndrome; Down syndrome genetic; G6PD deficiency; G6PD deficiency metabolic; Sickle cell anaemia; Turner syndrome; Turner syndrome genetic
+
+  1.10 Disease or disorder of eye, ear, nose or throat except any s — 65
+    Adenoid; Adenoid hypertrophy; Adenoidectomy; Age-related macular degeneration; Allergic conjunctivitis; Allergic rhinitis; Amblyopia; Blepharitis; Cataract; Central serous retinopathy; Chalazion; Cholesteatoma; Chronic sinusitis; Conductive hearing loss; Conjunctivitis; Corneal dystrophy; Deviated nasal septum; Deviated septum; Diabetic retinopathy; Diabetic retinopathy eye; Dry eye syndrome; Ear Clogging; Ear disease; Epiretinal membrane; Epistaxis; Eye disorder; Glaucoma; Hearing loss; Hypertensive retinopathy; Keratoconus; Labyrinthitis; Laryngitis; Macular degeneration; Meniere's disease; Nasal polyps; Nose disease; Optic atrophy; Optic neuritis; Otitis externa; Otitis media; Otosclerosis; Perforated eardrum; Pharyngitis; Pterygium; Retinal detachment; Retinitis pigmentosa; Retinopathy; Rhinitis; Sensorineural hearing loss; Septoplasty; Sinus surgery; Sinusitis; Strabismus; Stye; Throat disease; Tinnitus; Tonsillectomy; Tonsillitis; Uveitis; Vasomotor rhinitis; Vertigo; Vision disorder; cataract operation; cataract surgery; tympanoplasty
+
+  II Diabetes Mellitus / High Blood Sugar / Diabetes on Insulin o — 25
+    Borderline diabetes; Borderline diabetic; DKA; Diabetic foot; Diabetic foot infection; Diabetic foot ulcer; Diabetic gangrene; Diabetic ketoacidosis; Diabetic neuropathy; GDM; Gestational diabetes; Gestational diabetes mellitus; HbA1c high; Hyperglycemia episode; Hypoglycemia episode; Impaired fasting glucose; Impaired glucose tolerance; Low blood sugar finding; NIDDM; Non insulin dependent diabetes; Pre-diabetic condition; Prediabetes; Reactive hypoglycemia; Type 1 diabetes mellitus; Type 2 diabetes mellitus
+
+  IV Have you ever been diagnosed for any cardiac ailment /disord — 72
+    AFib; ASD; AV block; Angina; Angina pectoris; Aortic aneurysm; Aortic dissection; Aortic regurgitation; Aortic stenosis; Atrial fibrillation; Atrial flutter; Atrial myxoma; Atrial septal defect; Bundle branch block; Cardiac amyloidosis; Coarctation of Aorta; Congenital heart defect; Congenital heart disease; Congestive cardiac failure; Congestive heart failure; Coronary artery disease; Coronary artery spasm; Dilated cardiomyopathy; Endocarditis; HCM; Heart block; Heart failure; Heart murmur systolic; Hypertrophic cardiomyopathy; Hypoplastic Left Heart Syndrome; Infective endocarditis; Ischaemic heart disease; Left Bundle Branch Block; Long qt syndrome; MI; Mitral regurgitation; Mitral stenosis; Mitral valve prolapse; Mitral valve regurgitation; Myocardial infarction; Myocarditis; Nstemi; Patent Ductus Arteriosus; Pericardial effusion; Pericarditis; Peripheral vascular disease; Pulmonary hypertension; Pulmonary regurgitation; Pulmonary stenosis; Restrictive cardiomyopathy; Rheumatic heart disease; Right Bundle Branch Block; Sick sinus syndrome; Stable angina; Stemi; Stress test abnormal; Supraventricular tachycardia; TMT test positive; Tetralogy of fallot; Total Anomalous Pulmonary Venous Return; Transposition of Great Arteries; Tricuspid regurgitation; Tricuspid stenosis; Tricuspid valve disease; Truncus Arteriosus; Unstable angina; VF; VT; Ventricular fibrillation; Ventricular septal defect; Ventricular tachycardia; Wolff-parkinson-white syndrome
+
+  V Hypertension / High Blood Pressure/ High Cholesterol — 15
+    Eclampsia; Essential hypertension htn; Gestational hypertension; High cholesterol; Hypertension; Lipid disorder; Lipid profile high; Malignant hypertension; Mixed dyslipidaemia; Pregnancy induced hypertension; Secondary hypertension htn; hyperlipidemia treated; hyperlipidemia untreated; hypertension treated; hypertension untreated
+
+  OTHER (III Has any of the Proposed to be Insured been hospitalized/reco) — 241
+    [musculoskeletal] AVN; Anterior Cruciate Ligament; Avascular necrosis; Cervical radiculopathy; Cervical spondylosis; Chronic pain syndrome; Disc bulge; Fibromyalgia; Fibrositis tissue; Fracture healing with implant; Kyphosis; Leg fracture with implant; Lumbar spondylosis; Meniscus Tear; Osteitis fibrosa cystica; Osteomyelitis; Osteopenia; Osteoporosis; PCL tear; Plantar fasciitis; Posterior Cruciate Ligament Tear; Pott's disease; Potts disease spine tb; Rotator Cuff Tear; Sciatica; Scoliosis; Shoulder dislocation; Skeletal tuberculosis; Slipped disc; Spinal stenosis; Spinal tuberculosis; Spine deformity; Total hip replacement; Total knee replacement; hip replacement; knee replacement
+    [acute_trauma] Accident; Accidental injury; Head injury; Stitches
+    [genetic] Achondroplasia; Achondroplasia dwarfism; Choanal Atresia; Cleft lip cleft palate; Clubfoot deformity; Congenital Hip Dysplasia; Congenital Ptosis; Craniosynostosis; DiGeorge Syndrome; Ehlers Danlos syndrome; Ehlers Danlos syndrome joints; Ehlers-Danlos Syndrome; Enzyme Deficiency; Enzyme deficiency metabolic; Gastroschisis; Gaucher disease; Gaucher disease genetic; Imperforate Anus; Klinefelter syndrome; Klinefelter syndrome genetic; Marfan syndrome; Marfan syndrome aorta; Noonan syndrome; Noonan syndrome genetic; Omphalocele; Osteogenesis imperfecta; Osteogenesis imperfecta bones; Pompe disease; Pompe disease genetic; Prune Belly Syndrome; Tracheoesophageal Fistula
+    [ambiguous_symptom] Acidity; Acne; Body pain; Breathlessness; Calcium; Calcium deficiency; Chest pain; Chronic fatigue; Congestion; Constipation; Cough; Creatinine; Deficiency; Diarrhea; Fatigue; Gas; Headache; Heartburn; High creatinine; High uric acid; Indigestion; Iron deficiency; Low blood level; Microalbuminuria; Morbid obesity; Nausea; Obesity; Overweight; Palpitations; Premature baby; Proteinuria; Shortness of breath; TSH; Uric acid; Vitamin b12 deficiency; Vitamin d def; Vitamin d deficiency; Vitamin d low; Vitamin defeciency; Vomiting; Wheezing
+    [allergy] Allergic; Allergy; Drug allergy; Dust allergy; Food allergy; Hay fever; Latex allergy; Peanut allergy; Penicillin allergy; Pollen allergy
+    [acute_infection] Amoebiasis; Ascariasis; Aspergillosis; Brucellosis; CMV; Candidiasis; Chickenpox; Chikungunya; Cold; Common cold; Cryptococcosis; Cytomegalovirus; Dengue; Diphtheria; Ebola; Epstein barr virus; Fever; Filariasis; Food poisoning; Gastroenteritis; Giardiasis; Hepatitis a; Hookworm infection; Infectious mononucleosis; Japanese encephalitis; Leishmaniasis; Leptospirosis; Listeriosis; Malaria; Pertussis; Rabies; Salmonellosis; Scarlet fever; Schistosomiasis; Taeniasis; Toxoplasmosis; Typhoid; Viral fever; Whooping cough; Zika virus infection
+    [eye] Astigmatism; Hyperopia; Myopia; Presbyopia
+    [-] Back pain; Brachial plexus injury; Burns; Cholera; Dengue fever; Disc herniation; Disc prolapse; Dizziness; Dog bite; Elevated creatinine; Elevated liver enzymes; Elevated uric acid; Fracture; Frozen shoulder; Gangrene; HbA1c 6.5; Hematuria; Herpes simplex; High HbA1c; High crp; High esr; Homocystinuria; Hypermetropia; Hypoglycaemia; Hypotension; Influenza; Ligament tear; Maple syrup urine disease; Measles; Mumps; Neurofibromatosis; Organ transplant; Paratyphoid fever; Phenylketonuria; Pneumonia; Rubella; Sexually transmitted disease; Spinal injury; Spondylitis; Swelling; Tennis elbow; Thromboembolism; Typhoid fever; Venous thromboembolism
+    [hiv] Chlamydia infection; General paresis; Genital herpes; Gonorrhea infection; HPV infection; Human Papillomavirus Infection; Neurosyphilis; STD profile; Syphilis infection; Tabes dorsalis; Venereal disease; hiv negative
+    [vascular_fallback] Chronic venous insufficiency; Deep vein thrombosis; Lymphedema; Pulmonary embolism; Raynaud disease; Raynaud's phenomenon; Spider veins; Superficial thrombophlebitis; Varicose vein; Varicosity; Venous insufficiency
+    [investigation_procedure] Cystoscopy
+    [eosinophilia_finding] Eosinophilia; High eosinophils
+    [gestational] Preeclampsia
+    [sleep] Sleep disorder
+    [covid] covid.19
+    [gynecomastia] gynaecomastia
+    [natural_life_stage] routine ultrasound
+
+  AI (no rule decides: the AI step answers) — 42
+    [ambiguous_symptom] Abdominal pain
+    [-] Angioedema; Blood in stool; Blood in urine; Bppv; Buerger's disease; Carotid artery stenosis; Delirium; Drug reaction; Dyscalculia; Dyslexia; Dyspnoea; Epiglottitis; Epstein-barr virus; Fabry disease; Galactosaemia; Golfer's elbow; Hirsutism; Hypercalcaemia; Hyperuricaemia; Hypocalcaemia; Joint pain; Metabolic syndrome; Miscarriage; Mody; Nicotine dependence; Oedema; Osteomalacia; Parasomnia; Peripheral artery disease; Pulmonary oedema; Rickets; Roundworm; Specific learning disability; Syncope; Tapeworm; Tetanus; Ulcer; Ulnar nerve entrapment
+    [musculoskeletal] Herniated Disc
+    [natural_life_stage] routine mammogram; routine pap smear
+
+  NOT AN AILMENT — 17
+    C-section; Caesarean section; Childbirth; Menopause; Pregnant; Vaccination; breastfeeding mother; c - section; c-section delivery; lactation stage; lscs; lscs delivery; normal menstruation; post menopause; postpartum recovery; pregnancy normal; regular period
+
+  Conditions whose aliases do not all land on the same question: 0
+
+== Typed-word check (what an advisor would type) ==
+  ok  cancer                         -> 1.1    P0          primitive:p0_wording
+  ok  breast cancer                  -> 1.1    P1          primitive:plan_decision
+  ok  lipoma                         -> 1.1    P1          dict:benign_growth
+  ok  cyst                           -> 1.1    P0          primitive:p0_wording
+  ok  polyp                          -> 1.1    P0          primitive:p0_wording
+  ok  hiv                            -> 1.2    P1          custom:ch_hiv
+  ok  lupus                          -> 1.2    P1          family:autoimmune_systemic
+  ok  psoriasis                      -> 1.2    P0          primitive:p0_wording
+  ok  rheumatoid arthritis           -> 1.2    P1          primitive:plan_decision
+  ok  osteoarthritis                 -> 1.2    P1          primitive:plan_override
+  ok  arthritis                      -> 1.2    P0          primitive:p0_wording
+  ok  eczema                         -> 1.2    P1          primitive:plan_decision
+  ok  anemia                         -> 1.2    P1          primitive:plan_decision
+  ok  haemophilia                    -> 1.2    P1          primitive:plan_decision
+  ok  asthma                         -> 1.3    P0          primitive:p0_wording
+  ok  tuberculosis                   -> 1.3    P0          primitive:p0_wording
+  ok  copd                           -> 1.3    P0          primitive:p0_wording
+  ok  sleep apnea                    -> 1.3    P1          primitive:plan_decision
+  ok  thyroid                        -> 1.4    P1          family:endocrine
+  ok  hypothyroidism                 -> 1.4    P1          primitive:plan_decision
+  ok  cushing syndrome               -> 1.4    P1          primitive:plan_decision
+  ok  pituitary adenoma              -> 1.4    P1          primitive:plan_decision
+  ok  kidney stone                   -> 1.5    P0          primitive:p0_wording
+  ok  chronic kidney disease         -> 1.5    P0          primitive:p0_wording
+  ok  dialysis                       -> 1.5    P0          primitive:p0_wording
+  ok  bph                            -> 1.5    P1          primitive:plan_decision
+  ok  pcod                           -> 1.5    P1          family:reproductive
+  ok  cirrhosis                      -> 1.6    P0          primitive:p0_wording
+  ok  fatty liver                    -> 1.6    P1          family:liver
+  ok  pancreatitis                   -> 1.6    P0          primitive:p0_wording
+  ok  crohn's disease                -> 1.6    P1          primitive:plan_decision
+  ok  piles                          -> 1.6    P0          primitive:p0_wording
+  ok  gallstones                     -> 1.6    P1          primitive:plan_override
+  ok  gastritis                      -> 1.6    P1          primitive:plan_decision
+  ok  gerd                           -> 1.6    P1          family:digestive
+  ok  stroke                         -> 1.7    P0          primitive:p0_wording
+  ok  paralysis                      -> 1.7    P0          primitive:p0_wording
+  ok  transient ischemic attack      -> 1.7    P1          family:neuro_severe
+  ok  epilepsy                       -> 1.7    P0          primitive:p0_wording
+  ok  depression                     -> 1.7    P0          primitive:p0_wording
+  ok  dementia                       -> 1.7    P0          primitive:p0_wording
+  ok  parkinson's disease            -> 1.7    P1          family:neuro_severe
+  ok  migraine                       -> 1.7    P1          primitive:plan_decision
+  ok  motor neuron disease           -> 1.8    P0          primitive:p0_wording
+  ok  muscular dystrophy             -> 1.8    P1          primitive:plan_override
+  ok  myasthenia gravis              -> 1.8    P0          primitive:p0_wording
+  ok  down syndrome                  -> 1.9    P1          custom:ch_named_inherited
+  ok  sickle cell anaemia            -> 1.9    P1          custom:ch_named_inherited
+  ok  thalassemia major              -> 1.9    P1          custom:ch_named_inherited
+  ok  g6pd deficiency                -> 1.9    P1          custom:ch_named_inherited
+  ok  thalassemia                    -> 1.2    P1          family:blood
+  ok  thalassemia minor              -> 1.2    P1          family:blood
+  ok  cataract                       -> 1.10   P1          primitive:plan_decision
+  ok  glaucoma                       -> 1.10   P1          primitive:plan_decision
+  ok  sinusitis                      -> 1.10   P1          primitive:plan_decision
+  ok  hearing loss                   -> 1.10   P1          primitive:plan_decision
+  ok  myopia                         -> OTHER  FALLBACK    primitive:plan_override
+  ok  angioplasty                    -> 2      P1          custom:ch_cardiac_procedure
+  ok  ptca                           -> 2      P1          custom:ch_cardiac_procedure
+  ok  cabg                           -> 2      P1          custom:ch_cardiac_procedure
+  ok  bypass surgery                 -> 2      P1          custom:ch_cardiac_procedure
+  ok  pacemaker                      -> 2      P1          custom:ch_cardiac_procedure
+  ok  radiofrequency ablation        -> 2      P1          custom:ch_cardiac_procedure
+  ok  stent                          -> 2      P1          custom:ch_cardiac_procedure
+  ok  septal defect surgery          -> 2      P1          custom:ch_cardiac_procedure
+  ok  asd closure                    -> IV     P1          primitive:plan_override
+  ok  diabetes                       -> II     P1          family:diabetes_confirmed
+  ok  type 2 diabetes                -> II     P1          family:diabetes_confirmed
+  ok  heart attack                   -> IV     P1          family:heart
+  ok  coronary artery disease        -> IV     P1          primitive:plan_decision
+  ok  heart failure                  -> IV     P1          primitive:plan_decision
+  ok  arrhythmia                     -> IV     P1          family:heart
+  ok  hole in heart                  -> IV     P1          custom:ch_heart_words
+  ok  atrial septal defect           -> IV     P1          primitive:plan_override
+  ok  heart problem                  -> IV     P1          custom:ch_heart_words
+  ok  hypertension                   -> V      P0          primitive:p0_wording
+  ok  high cholesterol               -> V      P0          primitive:p0_wording
+  ok  fracture                       -> OTHER  FALLBACK    family:musculoskeletal
+  ok  slipped disc                   -> OTHER  FALLBACK    primitive:plan_decision
+  ok  varicose veins                 -> OTHER  FALLBACK    dict:vascular_fallback
+  ok  dengue                         -> OTHER  FALLBACK    shield:B_acute_infection
+  ok  syphilis                       -> OTHER  FALLBACK    family:std_hpv
+  ok  pregnancy                      -> NONE   NON_AILMENT firewall.life_stage
+  83/83 as expected
+  Typed words the plan-only rules fix (wrong or unanswered without them): 11 — down syndrome, angioplasty, ptca, cabg, bypass surgery, pacemaker, radiofrequency ablation, stent, septal defect surgery, hole in heart, heart problem
+
+== Flagged conditions: stage review ==
+  gout                           P0             -> 1.2    P1          primitive.plan_override
+  osteoarthritis                 P0             -> 1.2    P1          primitive.plan_override
+  polymyositis                   P0             -> 1.8    P1          primitive.plan_override
+  thalassemia                    P1             -> 1.2    P1          family.blood
+  thalassemia minor              P1             -> 1.2    P1          family.blood
+  sickle cell trait              P1             -> 1.2    P1          family.blood
+  pulmonary hypertension         P0             -> IV     P1          primitive.plan_override
+  deep vein thrombosis           P3 (fallback)  -> OTHER  FALLBACK    shield.D_dvt_pe
+  peripheral artery disease      P2 (AI step)   -> AI     -           unresolved
+  myopia                         P0             -> OTHER  FALLBACK    primitive.plan_override
+  sleep apnea                    P1             -> 1.3    P1          primitive.plan_decision
+  diabetic retinopathy           P1             -> 1.10   P1          primitive.plan_decision
+  hepatitis a                    P3 (fallback)  -> OTHER  FALLBACK    shield.B_acute_infection
+  syphilis                       P3 (fallback)  -> OTHER  FALLBACK    family.std_hpv
+  gonorrhea                      P3 (fallback)  -> OTHER  FALLBACK    family.std_hpv
+  obesity                        P3 (fallback)  -> OTHER  FALLBACK    dict.ambiguous_symptom
+  tia                            P1             -> 1.7    P1          primitive.plan_decision
+
+== Collision check: plan-specific mapping vs plan-only rules ==
+  0 collision(s)
+
+== Regression: existing plans, Care Heart rules enabled ==
+  7 existing plans (Activ Fit Preferred, Activ One Max, Activ Yuva, Aspire, Care Supreme V2, Optima Secure, Reassure 2.0) x 2340 terms = 16380 lookups compared; changed results: 0
+
+== Specific illness check ==
+  Listed entries recognised when typed as written: 10/10
+  Cataract surgery         specific illness -> Cataract
+  Knee replacement         specific illness -> Total knee replacement
+  Total knee replacement   specific illness -> Total knee replacement
+  Hernia                   specific illness -> Hernia
+  Hysterectomy             specific illness -> Hysterectomy
+  BPH                      specific illness -> Benign prostatic hypertrophy
+  Kidney stone             specific illness -> Kidney / Urinary stones
+  Stroke                   specific illness -> Cerebrovascular accident (stroke)
+  Brain stroke             specific illness -> Cerebrovascular accident (stroke)
+  TIA                      specific illness -> Other cerebrovascular disorders
+  Heat stroke              not on this plan's list
+  Breast cancer            specific illness -> Cancer (all types)
+  Leukemia                 specific illness -> Cancer (all types)
+  Chronic kidney disease   specific illness -> Other kidney (renal) disorders
+  Kidney failure           specific illness -> Renal failure / End-stage renal disease
+  Dialysis                 specific illness -> Renal failure / End-stage renal disease
+  Fracture                 specific illness -> Fracture (breakage of bones)
+  Broken arm               specific illness -> Fracture (breakage of bones)
+  Piles                    not on this plan's list
+  Heart attack             not on this plan's list
+  Diabetes                 not on this plan's list
+  New catalog entries reaching other plans through their saved lists (1 saved lists, 1884 terms): 0
+  Catalog entries this plan's saved list would extend it to, beyond its catalog schedule: 0
+
+Dry run only — nothing was written to ep-billowing-tree-aozzcai1-pooler.c-2.ap-southeast-1.aws.neon.tech.
