@@ -115,6 +115,7 @@ import { createVerifiedMirrorTextClient } from "./src/server/playbookMirror/clie
 import { proposalForDisplay, runStructureCheck, acceptProposalFromSnapshot, acceptChangedLayout } from "./src/server/playbookMirror/structureService.js";
 import { verifySnapshot, diffFor } from "./src/server/playbookMirror/verifyService.js";
 import { publishSnapshot, rollBackTo, rejectSnapshot } from "./src/server/playbookMirror/publishService.js";
+import { maybeAutoUpdatePlaybook } from "./src/server/playbookMirror/autoSync.js";
 import { overview as playbookMirrorOverview, snapshotGrid, readMeta, readCellsFor, readGrid } from "./src/server/playbookMirror/adminService.js";
 import { invalidatePlaybookSheetsAuthCache, PLAYBOOK_SPREADSHEET_ID } from "./src/server/knowledgeBase/playbookSheetsClient.js";
 import { encryptFaqRefreshToken } from "./src/server/knowledgeBase/faqTokenCrypto.js";
@@ -7997,6 +7998,8 @@ app.post("/api/playbook-mirror/snapshots/:id/reject", requireAuth, async (req, r
 app.get("/api/playbook-mirror/read/meta", requireAuth, async (req, res) => {
   try {
     if (!(await requireFeatureAccess(req, res, "product_playbook", "Viewer", "Viewing the Product Playbook"))) return;
+    // Daily automatic update, started in the background (never delays or fails this request).
+    void maybeAutoUpdatePlaybook(getDb());
     return res.json(await readMeta(getDb()));
   } catch (err: any) {
     console.error("Playbook mirror: read meta failed:", err);

@@ -47,6 +47,7 @@ export const PLAN_INSURER_BORDER_COLOR: Record<string, { light: string; dark: st
   // HDFC ERGO's warmer terracotta above.
   "Activ One Max": { light: "#9C3A52", dark: "#C97490" },
   "Activ Fit Preferred": { light: "#9C3A52", dark: "#C97490" },
+  "Activ Yuva": { light: "#9C3A52", dark: "#C97490" },
   // Niva Bupa (Aspire, Reassure 2.0) — brand accent blue #00b0f6, muted and
   // shifted toward teal so it can't be mistaken for the Level 2 badge or the
   // app's own accent-blue chrome.
