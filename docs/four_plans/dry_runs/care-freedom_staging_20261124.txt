@@ -1,5 +1,5 @@
 [withStagingDb] STAGING database ep-billowing-tree-aozzcai1-pooler.c-2.ap-southeast-1.aws.neon.tech — running scripts/onboardPlan.ts care-freedom
-◇ injected env (0) from .env // tip: ◈ secrets for agents [www.dotenvx.com]
+◇ injected env (0) from .env // tip: ⌘ custom filepath { path: '/custom/path/.env' }
 Database: ep-billowing-tree-aozzcai1-pooler.c-2.ap-southeast-1.aws.neon.tech
 Plan: Care Freedom (Care Health Insurance)
 Mode: dry run (nothing is written) | plan-only rules: ON
@@ -7,7 +7,7 @@ Mode: dry run (nothing is written) | plan-only rules: ON
 == Owner decisions this run uses ==
   - Type 2 diabetes on tablets (no insulin, no blindness / foot ulcer): 'Any other disease' (as on the old Care Supreme form)
   - HIV / AIDS (no HIV question on this form): the Blood / Immunity question
-  Confirmed by the owner: NO (dry run only)
+  Confirmed by the owner: yes
 
 == Care Freedom (Care Health Insurance) — 13 questions ==
   2      [Catch-all] Any other disease / health adversity / condition / treatment not mentioned above?

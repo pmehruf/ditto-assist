@@ -1,12 +1,12 @@
 [withStagingDb] STAGING database ep-billowing-tree-aozzcai1-pooler.c-2.ap-southeast-1.aws.neon.tech — running scripts/onboardPlan.ts care-heart
-◇ injected env (0) from .env // tip: ⌘ enable debugging { debug: true }
+◇ injected env (0) from .env // tip: ⌘ multiple files { path: ['.env.local', '.env'] }
 Database: ep-billowing-tree-aozzcai1-pooler.c-2.ap-southeast-1.aws.neon.tech
 Plan: Care Heart (Care Health Insurance)
 Mode: dry run (nothing is written) | plan-only rules: ON
 
 == Owner decisions this run uses ==
   - Catch-all: question III (hospitalised / investigation / medication / treatment / surgery); the repeated eye / ear / nose / throat row is dropped
-  Confirmed by the owner: NO (dry run only)
+  Confirmed by the owner: yes
 
 == Care Heart (Care Health Insurance) — 16 questions ==
   2      [Specific] Does any person(s) to be insured have undergone any procedure or surgery for any cardiac ailment?

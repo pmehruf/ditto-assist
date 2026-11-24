@@ -10,9 +10,9 @@
 | Not released | Everything else on `main`. The Product Playbook fix on branch `claude/optimistic-rubin-4ed751` is separate: if it is merged into `main` first, a deploy from `main` includes it; decide whether to ship them together. |
 
 ## Step 0 — decisions (owner)
-1. Answer decisions 1–7 in `OWNER_SUMMARY.md`.
-2. Claude sets them in `scripts/planOnboarding/ownerCalls.ts`, re-runs every dry run on staging (all gates below must hold), sets `OWNER_CALLS_CONFIRMED = true`, re-runs `npm run typecheck` and `npm test`, and commits on this branch.
-3. Owner's go-ahead to merge the branch into `main` (as on 23 Nov, step 7F: `main` stays equal to the live code + what is about to ship).
+1. ✓ Done 24 Nov 2026: the owner answered "follow the used now methods" (every default; placements as listed; insurer "Care Health Insurance").
+2. ✓ Done 24 Nov 2026: set in `scripts/planOnboarding/ownerCalls.ts` with `OWNER_CALLS_CONFIRMED = true`; the four staging dry runs re-run (read only, all gates hold, `dry_runs/`); `npm run typecheck` 0 errors and `npm test` passed; committed on this branch, not pushed.
+3. **Waiting:** the owner's go-ahead to merge the branch into `main` (as on 23 Nov, step 7F: `main` stays equal to the live code + what is about to ship).
 
 ## Step 1 — staging
 1. **Backup:** Neon console → staging project/branch → Branches → New branch from it, data up to now, name `pre-four-plans-staging-YYYYMMDD-HHMM`.

@@ -5,7 +5,11 @@
  * The owner's decisions for the four plans of November 2026 (Constitution Part IX: where a form's wording does not
  * settle something, it is a business decision). Every dry run prints the values it used; `--commit` is refused for a
  * plan until OWNER_CALLS_CONFIRMED is true. The plain-language list is in docs/four_plans/OWNER_SUMMARY.md.
- * Values below are the defaults used until the owner answers.
+ *
+ * Owner's answer, 24 Nov 2026 (relayed by the parent session, verbatim): "follow the used now methods" — i.e. the
+ * values below, which were the defaults ("used now") for decisions 1–6, the section 4 placements (decision 7) as listed,
+ * and "Care Health Insurance" as the insurer name. Confirming them unlocks --commit in the scripts; running any --commit
+ * still needs the owner's go-ahead for that step (docs/four_plans/RELEASE_STEPS.md).
  */
 export const OWNER_CALLS = {
   /** ReAssure 2.0 / 3.0 — question wording: "keep" (the wording the tool has today) or "sheet" (the sheet's new "applicants" wording). */
@@ -24,8 +28,8 @@ export const OWNER_CALLS = {
   careFreedomHiv: "immunity" as "immunity" | "catch-all",
 };
 
-/** Set to true only after the owner has confirmed every value above. */
-export const OWNER_CALLS_CONFIRMED = false;
+/** Set to true only after the owner has confirmed every value above (confirmed 24 Nov 2026, see the header). */
+export const OWNER_CALLS_CONFIRMED = true;
 
 /** Dry-run preview of another answer without editing this file, e.g.
  *    OWNER_CALLS_PREVIEW='{"careFreedomType2":"diabetes-question"}' npx tsx scripts/onboardPlan.ts care-freedom

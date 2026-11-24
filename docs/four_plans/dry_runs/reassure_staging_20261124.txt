@@ -1,5 +1,5 @@
 [withStagingDb] STAGING database ep-billowing-tree-aozzcai1-pooler.c-2.ap-southeast-1.aws.neon.tech — running scripts/updateReassurePlan.ts
-◇ injected env (0) from .env // tip: ⌘ custom filepath { path: '/custom/path/.env' }
+◇ injected env (0) from .env // tip: ◈ secrets for agents [www.dotenvx.com]
 Database: ep-billowing-tree-aozzcai1-pooler.c-2.ap-southeast-1.aws.neon.tech
 Plan: Reassure 2.0 (offered as "ReAssure 2.0 / 3.0")
 Mode: dry run (nothing is written)
@@ -7,7 +7,7 @@ Mode: dry run (nothing is written)
 == Owner decisions this run uses ==
   - wording: keep the wording the tool has today
   - Q7 (insurance declined / postponed / loaded): left out
-  Confirmed by the owner: NO (dry run only)
+  Confirmed by the owner: yes
 
 == Questions (6) ==
   Q1 [Catch-all] Other than common cold, flu, infections, minor injury or other minor ailments; has the Applicant ever been diagnosed with any disease and / or hospitalized for more than 5 days and / or undergone / advised to undergo any surgical procedures and / or taken any medication/ had any symptoms for more than 14 days? Medication is including but not limited to inhalers, injections, oral drugs and external medical applications on body parts.

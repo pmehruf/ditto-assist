@@ -1,12 +1,12 @@
 [withStagingDb] STAGING database ep-billowing-tree-aozzcai1-pooler.c-2.ap-southeast-1.aws.neon.tech — running scripts/onboardPlan.ts care-ultimate
-◇ injected env (0) from .env // tip: ⌘ enable debugging { debug: true }
+◇ injected env (0) from .env // tip: ◈ encrypted .env [www.dotenvx.com]
 Database: ep-billowing-tree-aozzcai1-pooler.c-2.ap-southeast-1.aws.neon.tech
 Plan: Care Ultimate (Care Health Insurance)
 Mode: dry run (nothing is written) | plan-only rules: ON
 
 == Owner decisions this run uses ==
   - Q2 and Q3 (adverse findings / hospitalised / surgery in the last 12 months; four or more consultations): reminder (umbrella) questions, as on Care Supreme
-  Confirmed by the owner: NO (dry run only)
+  Confirmed by the owner: yes
 
 == Care Ultimate (Care Health Insurance) — 16 questions ==
   2      [Umbrella] Have you had any adverse finding to any diagnostic test or procedures, have symptoms or complaints needing doctors consultation, been advised or had been hos...

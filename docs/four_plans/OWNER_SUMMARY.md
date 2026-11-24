@@ -1,16 +1,16 @@
 # Four plans for the Declaration Assistant: summary for the owner (24 Nov 2026)
 
-**Status:** everything is prepared and tested. **Nothing has been written to staging or production, and nothing is deployed.** I need your answers to the decisions in section 1 first. After that, each release step waits for your go-ahead (`RELEASE_STEPS.md` in this folder).
+**Status:** everything is prepared and tested. **Nothing has been written to staging or production, and nothing is deployed.** Your answers to section 1 are recorded below (24 Nov 2026: the default for every decision). Each release step still waits for your go-ahead (`RELEASE_STEPS.md` in this folder): merging into `main`, backups, deploys and every `--commit` run.
 
 Where things are: branch `claude/laughing-satoshi-d81f40`, based on `main` (the live code). The questions were read from your sheet "Payment Journey - DA_Master Dump" (read only; nothing in the sheet was changed). The specific-illness lists are the ones you gave.
 
 ---
 
-## 1. Decisions I need from you
+## 1. Decisions
 
-For each one I've used the "default" in every test so far. Answering "default" is fine.
+**Your answer (24 Nov 2026, relayed by the session that started this work), verbatim: "follow the used now methods".** So every decision below uses its default ("used now") value, the section 4 placements stand as listed, and the insurer name is "Care Health Insurance". These are set in `scripts/planOnboarding/ownerCalls.ts` (marked confirmed), and the dry runs in `dry_runs/` were re-run with them.
 
-| # | Plan | Question for you | Default (used now) | Other choice |
+| # | Plan | Question | Default (used now) = your answer | Other choice (not chosen) |
 |---|---|---|---|---|
 | 1 | ReAssure | The sheet words the questions slightly differently from the tool ("have the applicants" instead of "has the Applicant", and so on). The meaning is the same. Should the tool switch to the sheet's wording? | Keep the tool's current wording. Nothing in the data changes. | Switch to the sheet's wording. I checked that all 1,240 conditions still go to the same question. |
 | 2 | ReAssure | The sheet has a 7th question: "Has any proposal ... ever been declined/postponed/loaded ...". It's about insurance history, not an illness. Should it be added? | Leave it out. No other plan in the tool keeps insurance-history questions. | Add it as a reminder question. Advisors see it, but nothing is ever routed to it. |
@@ -185,4 +185,4 @@ Code: type check 0 errors; full test suite passes, including 16 new tests for th
 5. Pre-existing on every plan, not changed: typing "gall bladder stone" also matches "kidney / urinary stones" in the specific-illness catalogue (its "bladder stone" name).
 6. **Aspire** has the same illness list as ReAssure, but perforated eardrum was added for ReAssure only (Aspire wasn't part of this request).
 7. **Production "Care Supreme"** uses the same form as Care Ultimate but still has the gaps from the 23 Nov Care Supreme review (hidden diabetes setting, shortened Q10, no digestive mapping). Care Ultimate doesn't have them. Fixing Care Supreme (that review's proposals A–D) would bring the two in line.
-8. Insurer name: I used "Care Health Insurance" for the three Care plans. Staging's "Care Supreme V2" says "Care". Tell me if you want them to match.
+8. Insurer name: "Care Health Insurance" for the three Care plans (your answer, 24 Nov). Staging's "Care Supreme V2" says "Care"; that plan wasn't changed.
