@@ -29,8 +29,8 @@ const Q: Record<string, string> = {
   "1n": "Obesity / High BMI or Any Other Disease / Health Adversity / Injury not mentioned above",
   ...(OWNER_CALLS.careUltimateQ2Q3 === "umbrella"
     ? {
-        "2": "Have you had any adverse finding to any diagnostic test or procedures, have symptoms or complaints needing doctors consultation, been advised or had been hospitalized for more than 5 days in total, or undergone any surgery in the last 12 months?",
-        "3": "Have you consulted a doctor or a health professional four or more times during the last six months or have any follow-up in the upcoming year? (This excludes visits for common cold, cough, flu, acute respiratory tract infection or pregnancy)",
+        "Q2": "Have you had any adverse finding to any diagnostic test or procedures, have symptoms or complaints needing doctors consultation, been advised or had been hospitalized for more than 5 days in total, or undergone any surgery in the last 12 months?",
+        "Q3": "Have you consulted a doctor or a health professional four or more times during the last six months or have any follow-up in the upcoming year? (This excludes visits for common cold, cough, flu, acute respiratory tract infection or pregnancy)",
       }
     : {}),
 };
@@ -41,7 +41,7 @@ export const careUltimate: PlanDefinition = {
   addedBy: "onboardPlan script (Care Ultimate)",
   questions: Q,
   catchAll: "1n",
-  umbrella: OWNER_CALLS.careUltimateQ2Q3 === "umbrella" ? ["2", "3"] : [],
+  umbrella: OWNER_CALLS.careUltimateQ2Q3 === "umbrella" ? ["Q2", "Q3"] : [],
   categoryDecisions: {
     acute_infection: { q: null, why: "a shared rule sends acute infections to the catch-all" },
     acute_trauma: { q: null, why: "injuries are in the catch-all's own wording (\"Injury not mentioned above\")" },

@@ -11,6 +11,9 @@ import type { PlanDefinition } from "./types.js";
 export function validatePlanDefinition(def: PlanDefinition): string[] {
   const errors: string[] = [];
   const codes = new Set(Object.keys(def.questions));
+  // JavaScript lists whole-number keys ("2", "3") before every other key, whatever order they were written in, so such a
+  // code would silently move its question to the front of the stored list — and rules pick the FIRST matching question.
+  for (const code of codes) if (/^\d+$/.test(code)) errors.push(`question code "${code}" is a whole number, which JavaScript reorders; use e.g. "Q${code}"`);
   const known = (q: string, where: string) => { if (!codes.has(q)) errors.push(`${where}: unknown question code "${q}"`); };
   known(def.catchAll, "catchAll");
   def.umbrella.forEach((c) => known(c, "umbrella"));

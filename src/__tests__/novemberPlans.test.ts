@@ -162,6 +162,14 @@ describe("plan definitions", () => {
     for (const p of positions) expect(used.has(p), `position ${p}`).toBe(false);
   });
 
+  it("keep the sheet's question order (whole-number codes would jump to the front)", () => {
+    expect(Object.keys(careUltimate.questions)).toEqual(["1a", "1b", "1c", "1d", "1e", "1f", "1g", "1h", "1i", "1j", "1k", "1l", "1m", "1n", "Q2", "Q3"]);
+    expect(Object.keys(careHeart.questions)).toEqual(["1.1", "1.2", "1.3", "1.4", "1.5", "1.6", "1.7", "1.8", "1.9", "1.10", "Q2", "I", "II", "III", "IV", "V"]);
+    expect(Object.keys(careFreedom.questions)).toEqual(["1.1", "1.2", "1.3", "1.4", "1.5", "1.6", "1.7", "1.8", "1.9", "1.10", "Q2", "Q3", "Q4"]);
+    const broken = { ...careFreedom, questions: { "1.1": "a", "2": "b" }, catchAll: "2", umbrella: [], groups: [], rules: [], typedCheck: [] };
+    expect(validatePlanDefinition(broken).join(" ")).toMatch(/whole number/);
+  });
+
   it("copy the sheet's catch-all and umbrella structure", () => {
     expect(careUltimate.questions[careUltimate.catchAll]).toMatch(/^Obesity \/ High BMI or Any Other Disease/);
     expect(careFreedom.questions[careFreedom.catchAll]).toMatch(/^Any other disease \/ health adversity/);
