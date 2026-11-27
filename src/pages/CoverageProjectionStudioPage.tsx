@@ -10,7 +10,7 @@ import { CustomSelect } from "../components/CustomSelect";
 import { PrimaryCtaButton } from "../components/PrimaryCtaButton";
 import { ClippedButton } from "../components/ClippedButton";
 import { INSURER_LOGOS } from "../constants/insurerLogos";
-import { isCoverAmountEligible } from "../constants/planCoverEligibility";
+import { isCoverAmountEligible, PLAN_COVER_ELIGIBILITY_LAKHS } from "../constants/planCoverEligibility";
 import {
   PANEL_RADIUS,
   STROKE_WIDTH,
@@ -48,9 +48,11 @@ import {
   formatINR,
   usableRestoration,
   totalOf,
+  supportsCoverChange,
   type ResolvedPlan,
   type YearResult,
   type ClaimResult,
+  type CoverChangeTrackNote,
   type AddonKey,
   type RawClaim,
   type AspireVariant,
@@ -454,6 +456,11 @@ export function CoverageProjectionStudioPage({ theme }: CoverageProjectionStudio
   // consulted for plans with illnessScope: 'differentIllness' (Care
   // Freedom/Care Heart). A neutral simulation label, not a diagnosis.
   const [claimIllnessInputs, setClaimIllnessInputs] = useState<Record<number, string>>({});
+  // Cover (Base Sum Insured, in Lakhs) the advisor wants in force FROM a given
+  // renewal year onward -- only meaningful for plans whose bonus follows the
+  // cumulative carry-forward rule (see supportsCoverChange). A year with no
+  // entry means "no change at this renewal".
+  const [coverChangeByYear, setCoverChangeByYear] = useState<Record<number, number>>({});
   // `claimsByYear` is captured alongside the simulate() output (not just
   // `years`) so the results table can look up which illness group each
   // claim row belongs to (Care Freedom/Care Heart's "different illness"
@@ -538,6 +545,7 @@ export function CoverageProjectionStudioPage({ theme }: CoverageProjectionStudio
     setClaimsByYear({});
     setClaimInputs({});
     setClaimIllnessInputs({});
+    setCoverChangeByYear({});
     setResults(null);
   }
 
@@ -679,11 +687,35 @@ export function CoverageProjectionStudioPage({ theme }: CoverageProjectionStudio
       basePlan.id === "care_ultimate" ||
       basePlan.id === "nb_reassure3");
 
+  // Cover change at renewal is offered only when the currently-configured
+  // plan's bonus follows the cumulative carry-forward rule (not ReAssure /
+  // Aspire / Care NCB / Care Ultimate, whose bonus works differently), and
+  // only with cover amounts the selected plan actually offers.
+  const selectedPlanForUi = getSelectedPlan();
+  const coverChangeAvailable = !!selectedPlanForUi && supportsCoverChange(selectedPlanForUi);
+  const coverChangeOptions: number[] = basePlan ? PLAN_COVER_ELIGIBILITY_LAKHS[basePlan.id] ?? [] : [];
+
   function runSimulation() {
     const plan = getSelectedPlan();
     if (!plan) return;
     const SI = (siLakhs || 0) * LAKH;
-    const options = plan.riderAvailable && riderOn ? { reloadPerClaim: true } : undefined;
+    // Cover changes apply only to plans whose bonus supports them, only to
+    // renewals inside the projection, and only where the cover really differs.
+    const coverChanges: Record<number, number> = {};
+    if (supportsCoverChange(plan)) {
+      let inForce = siLakhs;
+      for (let y = 2; y <= years; y++) {
+        const next = coverChangeByYear[y];
+        if (next && next > 0 && next !== inForce && isCoverAmountEligible(basePlan?.id, next)) {
+          coverChanges[y] = next * LAKH;
+          inForce = next;
+        }
+      }
+    }
+    const options = {
+      ...(plan.riderAvailable && riderOn ? { reloadPerClaim: true } : {}),
+      ...(Object.keys(coverChanges).length ? { coverChanges } : {}),
+    };
     const r = simulate(plan, SI, years, claimsByYear, options);
     // Cash-Bag+ is computed entirely separately from simulate() (see its own
     // doc comment in the engine) -- only when ReAssure 3.0's add-on is on,
@@ -1542,6 +1574,37 @@ export function CoverageProjectionStudioPage({ theme }: CoverageProjectionStudio
                     })}
                   </div>
                   <div className="flex items-center gap-2">
+                    {coverChangeAvailable && y >= 2 && (
+                      <label
+                        className={`flex items-center gap-1.5 text-[11px] font-semibold ${dark ? "text-slate-400" : "text-stone-500"}`}
+                        title="Change the Base Sum Insured at this renewal. As per the policy wording, the renewal's bonus is calculated on the previous cover; on a decrease the bonus is then reduced in the same proportion, and on an increase it is kept."
+                      >
+                        Cover at renewal
+                        <select
+                          value={coverChangeByYear[y] != null ? String(coverChangeByYear[y]) : ""}
+                          onChange={(e) => {
+                            const v = parseFloat(e.target.value);
+                            setCoverChangeByYear((prev) => {
+                              const next = { ...prev };
+                              if (Number.isFinite(v) && v > 0) next[y] = v;
+                              else delete next[y];
+                              return next;
+                            });
+                            setResults(null);
+                          }}
+                          className={`px-2 py-1.5 rounded-lg border outline-none font-semibold text-[11px] bg-[var(--input-bg)] text-[var(--input-text)] ${
+                            dark ? "border-[var(--input-border)]" : "border-[var(--input-border-hover)]"
+                          }`}
+                        >
+                          <option value="">No change</option>
+                          {coverChangeOptions.map((lakhs) => (
+                            <option key={lakhs} value={String(lakhs)}>
+                              ₹{formatINR(lakhs * LAKH)}
+                            </option>
+                          ))}
+                        </select>
+                      </label>
+                    )}
                     {basePlan?.illnessScope === "differentIllness" && (
                       <select
                         value={claimIllnessInputs[y] || "A"}
@@ -1980,7 +2043,33 @@ const claimLabelStyle: CSSProperties = {
 };
 const totalCellExtra: CSSProperties = { color: BRAND.blue, textAlign: "right" };
 const calcLineStyle: CSSProperties = { display: "block", fontWeight: 400, fontSize: 11, color: BRAND.gray, marginTop: 2 };
-const calcLineWarnStyle: CSSProperties = { ...calcLineStyle, color: BRAND.red, fontWeight: 600 };
+const coverChangeNoteStyle: CSSProperties = {
+  background: "#eef4fb",
+  color: BRAND.navy,
+  fontSize: 11,
+  padding: "6px 10px",
+  borderBottom: "1px solid #d6e2f0",
+  textAlign: "left",
+};
+const calcLineWarnStyle: CSSProperties ={ ...calcLineStyle, color: BRAND.red, fontWeight: 600 };
+
+// One plain-English line explaining how a bonus track was adjusted at a
+// renewal where the cover changed (see CoverChangeTrackNote in the engine):
+// what was carried, what was credited on the PREVIOUS cover, any maximum, the
+// proportional reduction on a decrease, any claim clawback, and the result.
+function describeCoverChangeTrack(t: CoverChangeTrackNote, fromSI: number, toSI: number): string {
+  const rs = (v: number) => "₹" + formatINR(v);
+  let s = t.label + ": " + rs(t.carried) + " carried forward";
+  if (t.credit > 0.5) s += " + " + rs(t.credit) + " credited on the previous cover";
+  const capped = t.accrued < t.carried + t.credit - 0.5;
+  if (capped) s += " (limited to the maximum " + rs(t.accrued) + ")";
+  else if (t.credit > 0.5) s += " = " + rs(t.accrued);
+  if (toSI < fromSI) s += ", reduced in proportion to the cover (× " + formatINR(toSI) + " / " + formatINR(fromSI) + ") = " + rs(t.adjusted);
+  if (t.clawback > 0.5) s += ", less claim clawback " + rs(t.clawback);
+  if (!(toSI < fromSI) && !(t.clawback > 0.5) && !capped && t.credit <= 0.5) s += " (kept as is)";
+  s += " → " + rs(t.opening) + " at the start of the year";
+  return s;
+}
 
 function ResultsTable({
   plan,
@@ -2040,7 +2129,10 @@ function ResultsTable({
       </thead>
       <tbody>
         {years.map((yr) => {
-          const openingTotal = totalOf(yr.opening, plan, si);
+          // Per-year cover: the Base Sum Insured can change at a renewal
+          // (cover change), so totals/usable restoration use this year's cover.
+          const ySi = yr.si ?? si;
+          const openingTotal = totalOf(yr.opening, plan, ySi);
           const openingBase = yr.opening.base + leadingSum(yr.opening.bonusTracks);
           const openingLeadingNote = leadingBreakdown(yr.opening.bonusTracks);
           let prev = yr.opening;
@@ -2070,12 +2162,34 @@ function ResultsTable({
                 {!plan.restorationDisabled && <td style={yearTdStyle}>{formatINR(yr.opening.restoration)}</td>}
                 <td style={{ ...yearTdStyle, ...totalCellExtra }}>{"₹" + formatINR(openingTotal)}</td>
               </tr>
+              {yr.coverChange && (
+                <tr>
+                  <td colSpan={cols.length} style={coverChangeNoteStyle}>
+                    <span style={{ fontWeight: 700 }}>
+                      Cover {yr.coverChange.toSI > yr.coverChange.fromSI ? "increased" : "reduced"} at this renewal: ₹{formatINR(yr.coverChange.fromSI)} → ₹
+                      {formatINR(yr.coverChange.toSI)}
+                    </span>
+                    {yr.coverChange.tracks.map((t, ti) => (
+                      <span key={ti} style={{ display: "block", marginTop: 2 }}>
+                        {describeCoverChangeTrack(t, yr.coverChange!.fromSI, yr.coverChange!.toSI)}
+                      </span>
+                    ))}
+                    {yr.coverChange.tracks.length > 0 && (
+                      <span style={{ display: "block", marginTop: 2, fontStyle: "italic" }}>
+                        {yr.coverChange.toSI > yr.coverChange.fromSI
+                          ? "The renewal's bonus is calculated on the previous cover, so bonus on the new cover starts from the next renewal."
+                          : "The renewal's bonus is calculated on the previous cover, and the bonus is then reduced in the same proportion as the cover."}
+                      </span>
+                    )}
+                  </td>
+                </tr>
+              )}
               {yr.claims.map((c: ClaimResult, idx: number) => {
                 const claimTotal =
                   c.base +
                   (plan.multiplier ? c.multiplier : 0) +
                   c.bonusTracks.reduce((a, b) => a + b, 0) +
-                  usableRestoration(c.restoration, c.base, si, plan);
+                  usableRestoration(c.restoration, c.base, ySi, plan);
 
                 // Base Sum cell: Base combined with any folded leading
                 // track(s) (Loyalty Boost) -- identical to plain Base for

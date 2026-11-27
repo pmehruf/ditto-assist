@@ -716,8 +716,39 @@ export interface YearState {
   restoration: number;
 }
 
+/**
+ * Explains how each cumulative bonus track was adjusted at a renewal where the
+ * Base Sum Insured changed (see SimulateOptions.coverChanges). All amounts in rupees.
+ */
+export interface CoverChangeTrackNote {
+  label: string;
+  mode: BonusMode;
+  /** Unutilised balance carried in from the year just completed (after that year's claims). */
+  carried: number;
+  /** Bonus credited at this renewal, calculated on the EXPIRING cover (the last completed policy year's Sum Insured). */
+  credit: number;
+  /** Balance after the credit (and the track's maximum), before any proportional reduction. */
+  accrued: number;
+  /** Balance after the cover change: unchanged on an increase, scaled by newSI/oldSI on a decrease. */
+  adjusted: number;
+  /** No Claim Bonus plans only: claim clawback (10% of the Sum Insured at the start of the new year), taken after `adjusted`. */
+  clawback: number;
+  /** Balance at the start of the new policy year. */
+  opening: number;
+}
+
+export interface CoverChangeNote {
+  fromSI: number;
+  toSI: number;
+  tracks: CoverChangeTrackNote[];
+}
+
 export interface YearResult {
   year: number;
+  /** Base Sum Insured in force for this policy year (changes only via SimulateOptions.coverChanges). */
+  si: number;
+  /** Present only on a renewal where the cover changed and bonus tracks were adjusted. */
+  coverChange?: CoverChangeNote;
   opening: YearState;
   claims: ClaimResult[];
   closing: YearState;
@@ -726,6 +757,29 @@ export interface YearResult {
 export interface SimulateOptions {
   /** Override the plan's default reload behaviour (used for the "Unlimited Restore Rider" toggle). */
   reloadPerClaim?: boolean;
+  /**
+   * Cover (Base Sum Insured, in rupees) change at a renewal: { policyYear: newSI }, year >= 2.
+   * The new cover applies from that year and stays until changed again.
+   * Following the policy wordings, at that renewal:
+   *   - the bonus credited is calculated on the EXPIRING cover (the last completed policy
+   *     year's Sum Insured), so on a cover INCREASE the new cover earns bonus only from the
+   *     FOLLOWING renewal, and the existing balance is kept as is;
+   *   - on a cover DECREASE the bonus is reduced in the same proportion as the cover
+   *     (x newSI / oldSI).
+   * Applies to every bonus mode except the legacy 'formula' mode; Care Ultimate's Loyalty
+   * Boost (a one-time lump sum on the inception Sum Insured) is left unchanged.
+   */
+  coverChanges?: Record<number, number>;
+}
+
+/**
+ * Whether a cover change at renewal can be simulated for a resolved plan: every
+ * bonus track must use a mode the cover-change rules are defined for (all current
+ * modes; only the legacy 'formula' mode is not). Plans with no bonus at all
+ * (Care Freedom) qualify trivially -- only the base cover changes.
+ */
+export function supportsCoverChange(plan: ResolvedPlan): boolean {
+  return plan.bonusTracks.every((t) => trackMode(plan, t) !== "formula");
 }
 
 // A claim can either be a plain rupee amount (every existing test/call site,
@@ -779,15 +833,28 @@ export function simulate(
 //     restoration block)
 function simulateGeneric(
   plan: ResolvedPlan,
-  SI: number,
+  baseSI: number,
   numYears: number,
   claimsByYear: Record<number, RawClaim[]>,
   options?: SimulateOptions
 ): YearResult[] {
   const opts = options || {};
   const reloadPerClaim = opts.reloadPerClaim != null ? opts.reloadPerClaim : plan.reloadPerClaim;
+  const coverChanges = opts.coverChanges || {};
+
+  // Base Sum Insured in force for a policy year: the opening cover, replaced
+  // by the latest cover change at or before that year (year >= 2 only).
+  const siForYear = (y: number): number => {
+    let s = baseSI;
+    for (let k = 2; k <= y; k++) {
+      const c = coverChanges[k];
+      if (c != null && c > 0) s = c;
+    }
+    return s;
+  };
 
   const results: YearResult[] = [];
+  let pendingCoverChange: CoverChangeNote | undefined;
 
   // Persistent bonus track values, used only for stateful-mode tracks
   // (unusedBaseCarryforward / clawbackAccrual / loyaltyBoost). Indices for
@@ -802,10 +869,14 @@ function simulateGeneric(
 
   let restoration: { triggered: boolean; remaining: number; triggeringIllnessGroup?: string } = {
     triggered: plan.restorationType === "always",
-    remaining: plan.restorationType === "always" ? SI : 0,
+    remaining: plan.restorationType === "always" ? baseSI : 0,
   };
 
   for (let year = 1; year <= numYears; year++) {
+    // Base Sum Insured for THIS policy year (== baseSI unless a cover change applies).
+    const SI = siForYear(year);
+    const coverChangeNote = pendingCoverChange;
+    pendingCoverChange = undefined;
     if (year > 1) {
       if (plan.restorationType === "annual") {
         restoration = { triggered: false, remaining: 0 };
@@ -925,72 +996,132 @@ function simulateGeneric(
     // 'formula'-mode tracks need no year-end step at all -- their value is
     // always recomputed fresh from the elapsed-year count at the top of the
     // next year's loop.
+    //
+    // COVER CHANGE AT RENEWAL (SimulateOptions.coverChanges). Every supported
+    // policy wording (Optima Secure/Secure+/Super Secure, Care Supreme, Care
+    // Ultimate, Care Care/Heart NCB, Activ One MAX/NXT, Activ Yuva, ReAssure/
+    // Aspire) says the same two things:
+    //   - the bonus credited at the renewal is calculated on the Sum Insured of
+    //     the last completed (EXPIRING) policy year, so a cover INCREASE starts
+    //     earning bonus on the new cover only from the FOLLOWING renewal; and
+    //   - on a cover DECREASE the applicable bonus is reduced in the same
+    //     proportion as the cover (newSI / oldSI).
+    // So at a change renewal the credit and cap below use the expiring SI
+    // (`SI`), and a decrease then scales the result by `scale`.
     const hadClaimThisYear = claims.length > 0;
-    persistentBonus = plan.bonusTracks.map((track, i) => {
+    const nextSI = siForYear(year + 1);
+    const coverChanging = year < numYears && nextSI !== SI;
+    const scale = nextSI < SI ? nextSI / SI : 1;
+    const trackNotes: (CoverChangeTrackNote | null)[] = plan.bonusTracks.map(() => null);
+    // `accruedEnd` = each track's end-of-year value BEFORE any proportional
+    // reduction (what the year-end row shows); `finalBonus` = what carries into
+    // next year's opening after the cover-change adjustment.
+    const accruedEnd: number[] = [];
+    const finalBonus: number[] = [];
+    plan.bonusTracks.forEach((track, i) => {
       const mode = trackMode(plan, track);
+      let accrued: number;
+      let final: number;
       if (mode === "cumulativeCarryForward") {
         // Renewal: carry forward only what this year's claims left in the
-        // track (bt[i], already drawn down), then add the fresh annual bonus,
-        // clipped at this track's own cap. Claims never forfeit the rest.
-        const annualBonus = (SI * track.growthPct) / 100;
-        return Math.min(bonusCap(track, SI), bt[i] + annualBonus);
-      }
-      if (mode === "unusedBaseCarryforward") {
+        // track (bt[i], already drawn down), then add the fresh annual bonus on
+        // the expiring cover, clipped at this track's own cap. Claims never
+        // forfeit the rest. (The wordings for HDFC Optima Secure and Activ
+        // One/Yuva don't say which cover the cap is measured on at a change
+        // renewal; Care Supreme/Ultimate say "whichever is lower" -- the
+        // expiring cover on an increase. The expiring cover is used for all.)
+        const credit = (SI * track.growthPct) / 100;
+        accrued = Math.min(bonusCap(track, SI), bt[i] + credit);
+        final = accrued * scale;
+        if (coverChanging) trackNotes[i] = { label: track.label, mode, carried: bt[i], credit, accrued, adjusted: final, clawback: 0, opening: final };
+      } else if (mode === "unusedBaseCarryforward") {
         // Unused Base SI this year is credited at year end, on top of
         // whatever this year's claims already drew the balance down to
         // (bt[i], not the stale pre-claim persistentBonus[i]) -- a claim's
-        // draw-down must persist, not "heal" at the next credit.
+        // draw-down must persist, not "heal" at the next credit. On a cover
+        // change the Booster+ balance continues (increase) or is proportionally
+        // reduced (decrease), per the ReAssure/Aspire wording; its maximum is a
+        // multiple of the Base SI in force, so it follows the larger of the two covers.
         const unusedBase = base; // remaining, un-consumed Base SI at year end
-        return Math.min(bonusCap(track, SI), bt[i] + unusedBase);
-      }
-      if (mode === "clawbackAccrual") {
+        accrued = Math.min(bonusCap(track, Math.max(SI, nextSI)), bt[i] + unusedBase);
+        final = accrued * scale;
+        if (coverChanging) trackNotes[i] = { label: track.label, mode, carried: bt[i], credit: unusedBase, accrued, adjusted: final, clawback: 0, opening: final };
+      } else if (mode === "clawbackAccrual") {
         // Stateful No Claim Bonus: +1 growth-unit (growthPct% of SI) at the
         // end of a claim-free year (up to capPct), or -1 growth-unit (never
         // below zero) at the end of any year that had at least one claim --
         // a flat clawback, not a recomputation from the elapsed-year count.
+        // Cover change: the credit is on the expiring SI; the clawback is 10% of
+        // the SI "at the commencement of next Policy Year" (the wording's own
+        // words), applied after any proportional reduction; the cap is 50% of
+        // the Base SI in the renewed policy.
         const unit = (SI * track.growthPct) / 100;
-        return hadClaimThisYear ? Math.max(0, bt[i] - unit) : Math.min(bonusCap(track, SI), bt[i] + unit);
-      }
-      if (mode === "loyaltyBoost") {
+        const clawUnit = (nextSI * track.growthPct) / 100;
+        if (hadClaimThisYear) {
+          accrued = Math.max(0, bt[i] - unit);
+          final = coverChanging ? Math.max(0, bt[i] * scale - clawUnit) : accrued;
+          if (coverChanging) trackNotes[i] = { label: track.label, mode, carried: bt[i], credit: 0, accrued: bt[i], adjusted: bt[i] * scale, clawback: clawUnit, opening: final };
+        } else {
+          accrued = Math.min(bonusCap(track, Math.max(SI, nextSI)), bt[i] + unit);
+          final = accrued * scale;
+          if (coverChanging) trackNotes[i] = { label: track.label, mode, carried: bt[i], credit: unit, accrued, adjusted: final, clawback: 0, opening: final };
+        }
+      } else if (mode === "loyaltyBoost") {
         const state = loyaltyBoostState[i];
         if (state.granted) {
           // One-time lump sum: never regenerated, never topped up again --
           // only ever drawn down by claims (bt[i] already reflects that).
-          return bt[i];
-        }
-        if (hadClaimThisYear) {
+          accrued = bt[i];
+        } else if (hadClaimThisYear) {
           // Any claim breaks the consecutive claim-free streak.
           state.streak = 0;
-          return 0;
+          accrued = 0;
+        } else {
+          state.streak += 1;
+          if (state.streak >= (track.requiredClaimFreeYears ?? Infinity)) {
+            state.granted = true;
+            // Always 100% (or whatever growthPct is configured as) of the
+            // ORIGINAL Sum Insured -- the single `SI` this simulate() run was
+            // called with, never affected by other tracks' values, later
+            // years' figures or a cover change (Care Ultimate wording: the
+            // initial Sum Insured at inception is used).
+            accrued = (baseSI * track.growthPct) / 100;
+          } else {
+            accrued = 0;
+          }
         }
-        state.streak += 1;
-        if (state.streak >= (track.requiredClaimFreeYears ?? Infinity)) {
-          state.granted = true;
-          // Always 100% (or whatever growthPct is configured as) of the
-          // ORIGINAL Sum Insured -- the single `SI` this simulate() run was
-          // called with, never affected by other tracks' values or later
-          // years' figures.
-          return (SI * track.growthPct) / 100;
-        }
-        return 0;
+        final = accrued;
+      } else {
+        accrued = persistentBonus[i]; // legacy 'formula'-mode index: unused, left as-is
+        final = accrued;
       }
-      return persistentBonus[i]; // legacy 'formula'-mode index: unused, left as-is
+      accruedEnd[i] = accrued;
+      finalBonus[i] = final;
     });
+    persistentBonus = finalBonus;
+
+    // Remember how the cover change adjusts each bonus so the NEXT year's
+    // result can explain it.
+    if (coverChanging) {
+      const notes = trackNotes.filter((n): n is CoverChangeTrackNote => n !== null);
+      pendingCoverChange = { fromSI: SI, toSI: nextSI, tracks: notes };
+    }
 
     const closing: YearState = {
       base,
       multiplier: mult,
       // 'cumulativeCarryForward' closes the year at its post-claim balance
-      // (bt[i]); the renewal credit stored in persistentBonus[i] only shows up
-      // as NEXT year's opening, exactly like the old elapsed-year display.
+      // (bt[i]); the renewal credit only shows up as NEXT year's opening,
+      // exactly like the old elapsed-year display. Other stateful modes close
+      // at their end-of-year value before any cover-change reduction.
       bonusTracks: plan.bonusTracks.map((track, i) => {
         const mode = trackMode(plan, track);
-        return isStatefulMode(mode) && mode !== "cumulativeCarryForward" ? persistentBonus[i] : bt[i];
+        return isStatefulMode(mode) && mode !== "cumulativeCarryForward" ? accruedEnd[i] : bt[i];
       }),
       restoration: restoration.triggered ? restoration.remaining : 0,
     };
 
-    results.push({ year, opening, claims: claimResults, closing });
+    results.push({ year, si: SI, ...(coverChangeNote ? { coverChange: coverChangeNote } : {}), opening, claims: claimResults, closing });
   }
 
   return results;

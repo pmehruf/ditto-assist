@@ -4,7 +4,7 @@
  */
 
 import { describe, it, expect } from "vitest";
-import { resolvePlan, simulate, totalOf, usableRestoration, getAspireBoosterCap, simulateCashBagPlus } from "../coverageProjectionEngine";
+import { resolvePlan, simulate, totalOf, usableRestoration, getAspireBoosterCap, simulateCashBagPlus, supportsCoverChange } from "../coverageProjectionEngine";
 
 // Direct port of the standalone Coverage Projection Studio's engine.test.js
 // (70/70 passing at time of port). Same scenarios, same expected values —
@@ -867,5 +867,194 @@ describe("coverageProjectionEngine - 2026 expansion", () => {
       const r = simulate(p, 10 * L, 2, {}); // one claim-free year credits Booster+
       close(r[0].closing.bonusTracks[0], 10 * L, "Aspire(50, titanium) Booster+ after 1 claim-free year = 10L (full unused base)");
     });
+  });
+});
+
+// ---------------------------------------------------------------------------
+// Cover change at renewal (SimulateOptions.coverChanges).
+//
+// Source: the policy wordings (Optima Secure/Secure+/Super Secure cl. CB/Plus
+// Benefit/Infinite Benefit, Care Supreme 3.1.3, Care Ultimate 3.1.3, Care Care/
+// Heart No Claims Bonus, Activ One C.11, Activ Yuva C.11, ReAssure/Aspire
+// Booster+). At a renewal where the Base Sum Insured changes:
+//   - the bonus credited is calculated on the EXPIRING cover (last completed
+//     policy year), so an INCREASE earns bonus on the new cover only from the
+//     FOLLOWING renewal, and the existing balance is kept;
+//   - a DECREASE reduces the bonus in the same proportion as the cover.
+// Engine year N+1 is the renewal where the new cover starts.
+// ---------------------------------------------------------------------------
+describe("coverageProjectionEngine - cover change at renewal", () => {
+  it("INCREASE (Optima Secure 10L -> 20L, existing bonus 10L): bonus stays 10L, the next renewal adds 50% of the NEW 20L", () => {
+    const p = resolvePlan("hdfc_secure")!;
+    const r = simulate(p, 10 * L, 5, {}, { coverChanges: { 4: 20 * L } });
+    close(r[2].opening.bonusTracks[0], 10 * L, "Y3 bonus 10L (at its 100% cap of 10L)");
+    close(r[3].opening.base, 20 * L, "Y4 base 20L");
+    close(r[3].opening.bonusTracks[0], 10 * L, "Y4 bonus unchanged immediately after the increase");
+    close(r[4].opening.bonusTracks[0], 20 * L, "Y5 bonus = 10L + 50% of the revised 20L (cap 20L)");
+    expect(r.map((y) => y.si)).toEqual([10 * L, 10 * L, 10 * L, 20 * L, 20 * L]);
+    const t = r[3].coverChange!.tracks[0];
+    close(t.carried, 10 * L, "carried");
+    close(t.credit, 5 * L, "credit is 50% of the EXPIRING 10L");
+    close(t.accrued, 10 * L, "held at the expiring cap");
+    close(t.adjusted, 10 * L, "increase keeps the balance");
+    close(t.opening, 10 * L, "opening");
+  });
+
+  it("DECREASE (Optima Secure 10L bonus on a 10L plan, cover cut to 5L): bonus becomes 5L", () => {
+    const p = resolvePlan("hdfc_secure")!;
+    const r = simulate(p, 10 * L, 5, {}, { coverChanges: { 4: 5 * L } });
+    close(r[2].opening.bonusTracks[0], 10 * L, "Y3 bonus 10L");
+    close(r[3].opening.base, 5 * L, "Y4 base 5L");
+    close(r[3].opening.multiplier, 5 * L, "Y4 Secure Benefit follows the new cover");
+    close(r[3].opening.bonusTracks[0], 5 * L, "Y4 bonus reduced in proportion: 10L x 5/10");
+    close(r[4].opening.bonusTracks[0], 5 * L, "Y5 bonus held at 100% of the new 5L");
+  });
+
+  it("DECREASE credits the renewal's bonus on the expiring cover, then reduces the total in proportion", () => {
+    // Optima Secure 20L: bonus 10L at Y2, so the Y3 renewal credits 50% of the
+    // expiring 20L (10L) -> 20L, and a cut to 10L halves that to 10L.
+    const p = resolvePlan("hdfc_secure")!;
+    const r = simulate(p, 20 * L, 3, {}, { coverChanges: { 3: 10 * L } });
+    close(r[1].opening.bonusTracks[0], 10 * L, "Y2 bonus");
+    close(r[2].opening.bonusTracks[0], 10 * L, "Y3 bonus = (10L + 10L credit) x 10/20");
+    const t = r[2].coverChange!.tracks[0];
+    close(t.credit, 10 * L, "credit");
+    close(t.accrued, 20 * L, "accrued before the reduction");
+    close(t.adjusted, 10 * L, "after the proportional reduction");
+  });
+
+  it("INCREASE keeps each bonus component separate (Care Supreme CB + CBS, 10L -> 20L)", () => {
+    const p = resolvePlan("care_supreme", { addon: "cbs" })!;
+    const r = simulate(p, 10 * L, 4, {}, { coverChanges: { 3: 20 * L } });
+    close(r[1].opening.bonusTracks[0], 5 * L, "Y2 CB");
+    close(r[1].opening.bonusTracks[1], 10 * L, "Y2 CBS");
+    close(r[2].opening.bonusTracks[0], 10 * L, "Y3 CB = 5L + 50% of the EXPIRING 10L");
+    close(r[2].opening.bonusTracks[1], 20 * L, "Y3 CBS = 10L + 100% of the EXPIRING 10L");
+    close(r[3].opening.bonusTracks[0], 20 * L, "Y4 CB = 10L + 50% of the new 20L");
+    close(r[3].opening.bonusTracks[1], 40 * L, "Y4 CBS = 20L + 100% of the new 20L");
+  });
+
+  it("DECREASE (advisor's worked example): 8L existing + 10L renewal bonus = 18L, halved to 9L on a 20L -> 10L cut", () => {
+    // Optima Secure 20L: Y2 opening bonus 10L; a 42L claim in Y2 uses base 20L,
+    // Secure 20L and 2L of bonus, leaving 8L. Renewal into Y3 with the cover cut
+    // to 10L: 8L + 10L (50% of the OLD 20L) = 18L, x 10/20 = 9L. Total 10L + 9L.
+    const p = resolvePlan("hdfc_secure")!;
+    const r = simulate(p, 20 * L, 3, { 2: [42 * L] }, { coverChanges: { 3: 10 * L } });
+    close(r[1].claims[0].bonusTracks[0], 8 * L, "existing accumulated bonus after the claim");
+    const t = r[2].coverChange!.tracks[0];
+    close(t.carried, 8 * L, "existing bonus");
+    close(t.credit, 10 * L, "bonus due at renewal: 50% of the old base");
+    close(t.accrued, 18 * L, "balance before reduction");
+    close(t.adjusted, 9 * L, "after the proportional reduction");
+    close(r[2].opening.base, 10 * L, "new base");
+    close(r[2].opening.bonusTracks[0], 9 * L, "bonus");
+    close(r[2].opening.base + r[2].opening.bonusTracks[0], 19 * L, "total cover (base + bonus)");
+  });
+
+  it("DECREASE keeps each bonus component separate (Care Supreme CB + CBS, 10L -> 5L)", () => {
+    const p = resolvePlan("care_supreme", { addon: "cbs" })!;
+    const r = simulate(p, 10 * L, 5, {}, { coverChanges: { 4: 5 * L } });
+    close(r[2].opening.bonusTracks[0], 10 * L, "Y3 CB");
+    close(r[2].opening.bonusTracks[1], 20 * L, "Y3 CBS");
+    // CB: min(10L cap, 10L + 5L) = 10L -> x 1/2 = 5L.  CBS: min(50L, 20L + 10L) = 30L -> x 1/2 = 15L.
+    close(r[3].opening.bonusTracks[0], 5 * L, "Y4 CB");
+    close(r[3].opening.bonusTracks[1], 15 * L, "Y4 CBS");
+    close(r[4].opening.bonusTracks[0], 5 * L, "Y5 CB at its cap of 5L");
+    close(r[4].opening.bonusTracks[1], 20 * L, "Y5 CBS = 15L + 100% of the new 5L");
+  });
+
+  it("Activ One MAX 5L -> 10L: Super Credit on the enhanced base starts the renewal AFTER the enhancement", () => {
+    const p = resolvePlan("ab_max")!;
+    const r = simulate(p, 5 * L, 11, {}, { coverChanges: { 8: 10 * L } });
+    close(r[6].opening.bonusTracks[0], 25 * L, "Y7 Super Credit at its cap (500% of 5L)");
+    close(r[7].opening.base, 10 * L, "Y8 base enhanced to 10L");
+    close(r[7].opening.bonusTracks[0], 25 * L, "Y8 Super Credit unchanged: credited on the expiring 5L and held at its cap");
+    close(r[8].opening.bonusTracks[0], 35 * L, "Y9 = 25L + 100% of the new 10L");
+    close(r[9].opening.bonusTracks[0], 45 * L, "Y10");
+    close(r[10].opening.bonusTracks[0], 50 * L, "Y11 capped at 500% of 10L");
+  });
+
+  it("DECREASE scales only what the claim left unutilised (plus the renewal's credit)", () => {
+    // Optima Secure 20L: Y3 bonus 20L. A 56L claim uses base 20L, Secure 20L and
+    // 16L of bonus -> 4L left. Y4 cut to 10L: (4L + 10L credit) x 10/20 = 7L.
+    const p = resolvePlan("hdfc_secure")!;
+    const r = simulate(p, 20 * L, 4, { 3: [56 * L] }, { coverChanges: { 4: 10 * L } });
+    close(r[2].claims[0].bonusTracks[0], 4 * L, "Y3 bonus left after the claim");
+    close(r[3].opening.bonusTracks[0], 7 * L, "Y4 bonus");
+  });
+
+  it("the new cover persists until changed again, and drives base, Secure Benefit and restoration", () => {
+    const p = resolvePlan("hdfc_secure_plus")!;
+    const r = simulate(p, 10 * L, 5, { 5: [30 * L] }, { coverChanges: { 3: 20 * L } });
+    expect(r.map((y) => y.si)).toEqual([10 * L, 10 * L, 20 * L, 20 * L, 20 * L]);
+    close(r[4].opening.base, 20 * L, "Y5 base");
+    close(r[4].opening.multiplier, 20 * L, "Y5 Secure Benefit");
+    close(r[4].closing.restoration, 20 * L, "Y5 restoration triggers at the new cover");
+  });
+
+  it("a 'change' to the same cover, or one set for Year 1, changes nothing", () => {
+    const p = resolvePlan("hdfc_secure")!;
+    const plain = simulate(p, 10 * L, 5, { 3: [25 * L] });
+    const same = simulate(p, 10 * L, 5, { 3: [25 * L] }, { coverChanges: { 3: 10 * L, 1: 50 * L } });
+    expect(same.map((y) => y.closing)).toEqual(plain.map((y) => y.closing));
+    expect(same.every((y) => y.coverChange === undefined)).toBe(true);
+  });
+
+  it("No Claims Bonus (Care Care): credit on the expiring cover, reduced in proportion on a decrease", () => {
+    const p = resolvePlan("care_care")!;
+    // Increase 10L -> 20L at Y3: the renewal credit is 10% of the expiring 10L; 10% of 20L from Y4.
+    const up = simulate(p, 10 * L, 4, {}, { coverChanges: { 3: 20 * L } });
+    close(up[1].opening.bonusTracks[0], 1 * L, "Y2 NCB");
+    close(up[2].opening.bonusTracks[0], 2 * L, "Y3 NCB = 1L + 10% of the EXPIRING 10L");
+    close(up[3].opening.bonusTracks[0], 4 * L, "Y4 NCB = 2L + 10% of the new 20L");
+    // Decrease 20L -> 10L at Y4: (4L + 2L credit) x 1/2 = 3L, then 10% of the new 10L from Y5.
+    const down = simulate(p, 20 * L, 5, {}, { coverChanges: { 4: 10 * L } });
+    close(down[2].opening.bonusTracks[0], 4 * L, "Y3 NCB");
+    close(down[3].opening.bonusTracks[0], 3 * L, "Y4 NCB reduced in proportion");
+    close(down[4].opening.bonusTracks[0], 4 * L, "Y5 NCB = 3L + 10% of the new 10L");
+  });
+
+  it("No Claims Bonus (Care Care): a claim year's clawback is 10% of the cover at the start of the new year", () => {
+    const p = resolvePlan("care_care")!;
+    // 20L, NCB 4L at Y3 (base absorbs the 1L claim). Cover cut to 10L at Y4: 4L x 1/2 = 2L, less 10% of 10L = 1L.
+    const r = simulate(p, 20 * L, 4, { 3: [1 * L] }, { coverChanges: { 4: 10 * L } });
+    close(r[2].opening.bonusTracks[0], 4 * L, "Y3 NCB");
+    close(r[3].opening.bonusTracks[0], 1 * L, "Y4 NCB");
+  });
+
+  it("Booster+ (ReAssure 3.0): continues on an increase, reduced in proportion on a decrease", () => {
+    const p = resolvePlan("nb_reassure3")!;
+    const up = simulate(p, 10 * L, 5, {}, { coverChanges: { 4: 20 * L } });
+    close(up[2].opening.bonusTracks[0], 20 * L, "Y3 Booster+");
+    close(up[3].opening.bonusTracks[0], 30 * L, "Y4 Booster+ continues (20L + the 10L unused in Y3)");
+    close(up[4].opening.bonusTracks[0], 50 * L, "Y5 Booster+ grows by the unused 20L base");
+    const down = simulate(p, 10 * L, 5, {}, { coverChanges: { 4: 5 * L } });
+    close(down[3].opening.bonusTracks[0], 15 * L, "Y4 Booster+ (20L + 10L) x 5/10");
+    close(down[4].opening.bonusTracks[0], 20 * L, "Y5 Booster+ = 15L + the unused 5L base");
+  });
+
+  it("Care Ultimate: Loyalty Bonus adjusts; Loyalty Boost stays on the inception Sum Insured", () => {
+    const p = resolvePlan("care_ultimate")!;
+    const r = simulate(p, 10 * L, 8, {}, { coverChanges: { 4: 5 * L } });
+    close(r[2].opening.bonusTracks[1], 10 * L, "Y3 Loyalty Bonus");
+    close(r[3].opening.bonusTracks[1], 5 * L, "Y4 Loyalty Bonus reduced in proportion");
+    expect(r[3].coverChange!.tracks.map((t) => t.label)).toEqual(["Loyalty Bonus"]);
+    close(r[7].opening.bonusTracks[0], 10 * L, "Y8 Loyalty Boost = 100% of the ORIGINAL 10L, not the reduced 5L");
+  });
+
+  it("supportsCoverChange: every current plan, including plans with no bonus", () => {
+    for (const id of ["hdfc_secure", "hdfc_secure_plus", "hdfc_super_secure", "care_supreme", "care_ultimate", "care_care", "care_heart", "care_freedom", "ab_max", "ab_nxt", "ab_yuva", "nb_reassure3"]) {
+      expect(supportsCoverChange(resolvePlan(id)!), id).toBe(true);
+    }
+    expect(supportsCoverChange(resolvePlan("nb_aspire", { entryAge: 30, variant: "gold" })!)).toBe(true);
+    expect(supportsCoverChange(resolvePlan("nb_reassure2", { reassure2Variant: "bronze" })!)).toBe(true);
+  });
+
+  it("Care Freedom (no bonus): a cover change just changes the base and restoration", () => {
+    const p = resolvePlan("care_freedom")!;
+    const r = simulate(p, 5 * L, 3, {}, { coverChanges: { 2: 10 * L } });
+    expect(r.map((y) => y.si)).toEqual([5 * L, 10 * L, 10 * L]);
+    close(r[1].opening.base, 10 * L, "Y2 base");
+    expect(r[1].coverChange).toEqual({ fromSI: 5 * L, toSI: 10 * L, tracks: [] });
   });
 });
