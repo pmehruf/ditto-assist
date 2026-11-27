@@ -3,6 +3,7 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
+import { classifyResult, type ResultKind } from "../utils/resultKind.js";
 import type { PlanConfig } from "../types.js";
 import { normalizeDictionaryKey } from "./helpers.js";
 import { runDeterministicPipeline } from "./routingEngine.js";
@@ -41,6 +42,8 @@ export interface PairOutcome {
   /** True when the question is the plan's specific question for this condition (not the catch-all). */
   specific: boolean;
   tier: Tier;
+  /** The name shown to people (Direct match, Category match, Fallback, AI generated, Not a condition). Display only; the gate uses `tier`. */
+  kind: ResultKind;
 }
 
 export interface ChangedPair {
@@ -54,11 +57,13 @@ const SEP = "\u0000";
 
 function toOutcome(term: string, plan: string, config: PlanConfig, snapshot: MappingSnapshot): PairOutcome {
   const { result, trace } = runDeterministicPipeline(term, plan, config, snapshot);
-  if (!result) return { resolved: false, matchType: null, question: null, decidedBy: "unresolved", specific: false, tier: "UNRESOLVED" };
+  if (!result) return { resolved: false, matchType: null, question: null, decidedBy: "unresolved", specific: false, tier: "UNRESOLVED", kind: "ai" };
   const isOverride = trace.decidedBy === "primitive.plan_override";
   const tier: Tier = isOverride || result.match_type === "P0" ? "P0" : result.match_type === "P1" || result.match_type === "P2" ? "P1" : result.match_type === "NON_AILMENT" ? "NON_AILMENT" : "P3";
   const specific = !!result.matched_question && result.matched_question !== config.anyOther && (result.match_type === "P0" || result.match_type === "P1" || result.match_type === "P2");
-  return { resolved: true, matchType: result.match_type, question: result.matched_question, decidedBy: trace.decidedBy, specific, tier };
+  // The shown name comes from the result's wording (classifyResult), not from `tier` or the engine type: a plan-specific mapping is
+  // counted as P0 for the impact gate (unchanged) but is only a Direct match when its question names the condition.
+  return { resolved: true, matchType: result.match_type, question: result.matched_question, decidedBy: trace.decidedBy, specific, tier, kind: classifyResult({ ped: term, matchType: result.match_type, question: result.matched_question, anyOther: config.anyOther }) };
 }
 
 /** Runs the engine for every (plan, term) in the corpus. Key = `${plan}\0${term}`. */
@@ -227,9 +232,9 @@ export function classifyImpact(m: ImpactMetrics, t: ImpactThresholds = IMPACT_TH
   const elevated: string[] = [];
   // Wording/specificity safety: a direct match changing, a specific question lost, or a lookup that
   // would now need the AI are never ordinary edits.
-  if (m.p0Changed > 0) high.push(`${m.p0Changed} direct-match (exact wording or plan-specific) result${m.p0Changed === 1 ? "" : "s"} would change`);
-  if (m.specificityLoss > 0) high.push(`${m.specificityLoss} lookup${m.specificityLoss === 1 ? "" : "s"} would lose a specific question and fall back to Others`);
-  if (m.resolvedToUnresolved > 0) high.push(`${m.resolvedToUnresolved} lookup${m.resolvedToUnresolved === 1 ? "" : "s"} would no longer be answered by the rules and would go to the AI step`);
+  if (m.p0Changed > 0) high.push(`${m.p0Changed} exact-wording (or plan-specific) answer${m.p0Changed === 1 ? "" : "s"} would change`);
+  if (m.specificityLoss > 0) high.push(`${m.specificityLoss} lookup${m.specificityLoss === 1 ? "" : "s"} would lose a specific question and fall back to the plan's Others question`);
+  if (m.resolvedToUnresolved > 0) high.push(`${m.resolvedToUnresolved} lookup${m.resolvedToUnresolved === 1 ? "" : "s"} would no longer be answered by the fixed decision steps and would be passed to the AI assistant`);
   if (m.pairsChanged >= t.highMinPairs) high.push(`${m.pairsChanged} lookups would change`);
   if (m.advisorLookupsAffected >= t.highAdvisorLookups) high.push(`advisors made ${m.advisorLookupsAffected} lookups of these in the last 90 days`);
   if (high.length) return { tier: "high", reasons: high };

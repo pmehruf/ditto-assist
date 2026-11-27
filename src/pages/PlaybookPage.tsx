@@ -26,7 +26,10 @@ interface Props {
 interface Meta {
   published: boolean;
   snapshotId: number | null;
+  /** When the copy shown was read from the sheet. */
   playbookAsOf: string | null;
+  /** When the sheet was last found to match the copy shown ("Last synced"); `stale` is based on it. */
+  lastSyncedAt: string | null;
   stale: boolean | null;
   plans: { planKey: string; insurer: string; displayName: string; header: string }[];
   features: { featureKey: string; subKey: string; label: string; subLabel: string | null }[];
@@ -65,6 +68,15 @@ async function get<T>(url: string): Promise<T> {
   return body as T;
 }
 
+/**
+ * Lets the server run the Playbook's daily automatic update if one is due (it decides; usually nothing happens).
+ * The update runs inside this request, so nothing here waits for it or shows its outcome. `keepalive` lets the
+ * request finish even if the page is closed meanwhile.
+ */
+function requestAutoUpdate() {
+  fetch("/api/playbook-mirror/auto-update", { method: "POST", keepalive: true }).catch(() => {});
+}
+
 export function PlaybookPage({ theme }: Props) {
   const dark = theme === "dark";
   const [view, setView] = useState<"compare" | "specifics">("compare");
@@ -87,6 +99,8 @@ export function PlaybookPage({ theme }: Props) {
   // Load once when the page opens (async fetch; state is set after the request resolves).
   // eslint-disable-next-line react-hooks/set-state-in-effect
   useEffect(() => { void loadMeta(); }, [loadMeta]);
+  // Once per opening of the page, in the background.
+  useEffect(() => { requestAutoUpdate(); }, []);
 
   // Categories (one chip per feature, sub-rows belong to it).
   const categories = useMemo(() => {
@@ -204,7 +218,7 @@ export function PlaybookPage({ theme }: Props) {
             <BookOpen className="w-5 h-5" style={{ color: dark ? "#00D3F3" : "#0754B7" }} />
             <h1 className="text-lg font-bold text-content">Product Playbook</h1>
           </div>
-          {meta?.playbookAsOf && <p className={`text-xs mt-1 font-semibold ${c.muted}`}>Last synced on {syncedAt(meta.playbookAsOf)}</p>}
+          {meta?.lastSyncedAt && <p className={`text-xs mt-1 font-semibold ${c.muted}`}>Last synced on {syncedAt(meta.lastSyncedAt)}</p>}
         </div>
         <div className="flex flex-wrap items-center gap-1.5">
           <button onClick={() => setView("compare")} className={`px-3 py-1.5 rounded-lg text-xs font-semibold border ${view === "compare" ? c.tabOn : c.tab}`}>Compare plans</button>

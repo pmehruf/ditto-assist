@@ -8,6 +8,7 @@ import type { Dispatch, SetStateAction } from "react";
 import { Plus, Trash2, Pencil, X, Sparkles, Wand2, AlertTriangle, Check, ChevronDown, ChevronUp, PowerOff } from "lucide-react";
 import { getPlanConfig, guessCategoryMap } from "../types.js";
 import { fillUnmappedCategories, useLiveCategories } from "../utils/categoryLabels";
+import { questionTagLabel } from "../utils/mappingTerms";
 import { DbPlanConfigEntry, PlanQuestionEntry, PlanQuestionTag, SpecificIllnessEntry } from "../types/plans";
 import { LoggedUser } from "../types/user";
 import { ChangeLogEntry } from "../types/changeLog";
@@ -171,7 +172,9 @@ export function PlanManagementPage({
   // vs. the Specific Illness Ledger (catalog + matching sandbox for the
   // hardcoded MASTER_ILLNESSES schedules in specificIllnessEngine.ts, which
   // previously had no UI at all).
-  const [planMgmtView, setPlanMgmtView] = useState<"plans" | "category-mapping" | "illness-ledger">("plans");
+  const [planMgmtView, setPlanMgmtView] = useState<"plans" | "category-mapping" | "ped-mappings" | "illness-ledger">("plans");
+  // Plan-Specific PED Mappings view: which plan the admin is looking at.
+  const [pedMapPlan, setPedMapPlan] = useState("");
 
   // --- Form state (view === "list" | "form") ---
   const [view, setView] = useState<"list" | "form">("list");
@@ -255,6 +258,17 @@ export function PlanManagementPage({
       .map((q) => q.text.trim());
   }, [manageCatPlan, dbByName, hardcodedConfigs]);
 
+  // Candidate target questions for a plan-specific PED mapping on the plan picked in that view: Specific / Catch-all
+  // questions only (Umbrella questions are not routing targets), same source as manageCatQuestionTexts.
+  const pedMapQuestionTexts = useMemo(() => {
+    if (!pedMapPlan) return [];
+    const dbRow = dbByName[pedMapPlan];
+    if (dbRow) return dbRow.questions.filter((q) => q.tag !== "Umbrella" && q.text.trim()).map((q) => q.text.trim());
+    const hardcoded = hardcodedConfigs[pedMapPlan];
+    if (!hardcoded) return [];
+    return taggedQuestionsFromHardcoded(hardcoded).filter((q) => q.tag !== "Umbrella" && q.text.trim()).map((q) => q.text.trim());
+  }, [pedMapPlan, dbByName, hardcodedConfigs]);
+
   // The selected plan's catch-all question — passed to guessCategoryMap /
   // fillUnmappedCategories so Suggest/Refine with AI default any category
   // with no keyword or AI match to it, instead of leaving it unmapped.
@@ -294,7 +308,7 @@ export function PlanManagementPage({
     setManageCatMap(fillUnmappedCategories(suggested, manageCatAnyOther, Object.keys(categoryLabels)));
     setManageCatAiNotice(
       matchedCount > 0
-        ? `Keyword rules matched ${matchedCount} of ${Object.keys(categoryLabels).length} categories from this plan's current question wording — the rest default to the catch-all question below.`
+        ? `Suggest matched ${matchedCount} of ${Object.keys(categoryLabels).length} categories from this plan's current question wording — the rest default to the Others question below.`
         : "No keyword matches found in this plan's questions — map categories manually below."
     );
   };
@@ -327,11 +341,11 @@ export function PlanManagementPage({
       setManageCatMap(fillUnmappedCategories(refined, manageCatAnyOther, Object.keys(categoryLabels)));
       setManageCatAiNotice(
         body.usedAi
-          ? `AI matched ${matchedCount} categories — the rest default to the catch-all question below; review before saving.`
-          : `No GEMINI_API_KEY is configured on the server, so this ran the same keyword rules as "Suggest" (matched ${matchedCount} categories).`
+          ? `AI matched ${matchedCount} categories — the rest default to the Others question below; review before saving.`
+          : `The AI assistant is not set up on this server, so this used the same word-matching as “Suggest” (matched ${matchedCount} categories).`
       );
     } catch (err: unknown) {
-      setManageCatAiNotice(err instanceof Error ? err.message : "AI refinement failed. Keyword-rule suggestions are still available.");
+      setManageCatAiNotice(err instanceof Error ? err.message : "AI refinement failed. The Suggest button still works.");
     } finally {
       setManageCatRefining(false);
     }
@@ -498,7 +512,7 @@ export function PlanManagementPage({
     setCategoryMap(fillUnmappedCategories(suggested, catchAllText, Object.keys(categoryLabels)));
     setAiNotice(
       matchedCount > 0
-        ? `Keyword rules matched ${matchedCount} of ${Object.keys(categoryLabels).length} categories from the current question wording — the rest default to the catch-all question below.`
+        ? `Suggest matched ${matchedCount} of ${Object.keys(categoryLabels).length} categories from the current question wording — the rest default to the Others question below.`
         : "No keyword matches found in the current questions — try adding more specific wording (e.g. \"diabetes\", \"hypertension\") or map categories manually below."
     );
   };
@@ -534,11 +548,11 @@ export function PlanManagementPage({
       setCategoryMap(fillUnmappedCategories(refined, catchAllText, Object.keys(categoryLabels)));
       setAiNotice(
         body.usedAi
-          ? `AI matched ${matchedCount} categories — the rest default to the catch-all question below; review before saving.`
-          : `No GEMINI_API_KEY is configured on the server, so this ran the same keyword rules as "Suggest" (matched ${matchedCount} categories). Set GEMINI_API_KEY to get real AI refinement.`
+          ? `AI matched ${matchedCount} categories — the rest default to the Others question below; review before saving.`
+          : `The AI assistant is not set up on this server, so this used the same word-matching as “Suggest” (matched ${matchedCount} categories). Ask your developer to set it up to get full AI refinement.`
       );
     } catch (err: unknown) {
-      setAiNotice(err instanceof Error ? err.message : "AI refinement failed. Keyword-rule suggestions are still available.");
+      setAiNotice(err instanceof Error ? err.message : "AI refinement failed. The Suggest button still works.");
     } finally {
       setRefiningWithAi(false);
     }
@@ -563,7 +577,7 @@ export function PlanManagementPage({
     if (!trimmedInsurer) return setSaveError("Insurer name is required.");
     if (cleanQuestions.length === 0) return setSaveError("Add at least one declaration question.");
     if (!cleanQuestions.some((q) => q.tag === "Catch-all")) {
-      return setSaveError("Tag one question as \"Catch-all\" (e.g. \"Any other disease...?\") so unmatched PEDs have somewhere to route.");
+      return setSaveError("Mark one question as “Others” (for example “Any other disease…?”) so conditions with no better question have somewhere to go.");
     }
 
     setSaving(true);
@@ -654,7 +668,7 @@ export function PlanManagementPage({
   // rendered when a DB row already existed, so a built-in-only plan had no
   // way to be removed at all short of a code change to types.ts.
   const handleDelete = (name: string) => {
-    confirmDestructiveAction(`Remove "${name}" from Plan Management permanently — it will no longer appear in Plan Management or be selectable in the Declaration Assistant`, async () => {
+    confirmDestructiveAction(`Remove "${getPlanShownName(name)}" from Plan Management permanently — it will no longer appear in Plan Management or be selectable in the Declaration Assistant`, async () => {
       try {
         const dbRow = dbByName[name];
         const hasExistingDbRow = !!dbRow;
@@ -664,7 +678,7 @@ export function PlanManagementPage({
         let payload: Record<string, unknown> = { removed: true };
         if (!hasExistingDbRow) {
           const hardcoded = hardcodedConfigs[name];
-          if (!hardcoded) throw new Error(`"${name}" isn't a recognized plan.`);
+          if (!hardcoded) throw new Error(`"${getPlanShownName(name)}" isn't a recognized plan.`);
           const tagged = taggedQuestionsFromHardcoded(hardcoded);
           payload = {
             planName: name,
@@ -685,7 +699,7 @@ export function PlanManagementPage({
         const body = await res.json().catch(() => ({}));
         if (!res.ok) throw new Error(body.error || `Failed to remove this plan (HTTP ${res.status}).`);
         setDbPlanConfigs(prev => [...prev.filter((r) => r.planName !== name), { ...body.entry, removed: true } as DbPlanConfigEntry]);
-        logAction("Plan Deleted", `Removed plan "${name}".`, name);
+        logAction("Plan Deleted", `Removed plan "${getPlanShownName(name)}".`, name);
       } catch (err: unknown) {
         console.error("Failed to remove plan:", err);
         await alertUser({ tone: "danger", message: err instanceof Error ? err.message : "Failed to remove this plan." });
@@ -720,7 +734,7 @@ export function PlanManagementPage({
       let payload: Record<string, unknown> = { disabled: nextDisabled, ...disabledNoteField };
       if (!hasExistingDbRow) {
         const hardcoded = hardcodedConfigs[name];
-        if (!hardcoded) throw new Error(`"${name}" isn't a recognized plan.`);
+        if (!hardcoded) throw new Error(`"${getPlanShownName(name)}" isn't a recognized plan.`);
         const tagged = taggedQuestionsFromHardcoded(hardcoded);
         payload = {
           planName: name,
@@ -761,8 +775,8 @@ export function PlanManagementPage({
       logAction(
         nextDisabled ? "Plan Disabled" : "Plan Enabled",
         nextDisabled
-          ? `Disabled "${name}" — advisors can no longer search it until it's re-enabled.`
-          : `Re-enabled "${name}" — advisors can search it again.`,
+          ? `Disabled "${getPlanShownName(name)}" — advisors can no longer search it until it's re-enabled.`
+          : `Re-enabled "${getPlanShownName(name)}" — advisors can search it again.`,
         name
       );
     } catch (err: unknown) {
@@ -965,9 +979,11 @@ export function PlanManagementPage({
           <p className="text-xs mt-1 font-semibold text-content-muted">
             {planMgmtView === "plans"
               ? "Add or edit a plan's declaration questionnaire. Category-to-question mapping is suggested automatically — review it, then save; it's live for matching immediately."
+              : planMgmtView === "ped-mappings"
+                ? "Pin one condition (PED) to one exact question on one plan. It applies to every advisor from their next lookup."
               : planMgmtView === "category-mapping"
-                ? "Browse and edit how each plan's declaration questions map to the engine's PED categories — the same category-to-question logic the deterministic engine consults when routing a matched condition."
-                : "Explore the hardcoded specific-illness schedules and test how a declared PED maps against them."}
+                ? "For each plan, choose which of its questions each category goes to. This is how a condition's category becomes the question an advisor sees."
+                : "Browse the specific-illness schedules (the fixed illness lists each insurer defines) and test how a declared condition is checked against them."}
           </p>
         </div>
 
@@ -1023,6 +1039,18 @@ export function PlanManagementPage({
           Category Mapping
         </button>
         <button
+          role="tab" aria-selected={planMgmtView === "ped-mappings"} onClick={() => setPlanMgmtView("ped-mappings")}
+          className={`px-2.5 py-1 rounded-md text-[10.5px] font-black uppercase tracking-wider transition-all cursor-pointer ${
+            planMgmtView === "ped-mappings"
+              ? "bg-[var(--tab-active-bg)] text-[var(--tab-active-text)] shadow-md font-extrabold"
+              : dark
+                ? "text-stone-400 hover:text-stone-200"
+                : "text-stone-600 hover:text-stone-900 font-bold"
+          }`}
+        >
+          Plan-Specific PED Mappings
+        </button>
+        <button
           role="tab" aria-selected={planMgmtView === "illness-ledger"} onClick={() => setPlanMgmtView("illness-ledger")}
           className={`px-2.5 py-1 rounded-md text-[10.5px] font-black uppercase tracking-wider transition-all cursor-pointer ${
             planMgmtView === "illness-ledger"
@@ -1044,6 +1072,56 @@ export function PlanManagementPage({
           canEdit={canEdit}
           onSaveIllnesses={saveSpecificIllnessesForPlan}
         />
+      ) : planMgmtView === "ped-mappings" ? (
+        <div className={`rounded-2xl border p-5 space-y-5 transition-all ${
+          dark ? "bg-white/[0.03] border-white/[0.08]" : "bg-black/[0.02] border-black/[0.08]"
+        }`}>
+          <div className="flex items-center gap-2 pb-2.5 border-b border-stone-200 dark:border-stone-850">
+            <Wand2 className={`w-4 h-4 ${dark ? "text-cyan-400" : "text-cyan-600"}`} />
+            <h3 className={`text-xs font-black uppercase tracking-wider ${dark ? "text-white" : "text-stone-900"}`}>
+              Plan-Specific PED Mappings
+            </h3>
+          </div>
+          <div className="space-y-1.5 max-w-sm">
+            <label className={`block text-[10px] font-bold uppercase tracking-wide ${dark ? "text-stone-400" : "text-stone-500"}`}>
+              Select Plan
+            </label>
+            <CustomSelect
+              theme={theme}
+              value={pedMapPlan}
+              onChange={setPedMapPlan}
+              placeholder="— choose a plan —"
+              triggerClassName={`w-full flex items-center justify-between gap-2 text-xs pl-3 pr-8 py-2.5 rounded-lg border outline-none cursor-pointer relative ${
+                dark ? "bg-white/[0.03] border-white/[0.08] text-[#F5F7FA]" : "bg-white border-stone-200 text-stone-900"
+              }`}
+              options={allPlanNames.map((name) => ({ value: name, label: name }))}
+            />
+          </div>
+          {!pedMapPlan ? (
+            <p className={`text-xs italic ${dark ? "text-stone-500" : "text-stone-400"}`}>
+              Choose a plan above to see or change which conditions are pinned to an exact question on it. Use this when one condition
+              must go to a specific question on this plan while every other plan keeps its normal category routing.
+            </p>
+          ) : (
+            <>
+              <p className={`text-[11px] ${dark ? "text-stone-500" : "text-stone-400"}`}>
+                Send a specific condition to a specific question on this plan. It is used even if a restriction on this plan would send the condition to Others. Each change is saved as soon as you confirm it.
+              </p>
+              {pedMapQuestionTexts.length === 0 && (
+                <p className={`text-[11px] ${dark ? "text-amber-400" : "text-amber-700"}`}>
+                  This plan has no Specific/Others declaration questions yet — add some on the Plan Configuration tab first.
+                </p>
+              )}
+              <PlanPedOverridesEditor
+                theme={theme}
+                planName={pedMapPlan}
+                questions={pedMapQuestionTexts}
+                canEdit={canEdit}
+                mode={canEdit ? "edit" : "view"}
+              />
+            </>
+          )}
+        </div>
       ) : planMgmtView === "category-mapping" ? (
         <div className={`rounded-2xl border p-5 space-y-5 transition-all ${
           dark ? "bg-white/[0.03] border-white/[0.08]" : "bg-black/[0.02] border-black/[0.08]"
@@ -1051,7 +1129,7 @@ export function PlanManagementPage({
           <div className="flex items-center gap-2 pb-2.5 border-b border-stone-200 dark:border-stone-850">
             <Wand2 className={`w-4 h-4 ${dark ? "text-cyan-400" : "text-cyan-600"}`} />
             <h3 className={`text-xs font-black uppercase tracking-wider ${dark ? "text-white" : "text-stone-900"}`}>
-              Category → Question Mapping
+              Which question each category goes to
             </h3>
           </div>
 
@@ -1069,17 +1147,14 @@ export function PlanManagementPage({
               }`}
               options={allPlanNames.map((name) => {
                 const count = Object.keys(dbByName[name]?.categoryMap || hardcodedConfigs[name]?.categoryMap || {}).length;
-                return { value: name, label: `${name} (${count} of ${Object.keys(categoryLabels).length} mapped)` };
+                return { value: name, label: `${getPlanShownName(name)} (${count} of ${Object.keys(categoryLabels).length} mapped)` };
               })}
             />
           </div>
 
           {!manageCatPlan ? (
             <p className={`text-xs italic ${dark ? "text-stone-500" : "text-stone-400"}`}>
-              Choose a plan above to view or edit how its declaration questions map to each PED category — this is the
-              same category-to-question logic the deterministic engine uses to route a matched condition to the right
-              question. Built-in plans (Optima Secure, Care Supreme, Activ One Max, Activ Fit Preferred) show their
-              real, currently-live mapping from the underlying config, not a blank slate.
+              Choose a plan above to see or change which question each category goes to on that plan. This is how a condition's category becomes the question an advisor sees. Built-in plans show their real, live mapping, not a blank slate.
             </p>
           ) : (
             <>
@@ -1091,7 +1166,7 @@ export function PlanManagementPage({
 
               {manageCatQuestionTexts.length === 0 && (
                 <p className={`text-[11px] ${dark ? "text-amber-400" : "text-amber-700"}`}>
-                  This plan has no Specific/Catch-all declaration questions yet — add some on the Plan Configuration
+                  This plan has no Specific/Others declaration questions yet — add some on the Plan Configuration
                   tab first, then come back here to map categories to them.
                 </p>
               )}
@@ -1112,7 +1187,7 @@ export function PlanManagementPage({
                         onClick={applyKeywordSuggestionsForManageCat}
                         disabled={manageCatQuestionTexts.length === 0}
                         className={`text-[10px] font-bold uppercase tracking-wide flex items-center gap-1 cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed ${dark ? "text-blue-300 hover:text-blue-200" : "text-blue-600 hover:text-blue-700"}`}
-                        title="Instant, free keyword-based suggestions"
+                        title="Quick suggestions based on matching words in the questions"
                       >
                         <Wand2 className="w-3 h-3" /> Suggest
                       </button>
@@ -1120,7 +1195,7 @@ export function PlanManagementPage({
                         onClick={refineWithAiForManageCat}
                         disabled={manageCatRefining || manageCatQuestionTexts.length === 0}
                         className={`text-[10px] font-bold uppercase tracking-wide flex items-center gap-1 cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed ${dark ? "text-purple-300 hover:text-purple-200" : "text-purple-600 hover:text-purple-700"}`}
-                        title="Refine with AI (Gemini) — reviews wording more carefully than keyword rules"
+                        title="Refine with AI — reads the question wording more carefully than the quick suggestion"
                       >
                         <Sparkles className="w-3 h-3" /> {manageCatRefining ? "Refining…" : "Refine with AI"}
                       </button>
@@ -1175,7 +1250,7 @@ export function PlanManagementPage({
                             dark ? "bg-white/[0.03] border-white/[0.08] text-[#F5F7FA]" : "bg-white border-stone-200 text-stone-900"
                           }`}
                           options={[
-                            { value: "", label: "— No mapping (skip to next matching rule / AI fallback) —" },
+                            { value: "", label: "— No question for this category —" },
                             ...manageCatQuestionTexts.map((text) => ({ value: text, label: text })),
                           ]}
                         />
@@ -1186,9 +1261,7 @@ export function PlanManagementPage({
               </div>
 
               <p className={`text-[10.5px] ${dark ? "text-stone-500" : "text-stone-400"}`}>
-                This is the same category-to-question mapping the deterministic engine consults when a searched PED
-                resolves to a category (e.g. "diabetes") — it decides which of this plan's declaration questions the
-                PED should be flagged against. New entries you add and save here take effect immediately.
+                Once the system has found a condition's category (for example “diabetes”), this decides which of the plan's questions the condition is declared under. Changes you save here take effect immediately.
               </p>
 
               {manageCatMode === "edit" && manageCatError && (
@@ -1489,28 +1562,10 @@ export function PlanManagementPage({
             <label className={`block text-[10px] font-bold uppercase tracking-wide mb-1 ${dark ? "text-stone-400" : "text-stone-500"}`}>
               Plan-Specific Restrictions
             </label>
-            <PlanRestrictionsEditor theme={theme} planName={planName || undefined} canEdit={canEdit} mode={formMode === "view" ? "view" : "edit"} />
-          </div>
-
-          {/* Plan-Specific PED Mappings — pin one PED to an exact question on
-              this plan only, overriding its category mapping (e.g. OSA →
-              the Sleep disorder question on Optima Secure while other plans
-              keep Respiratory). Saved live to plan_overrides; see
-              PlanPedOverridesEditor / src/mapping/helpers.ts's applyPlanPedOverride. */}
-          <div>
-            <label className={`block text-[10px] font-bold uppercase tracking-wide mb-1 ${dark ? "text-stone-400" : "text-stone-500"}`}>
-              Plan-Specific PED Mappings
-            </label>
             <p className={`text-[11px] mb-1.5 ${dark ? "text-stone-500" : "text-stone-400"}`}>
-              Map a specific PED to a specific question on this plan. Takes precedence over the PED's category mapping, for every advisor, from their next lookup.
+              Restrictions are saved immediately (not with the Save Changes button below). A condition that has its own plan-specific mapping is not affected by a restriction.
             </p>
-            <PlanPedOverridesEditor
-              theme={theme}
-              planName={planName || undefined}
-              questions={questions.filter((q) => q.tag !== "Umbrella").map((q) => q.text)}
-              canEdit={canEdit}
-              mode={formMode === "view" ? "view" : "edit"}
-            />
+            <PlanRestrictionsEditor theme={theme} planName={planName || undefined} canEdit={canEdit} mode={formMode === "view" ? "view" : "edit"} />
           </div>
 
           {/* Declaration Questions */}
@@ -1540,7 +1595,7 @@ export function PlanManagementPage({
                     <span className={`shrink-0 text-[9px] font-black uppercase tracking-wider px-2 py-1 rounded ${
                       dark ? "bg-white/[0.06] text-stone-300" : "bg-stone-150 text-stone-600"
                     }`}>
-                      {q.tag}
+                      {questionTagLabel(q.tag)}
                     </span>
                   </div>
                 ))}
@@ -1568,9 +1623,9 @@ export function PlanManagementPage({
                           dark ? "bg-white/[0.03] border-white/[0.08] text-[#F5F7FA]" : "bg-white border-stone-200 text-stone-900"
                         }`}
                         options={[
-                          { value: "Specific", label: "Specific" },
-                          { value: "Umbrella", label: "Umbrella" },
-                          { value: "Catch-all", label: "Catch-all" },
+                          { value: "Specific", label: questionTagLabel("Specific") },
+                          { value: "Umbrella", label: questionTagLabel("Umbrella") },
+                          { value: "Catch-all", label: questionTagLabel("Catch-all") },
                         ]}
                       />
                     </div>
@@ -1601,7 +1656,7 @@ export function PlanManagementPage({
             )}
             {formMode === "edit" && (
               <p className={`text-[10.5px] mt-2 ${dark ? "text-stone-500" : "text-stone-400"}`}>
-                Tag "Umbrella" for general tests/medication/hospitalisation questions, and exactly one "Catch-all" for the "any other condition" question.
+                Mark broad questions about tests, medication or hospitalisation as “Umbrella”, and mark exactly one question as “Others” — it is where conditions with no better question go.
               </p>
             )}
           </div>
@@ -1628,7 +1683,7 @@ export function PlanManagementPage({
                   <button
                     onClick={applyKeywordSuggestions}
                     className={`text-[10px] font-bold uppercase tracking-wide flex items-center gap-1 cursor-pointer ${dark ? "text-blue-300 hover:text-blue-200" : "text-blue-600 hover:text-blue-700"}`}
-                    title="Instant, free keyword-based suggestions"
+                    title="Quick suggestions based on matching words in the questions"
                   >
                     <Wand2 className="w-3 h-3" /> Suggest
                   </button>
@@ -1636,7 +1691,7 @@ export function PlanManagementPage({
                     onClick={refineWithAi}
                     disabled={refiningWithAi || specificAndCatchAllTexts.length === 0}
                     className={`text-[10px] font-bold uppercase tracking-wide flex items-center gap-1 cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed ${dark ? "text-purple-300 hover:text-purple-200" : "text-purple-600 hover:text-purple-700"}`}
-                    title="Refine with AI (Gemini) — reviews wording more carefully than keyword rules"
+                    title="Refine with AI — reads the question wording more carefully than the quick suggestion"
                   >
                     <Sparkles className="w-3 h-3" /> {refiningWithAi ? "Refining…" : "Refine with AI"}
                   </button>
@@ -1679,7 +1734,7 @@ export function PlanManagementPage({
                           dark ? "bg-white/[0.03] border-white/[0.08] text-[#F5F7FA]" : "bg-white border-stone-200 text-stone-900"
                         }`}
                         options={[
-                          { value: "", label: "— No mapping (skip to next matching rule / AI fallback) —" },
+                          { value: "", label: "— No question for this category —" },
                           ...specificAndCatchAllTexts.map((text) => ({ value: text, label: text })),
                         ]}
                       />

@@ -13,12 +13,13 @@
  *    full formatting. Nothing outside those ranges is requested.
  * 3. Stores the response body exactly as received (gzip) with a SHA-256
  *    fingerprint, plus exact cell rows. An identical response to the latest
- *    snapshot creates no new snapshot.
+ *    snapshot creates no new snapshot (if that snapshot was stored but never
+ *    published, its remaining checks run again instead).
  * 4. Rejects (but still stores, for evidence) a snapshot whose tabs don't
  *    match the configured titles or whose data doesn't start at the configured range.
  *
- * It never publishes, never touches Product Assist / the existing Playbook
- * sync, and never writes to Google.
+ * It publishes only through the `publish` step its caller passes in, never
+ * touches Product Assist / the existing Playbook sync, and never writes to Google.
  */
 
 import { createHash } from "crypto";
@@ -55,9 +56,9 @@ export interface MirrorSyncResult {
 /** v2 (2026-10-30): one ranged read of the fixed configured ranges, no whole-tab scan. (v1 snapshots also carried a scan.) */
 export const RAW_ENVELOPE_FORMAT = "playbook-mirror-raw-v2";
 
-export async function syncPlaybookMirror(deps: {
+export interface MirrorSyncDeps {
   snapshots: PlaybookMirrorSnapshotsRepository;
-  /** When given, every new snapshot is checked against the accepted structure (Step 4). */
+  /** When given, every new snapshot (and a stored one that never got this far) is checked against the accepted structure (Step 4). */
   structure?: PlaybookMirrorStructureRepository;
   /**
    * When given, a snapshot that VERIFIES (structure passed + zero reconciliation
@@ -70,7 +71,57 @@ export async function syncPlaybookMirror(deps: {
   tabs?: MirrorTabConfig[];
   spreadsheetId?: string;
   now?: () => Date;
-}): Promise<MirrorSyncResult> {
+}
+
+type StoredStatus = "fetched" | "rejected" | "verified";
+
+/**
+ * Takes a stored snapshot through the steps it hasn't been through yet: a 'fetched' one gets the structure check and,
+ * if that passes, the reconciliation; a verified one is published. Records the outcome as the latest sync.
+ */
+async function checkStoredSnapshot(deps: MirrorSyncDeps, now: () => Date, snapshotId: number, status: StoredStatus, reason: string | null) {
+  const { snapshots } = deps;
+  let structure: MirrorSyncResult["structure"];
+  let verification: MirrorSyncResult["verification"];
+  let finalStatus: NonNullable<MirrorSyncResult["status"]> = status;
+  let finalReason = reason;
+  let published = false;
+  if (deps.structure && status === "fetched") {
+    const report = await runStructureCheck({ snapshots, structure: deps.structure }, snapshotId);
+    structure = { ok: report.ok, state: report.state, problems: report.problems, needsReview: report.needsReview };
+    if (report.state === "failed") {
+      finalStatus = "rejected";
+      finalReason = `Structure check failed: ${report.problems.slice(0, 5).join(" ")}`;
+    } else if (report.state === "passed") {
+      // Step 5: independent reconciliation; 'verified' only with zero differences. Never publishes.
+      const v = await verifySnapshot(snapshots, snapshotId);
+      verification = { outcome: v.outcome, reason: v.reason, reconciliation: v.reconciliation, diff: v.diff };
+      if (v.outcome === "verified") finalStatus = "verified";
+      if (v.outcome === "rejected") {
+        finalStatus = "rejected";
+        finalReason = v.reason;
+      }
+    }
+  }
+  if (finalStatus === "verified" && deps.publish) {
+    const p = await deps.publish(snapshotId);
+    if (p.ok) {
+      finalStatus = "published";
+      published = true;
+    } else {
+      finalReason = `Verified but not published: ${p.error}`;
+    }
+  }
+
+  await snapshots.recordSyncState("Health", {
+    lastSuccessAt: now(),
+    lastError: finalReason ? `Latest snapshot rejected: ${finalReason}` : null,
+    lastSnapshotId: snapshotId,
+  });
+  return { snapshotId, status: finalStatus, rejectedReason: finalReason, structure, verification, published };
+}
+
+export async function syncPlaybookMirror(deps: MirrorSyncDeps): Promise<MirrorSyncResult> {
   const now = deps.now ?? (() => new Date());
   const tabs = deps.tabs ?? MIRROR_TABS;
   const spreadsheetId = deps.spreadsheetId ?? MIRROR_SPREADSHEET_ID;
@@ -87,9 +138,16 @@ export async function syncPlaybookMirror(deps: {
     const rawSha256 = createHash("sha256").update(envelope, "utf8").digest("hex");
 
     const latest = await snapshots.latest("Health");
-    // Identical to the latest copy: nothing to do — unless that copy was held back (e.g. the
-    // layout changed and has since been accepted), in which case it's stored and checked again.
+    // Identical to the latest copy: nothing new to store — unless that copy was held back (e.g. the
+    // layout changed and has since been accepted), in which case it's stored and checked again below.
     if (latest && latest.rawSha256 === rawSha256 && latest.parserVersion === MIRROR_PARSER_VERSION && latest.status !== "rejected") {
+      // A copy that was stored but never published (the update stopped part-way, e.g. the server was shut down
+      // after storing it) gets its remaining checks now; otherwise it would wait until the sheet changes.
+      // A copy that is, or once was, live is left as it is (a roll back stays as the admin left it).
+      const unfinished = (latest.status === "fetched" && !!deps.structure) || (latest.status === "verified" && !!deps.publish);
+      if (unfinished && latest.id !== (await snapshots.publishedSnapshotId("Health"))) {
+        return { ok: true, rawSha256, ...(await checkStoredSnapshot(deps, now, latest.id, latest.status as StoredStatus, null)) };
+      }
       await snapshots.recordSyncState("Health", { lastSuccessAt: now(), lastError: null, lastSnapshotId: latest.id });
       return { ok: true, skipped: true, snapshotId: latest.id, status: latest.status as "fetched" | "rejected", rawSha256 };
     }
@@ -141,55 +199,12 @@ export async function syncPlaybookMirror(deps: {
       return { ok: false, error: "Another Playbook mirror sync is already running. Try again shortly." };
     }
 
-    let structure: MirrorSyncResult["structure"];
-    let finalStatus: "fetched" | "rejected" | "verified" | "published" = status;
-    let published = false;
-    let verification: MirrorSyncResult["verification"];
-    let finalReason = rejectedReason;
-    if (deps.structure && status === "fetched") {
-      const report = await runStructureCheck({ snapshots, structure: deps.structure }, inserted.id);
-      structure = { ok: report.ok, state: report.state, problems: report.problems, needsReview: report.needsReview };
-      if (report.state === "failed") {
-        finalStatus = "rejected";
-        finalReason = `Structure check failed: ${report.problems.slice(0, 5).join(" ")}`;
-      } else if (report.state === "passed") {
-        // Step 5: independent reconciliation; 'verified' only with zero differences. Never publishes.
-        const v = await verifySnapshot(snapshots, inserted.id);
-        verification = { outcome: v.outcome, reason: v.reason, reconciliation: v.reconciliation, diff: v.diff };
-        if (v.outcome === "verified") {
-          finalStatus = "verified";
-          if (deps.publish) {
-            const p = await deps.publish(inserted.id);
-            if (p.ok) {
-              finalStatus = "published";
-              published = true;
-            } else {
-              finalReason = `Verified but not published: ${p.error}`;
-            }
-          }
-        }
-        if (v.outcome === "rejected") {
-          finalStatus = "rejected";
-          finalReason = v.reason;
-        }
-      }
-    }
-
-    await snapshots.recordSyncState("Health", {
-      lastSuccessAt: now(),
-      lastError: finalReason ? `Latest snapshot rejected: ${finalReason}` : null,
-      lastSnapshotId: inserted.id,
-    });
+    const checked = await checkStoredSnapshot(deps, now, inserted.id, status, rejectedReason);
     const nonEmpty = cellRows.filter((c) => c.valueKind !== "empty");
     return {
       ok: true,
-      snapshotId: inserted.id,
-      status: finalStatus,
-      rejectedReason: finalReason,
+      ...checked,
       rawSha256,
-      structure,
-      verification,
-      published,
       counts: {
         tabs: tabRows.length,
         cells: cellRows.length,

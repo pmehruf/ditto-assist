@@ -7,10 +7,14 @@
  * PRODUCT PLAYBOOK — daily automatic update.
  *
  * Cloud Run can stop the app when nobody is using it, so a timer inside the app isn't
- * reliable. Instead, whenever someone opens the Product Playbook and the last check is
- * old enough, an update starts in the background (the same path as "Update now", with
- * the same checks: a changed sheet layout is still held back for an admin to accept).
- * The person opening the page never waits for it and never sees it fail.
+ * reliable. Instead, whenever someone opens the Product Playbook, the page sends one
+ * request (POST /api/playbook-mirror/auto-update) and, if the last check is old enough,
+ * the update runs inside that request (the same path as "Update now", with the same
+ * checks: a changed sheet layout is still held back for an admin to accept). It must run
+ * inside a request that waits for it: Cloud Run gives the app CPU only while it is
+ * answering a request, so an update left running after a response stalls (seen on
+ * staging, 23 Nov). The page doesn't wait for that request and ignores its outcome, so
+ * the person opening it never waits for the update and never sees it fail.
  */
 
 import type { AnyDb } from "../db/client.js";
@@ -51,7 +55,10 @@ export function isPlaybookAutoUpdateDue(state: SyncStateLike | undefined, now: D
 
 let running = false;
 
-/** Starts the automatic update if it's due. Never throws. */
+/**
+ * Runs the automatic update if it's due, and resolves only once it has finished (so the request awaiting it keeps
+ * the app running). While one is already running here, returns at once. Never throws.
+ */
 export async function maybeAutoUpdatePlaybook(db: AnyDb, now = new Date()): Promise<void> {
   if (running) return;
   running = true;
