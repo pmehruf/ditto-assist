@@ -7,6 +7,7 @@ import { useEffect, useState, type ReactNode } from "react";
 import { Clock, Layers, ArrowUpRight, Search } from "lucide-react";
 import { AuditLogEntry } from "../types/announcements";
 import { getPlanInsurerColor } from "../utils/planInsurerColors";
+import { getPlanShownName } from "../utils/planDisplayLabel";
 
 interface RecentSearchesPanelProps {
   theme: "light" | "dark";
@@ -141,7 +142,7 @@ export function RecentSearchesPanel({ theme, userEmail, onOpenActivity }: Recent
                     {entry.pedInput}
                   </div>
                   <div className={`text-[10.5px] font-medium truncate ${theme === "dark" ? "text-stone-400" : "text-stone-500"}`}>
-                    {entry.planName || "—"}
+                    {getPlanShownName(entry.planName) || "—"}
                   </div>
                 </div>
                 <span className={`text-[10px] font-semibold shrink-0 ${theme === "dark" ? "text-stone-500" : "text-stone-450"}`}>
@@ -184,10 +185,10 @@ export function RecentSearchesPanel({ theme, userEmail, onOpenActivity }: Recent
                     borderColor: `${hex}4D`,
                     color: theme === "dark" ? "#F5F7FA" : "#1E293B",
                   }}
-                  title={plan}
+                  title={getPlanShownName(plan)}
                 >
                   <span className="w-2 h-2 rounded-full shrink-0" style={{ backgroundColor: hex }} />
-                  <span className="truncate max-w-[160px]">{plan}</span>
+                  <span className="truncate max-w-[160px]">{getPlanShownName(plan)}</span>
                 </button>
               );
             })}

@@ -22,6 +22,7 @@ import { Pagination } from "./Pagination";
 import { useDebouncedValue } from "../hooks/useDebouncedValue";
 import { useServerSort } from "../hooks/useServerSort";
 import { downloadCSV } from "../utils/csvExport";
+import { getPlanShownName } from "../utils/planDisplayLabel";
 
 const PAGE_SIZE = 50;
 
@@ -285,7 +286,7 @@ export function AiMappingReview({
     rows.map((e) => ({
       Condition: e.condition,
       "Normalized Condition": e.normalizedCondition,
-      Plan: e.planName,
+      Plan: getPlanShownName(e.planName),
       "Match Type": e.aiResponse?.result?.match_type || "",
       "Matched Question": e.aiResponse?.result?.matched_question || "",
       Explanation: e.aiResponse?.result?.explanation || "",
@@ -532,7 +533,7 @@ export function AiMappingReview({
                           )}
 
                           <div className="grid grid-cols-1 md:grid-cols-3 gap-3 text-[11px]">
-                            <Detail label="Plan" value={entry.planName} dark={dark} />
+                            <Detail label="Plan" value={getPlanShownName(entry.planName)} dark={dark} />
                             <Detail label="Gemini Model" value={entry.geminiModel} dark={dark} />
                             <Detail label="Prompt Version" value={entry.promptVersion} dark={dark} />
                             <Detail label="Engine Version" value={entry.engineVersion} dark={dark} />
@@ -625,7 +626,7 @@ export function AiMappingReview({
                     {!isOpen && (
                       <>
                         <td className={`py-2.5 pr-3 text-xs ${dark ? "text-stone-300" : "text-stone-700"}`}>
-                          {entry.planName}
+                          {getPlanShownName(entry.planName)}
                         </td>
                         <td className={`py-2.5 pr-3 text-xs max-w-[280px] ${dark ? "text-stone-300" : "text-stone-700"}`}>
                           <span className="font-bold">{result?.match_type || "—"}</span>

@@ -18,6 +18,7 @@ import { PlanRestrictionsEditor } from "../components/PlanRestrictionsEditor";
 import { PlanPedOverridesEditor } from "../components/PlanPedOverridesEditor";
 import { useDialog } from "../hooks/useDialog";
 import { mappingFetch } from "../utils/mappingFetch";
+import { getPlanShownName } from "../utils/planDisplayLabel";
 
 interface PlanManagementPageProps {
   theme: "light" | "dark";
@@ -1283,7 +1284,7 @@ export function PlanManagementPage({
                       )}
                       <div className="min-w-0">
                         <div className="flex items-center gap-2">
-                          <span className={`text-sm font-bold truncate ${dark ? "text-white" : "text-stone-900"}`}>{name}</span>
+                          <span className={`text-sm font-bold truncate ${dark ? "text-white" : "text-stone-900"}`}>{getPlanShownName(name)}</span>
                           <span className={`text-[9px] font-black uppercase tracking-wider px-2 py-0.5 rounded-full shrink-0 ${
                             dbRow
                               ? (dark ? "bg-emerald-500/15 text-emerald-300" : "bg-emerald-50 text-emerald-700 border border-emerald-200")
@@ -1411,7 +1412,7 @@ export function PlanManagementPage({
             <div>
               <label className={`block text-[10px] font-bold uppercase tracking-wide mb-1 ${dark ? "text-stone-400" : "text-stone-500"}`}>Plan Name</label>
               {formMode === "view" ? (
-                <p className={`text-sm font-bold px-2 py-2 ${dark ? "text-white" : "text-stone-900"}`}>{planName || "—"}</p>
+                <p className={`text-sm font-bold px-2 py-2 ${dark ? "text-white" : "text-stone-900"}`}>{getPlanShownName(planName) || "—"}</p>
               ) : (
                 <input value={planName} onChange={(e) => setPlanName(e.target.value)} placeholder="e.g. Secure Health Plus" className={inputClass} />
               )}
@@ -1787,7 +1788,7 @@ export function PlanManagementPage({
 
             <div className="space-y-3 py-4 text-left">
               <p className={`text-xs font-semibold leading-relaxed ${dark ? "text-stone-400" : "text-stone-500"}`}>
-                Disable <span className={dark ? "text-white" : "text-stone-900"}>&quot;{disableNoteDraft.planName}&quot;</span> — advisors won&apos;t be able to search this plan until you re-enable it. This is reversible any time from this page.
+                Disable <span className={dark ? "text-white" : "text-stone-900"}>&quot;{getPlanShownName(disableNoteDraft.planName)}&quot;</span> — advisors won&apos;t be able to search this plan until you re-enable it. This is reversible any time from this page.
               </p>
               <div>
                 <label className={`block text-[10px] font-bold uppercase tracking-wide mb-1 ${dark ? "text-stone-400" : "text-stone-500"}`}>

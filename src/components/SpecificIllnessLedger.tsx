@@ -33,6 +33,7 @@ import { CustomSelect } from "./CustomSelect";
 import { SortableTh } from "./SortableTh";
 import { useSortableData, stringComparator, numberComparator } from "../utils/useSortableData";
 import { downloadCSV } from "../utils/csvExport";
+import { getPlanShownName } from "../utils/planDisplayLabel";
 
 interface SpecificIllnessLedgerProps {
   theme: "light" | "dark";
@@ -431,7 +432,7 @@ export function SpecificIllnessLedger({
                                   ? (dark ? "text-red-300" : "text-red-700")
                                   : (dark ? "text-stone-500" : "text-stone-400")
                               }`}>
-                                {plan}
+                                {getPlanShownName(plan)}
                               </span>
                               {applies ? (
                                 <span className={`inline-flex items-center gap-1 text-[9px] font-black uppercase tracking-wide ${
@@ -488,7 +489,7 @@ export function SpecificIllnessLedger({
             }`}
             options={allPlanNames.map((name) => {
               const count = dbByPlanName[name]?.specificIllnesses?.length || 0;
-              return { value: name, label: `${name}${count > 0 ? ` (${count} entr${count === 1 ? "y" : "ies"})` : ""}` };
+              return { value: name, label: `${getPlanShownName(name)}${count > 0 ? ` (${count} entr${count === 1 ? "y" : "ies"})` : ""}` };
             })}
           />
         </div>
