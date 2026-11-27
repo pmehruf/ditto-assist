@@ -26,7 +26,7 @@ export interface IllnessOverrideRecord {
 export interface MasterIllnessDefinition {
   id: string; // unique key
   parent_illness: string; // normalized English parent
-  category: "Gastroenterology" | "Orthopaedic / Rheumatological" | "Eye" | "ENT" | "Gynaecology" | "Urogenital" | "Skin" | "Neurological" | "General / Benign tumours";
+  category: "Gastroenterology" | "Orthopaedic / Rheumatological" | "Eye" | "ENT" | "Gynaecology" | "Urogenital" | "Skin" | "Neurological" | "General / Benign tumours" | "Cardiovascular" | "Oncology";
   direct_names: string[]; // standard direct names
   aliases: string[]; // different names, same condition
   procedures: string[]; // surgical/medical interventions
@@ -51,6 +51,7 @@ export const MASTER_ILLNESSES: MasterIllnessDefinition[] = [
       "Optima Secure": "Fissure/fistula in anus, Haemorrhoids including Gout and rheumatism",
       "Care Supreme": "Fissure/Fistula in anus, Hemorrhoids/ Piles, Pilonidal Sinus, Gastric and Duodenal Ulcers",
       "Activ One Max": "Fissure, Fistula in Ano, Hemorrhoids (Piles), Pilonidal Sinus, Ano-rectal & Perianal Abscess",
+      "Activ Yuva": "Fissure, Fistula in Ano, Hemorrhoids (Piles), Pilonidal Sinus, Ano-rectal & Perianal Abscess",
       "Aspire": "Hemorrhoids, fissure, fistula or abscess of anal and rectal region",
       "Reassure 2.0": "Hemorrhoids, fissure, fistula or abscess of anal and rectal region"
     }
@@ -69,6 +70,7 @@ export const MASTER_ILLNESSES: MasterIllnessDefinition[] = [
       "Optima Secure": "Fissure/fistula in anus, Haemorrhoids including Gout and rheumatism",
       "Care Supreme": "Fissure/Fistula in anus, Hemorrhoids/ Piles, Pilonidal Sinus, Gastric and Duodenal Ulcers",
       "Activ One Max": "Fissure, Fistula in Ano, Hemorrhoids (Piles), Pilonidal Sinus, Ano-rectal & Perianal Abscess",
+      "Activ Yuva": "Fissure, Fistula in Ano, Hemorrhoids (Piles), Pilonidal Sinus, Ano-rectal & Perianal Abscess",
       "Aspire": "Hemorrhoids, fissure, fistula or abscess of anal and rectal region",
       "Reassure 2.0": "Hemorrhoids, fissure, fistula or abscess of anal and rectal region"
     }
@@ -86,7 +88,8 @@ export const MASTER_ILLNESSES: MasterIllnessDefinition[] = [
       "Activ Fit Preferred": "Fissure, Fistula in ano, hemorrhoids (piles), Pilonidal Sinus, Ano-rectal & Perianal Abscess",
       "Optima Secure": "Pilonidal sinus",
       "Care Supreme": "Fissure/Fistula in anus, Hemorrhoids/ Piles, Pilonidal Sinus, Gastric and Duodenal Ulcers",
-      "Activ One Max": "Fissure, Fistula in Ano, Hemorrhoids (Piles), Pilonidal Sinus, Ano-rectal & Perianal Abscess"
+      "Activ One Max": "Fissure, Fistula in Ano, Hemorrhoids (Piles), Pilonidal Sinus, Ano-rectal & Perianal Abscess",
+      "Activ Yuva": "Fissure, Fistula in Ano, Hemorrhoids (Piles), Pilonidal Sinus, Ano-rectal & Perianal Abscess"
     }
   },
   {
@@ -127,6 +130,7 @@ export const MASTER_ILLNESSES: MasterIllnessDefinition[] = [
       "Optima Secure": "Diseases of gall bladder including cholecystitis",
       "Care Supreme": "Kidney Stone/ Ureteric Stone/ Lithotripsy/ Gall Bladder Stone",
       "Activ One Max": "Stone in Gall Bladder, Bile duct & other parts of Biliary System",
+      "Activ Yuva": "Stone in Gall Bladder, Bile duct & other parts of Biliary System",
       "Aspire": "Pancreatitis and stones in biliary and urinary system",
       "Reassure 2.0": "Pancreatitis and stones in biliary and urinary system"
     }
@@ -145,6 +149,7 @@ export const MASTER_ILLNESSES: MasterIllnessDefinition[] = [
       "Optima Secure": "Pancreatitis",
       "Care Supreme": "Pancreatitis or Liver disease (including but not limited to Cirrhosis / Hepatitis B or C / Willson's disease) or any other digestive track disorder",
       "Activ One Max": "Pancreatitis",
+      "Activ Yuva": "Pancreatitis",
       "Aspire": "Pancreatitis and stones in biliary and urinary system",
       "Reassure 2.0": "Pancreatitis and stones in biliary and urinary system"
     }
@@ -163,6 +168,7 @@ export const MASTER_ILLNESSES: MasterIllnessDefinition[] = [
       "Optima Secure": "Ulcer and erosion of stomach and duodenum",
       "Care Supreme": "Fissure/Fistula in anus, Hemorrhoids/ Piles, Pilonidal Sinus, Gastric and Duodenal Ulcers",
       "Activ One Max": "Gastric or Duodenal Erosions or Ulcers + Gastritis & Duodenitis & Colitis",
+      "Activ Yuva": "Gastric or Duodenal Erosions or Ulcers + Gastritis & Duodenitis & Colitis",
       "Aspire": "Ulcer, erosion or varices of gastro intestinal tract",
       "Reassure 2.0": "Ulcer, erosion or varices of gastro intestinal tract"
     }
@@ -179,7 +185,8 @@ export const MASTER_ILLNESSES: MasterIllnessDefinition[] = [
     plan_schedules: {
       "Activ Fit Preferred": "Gastro Esophageal Reflux Disease (GERD)",
       "Optima Secure": "Gastro Esophageal Reflux Disorder (GERD)",
-      "Activ One Max": "Gastro Esophageal Reflux Disease (GERD)"
+      "Activ One Max": "Gastro Esophageal Reflux Disease (GERD)",
+      "Activ Yuva": "Gastro Esophageal Reflux Disease (GERD)"
     }
   },
   {
@@ -194,7 +201,8 @@ export const MASTER_ILLNESSES: MasterIllnessDefinition[] = [
     plan_schedules: {
       "Activ Fit Preferred": "Cirrhosis",
       "Optima Secure": "All forms of Cirrhosis",
-      "Activ One Max": "Cirrhosis"
+      "Activ One Max": "Cirrhosis",
+      "Activ Yuva": "Cirrhosis"
     }
   },
   {
@@ -209,7 +217,8 @@ export const MASTER_ILLNESSES: MasterIllnessDefinition[] = [
     plan_schedules: {
       "Activ Fit Preferred": "Rectal Prolapse",
       "Optima Secure": "Rectal Prolapse",
-      "Activ One Max": "Rectal Prolapse"
+      "Activ One Max": "Rectal Prolapse",
+      "Activ Yuva": "Rectal Prolapse"
     }
   },
   {
@@ -223,7 +232,8 @@ export const MASTER_ILLNESSES: MasterIllnessDefinition[] = [
     is_broad_category: false,
     plan_schedules: {
       "Activ Fit Preferred": "Chronic Appendicitis",
-      "Activ One Max": "Chronic Appendicitis"
+      "Activ One Max": "Chronic Appendicitis",
+      "Activ Yuva": "Chronic Appendicitis"
     }
   },
 
@@ -242,6 +252,7 @@ export const MASTER_ILLNESSES: MasterIllnessDefinition[] = [
       "Optima Secure": "Osteoarthritis and osteoporosis",
       "Care Supreme": "Osteoarthritis and Osteoporosis",
       "Activ One Max": "Osteoarthritis",
+      "Activ Yuva": "Osteoarthritis",
       "Aspire": "Osteoarthritis, joint replacement, osteoporosis, systemic connective tissue disorders, inflammatory polyarthropathies, Rheumatoid Arthritis, gout, intervertebral disc disorders, arthroscopic surgeries for ligament repair",
       "Reassure 2.0": "Osteoarthritis, joint replacement, osteoporosis, systemic connective tissue disorders, inflammatory polyarthropathies, Rheumatoid Arthritis, gout, intervertebral disc disorders, arthroscopic surgeries for ligament repair"
     }
@@ -260,6 +271,7 @@ export const MASTER_ILLNESSES: MasterIllnessDefinition[] = [
       "Optima Secure": "Fissure/fistula in anus, Haemorrhoids including Gout and rheumatism",
       "Care Supreme": "Rheumatism",
       "Activ One Max": "Rheumatism, Rheumatoid Arthritis",
+      "Activ Yuva": "Rheumatism, Rheumatoid Arthritis",
       "Aspire": "Osteoarthritis, joint replacement, osteoporosis, systemic connective tissue disorders, inflammatory polyarthropathies, Rheumatoid Arthritis, gout, intervertebral disc disorders, arthroscopic surgeries for ligament repair",
       "Reassure 2.0": "Osteoarthritis, joint replacement, osteoporosis, systemic connective tissue disorders, inflammatory polyarthropathies, Rheumatoid Arthritis, gout, intervertebral disc disorders, arthroscopic surgeries for ligament repair"
     }
@@ -278,6 +290,7 @@ export const MASTER_ILLNESSES: MasterIllnessDefinition[] = [
       "Optima Secure": "Fissure/fistula in anus, Haemorrhoids including Gout and rheumatism",
       "Care Supreme": "Gout",
       "Activ One Max": "Gout",
+      "Activ Yuva": "Gout",
       "Aspire": "Osteoarthritis, joint replacement, osteoporosis, systemic connective tissue disorders, inflammatory polyarthropathies, Rheumatoid Arthritis, gout, intervertebral disc disorders, arthroscopic surgeries for ligament repair",
       "Reassure 2.0": "Osteoarthritis, joint replacement, osteoporosis, systemic connective tissue disorders, inflammatory polyarthropathies, Rheumatoid Arthritis, gout, intervertebral disc disorders, arthroscopic surgeries for ligament repair"
     }
@@ -297,6 +310,7 @@ export const MASTER_ILLNESSES: MasterIllnessDefinition[] = [
       "Optima Secure": "Non infective Arthritis",
       "Care Supreme": "Spinal Disorders",
       "Activ One Max": "Spondilosis, Spondioarthritis, Spondylopathies",
+      "Activ Yuva": "Spondilosis, Spondioarthritis, Spondylopathies",
       "Aspire": "Osteoarthritis, joint replacement, osteoporosis, systemic connective tissue disorders, inflammatory polyarthropathies, Rheumatoid Arthritis, gout, intervertebral disc disorders, arthroscopic surgeries for ligament repair",
       "Reassure 2.0": "Osteoarthritis, joint replacement, osteoporosis, systemic connective tissue disorders, inflammatory polyarthropathies, Rheumatoid Arthritis, gout, intervertebral disc disorders, arthroscopic surgeries for ligament repair"
     }
@@ -316,6 +330,7 @@ export const MASTER_ILLNESSES: MasterIllnessDefinition[] = [
       "Optima Secure": "Ligament, Tendon and Meniscal tear",
       "Care Supreme": "Arthroscopic Knee Surgeries/ ACL Reconstruction/ Meniscal and Ligament Repair",
       "Activ One Max": "Internal Derangement of Knee / Ligament or Tendon / Meniscus Tear",
+      "Activ Yuva": "Internal Derangement of Knee / Ligament or Tendon / Meniscus Tear",
       "Aspire": "Osteoarthritis, joint replacement, osteoporosis, systemic connective tissue disorders, inflammatory polyarthropathies, Rheumatoid Arthritis, gout, intervertebral disc disorders, arthroscopic surgeries for ligament repair",
       "Reassure 2.0": "Osteoarthritis, joint replacement, osteoporosis, systemic connective tissue disorders, inflammatory polyarthropathies, Rheumatoid Arthritis, gout, intervertebral disc disorders, arthroscopic surgeries for ligament repair"
     }
@@ -334,6 +349,7 @@ export const MASTER_ILLNESSES: MasterIllnessDefinition[] = [
       "Optima Secure": "Surgery for prolapsed inter vertebral disc",
       "Care Supreme": "Spinal Disorders",
       "Activ One Max": "Prolapse of the intervertebral disc",
+      "Activ Yuva": "Prolapse of the intervertebral disc",
       "Aspire": "Osteoarthritis, joint replacement, osteoporosis, systemic connective tissue disorders, inflammatory polyarthropathies, Rheumatoid Arthritis, gout, intervertebral disc disorders, arthroscopic surgeries for ligament repair",
       "Reassure 2.0": "Osteoarthritis, joint replacement, osteoporosis, systemic connective tissue disorders, inflammatory polyarthropathies, Rheumatoid Arthritis, gout, intervertebral disc disorders, arthroscopic surgeries for ligament repair"
     }
@@ -352,6 +368,7 @@ export const MASTER_ILLNESSES: MasterIllnessDefinition[] = [
       "Optima Secure": "Osteoarthritis and osteoporosis",
       "Care Supreme": "Osteoarthritis and Osteoporosis",
       "Activ One Max": "Osteoporosis",
+      "Activ Yuva": "Osteoporosis",
       "Aspire": "Osteoarthritis, joint replacement, osteoporosis, systemic connective tissue disorders, inflammatory polyarthropathies, Rheumatoid Arthritis, gout, intervertebral disc disorders, arthroscopic surgeries for ligament repair",
       "Reassure 2.0": "Osteoarthritis, joint replacement, osteoporosis, systemic connective tissue disorders, inflammatory polyarthropathies, Rheumatoid Arthritis, gout, intervertebral disc disorders, arthroscopic surgeries for ligament repair"
     }
@@ -371,6 +388,7 @@ export const MASTER_ILLNESSES: MasterIllnessDefinition[] = [
       "Optima Secure": "Joint replacement surgeries",
       "Care Supreme": "Joint Replacement Surgery",
       "Activ One Max": "Joint Replacement Surgery",
+      "Activ Yuva": "Joint Replacement Surgery",
       "Aspire": "Osteoarthritis, joint replacement, osteoporosis, systemic connective tissue disorders, inflammatory polyarthropathies, Rheumatoid Arthritis, gout, intervertebral disc disorders, arthroscopic surgeries for ligament repair",
       "Reassure 2.0": "Osteoarthritis, joint replacement, osteoporosis, systemic connective tissue disorders, inflammatory polyarthropathies, Rheumatoid Arthritis, gout, intervertebral disc disorders, arthroscopic surgeries for ligament repair"
     }
@@ -390,6 +408,7 @@ export const MASTER_ILLNESSES: MasterIllnessDefinition[] = [
       "Optima Secure": "Non infective Arthritis",
       "Care Supreme": "Arthritis (if non-infective)",
       "Activ One Max": "Non infective arthritis",
+      "Activ Yuva": "Non infective arthritis",
       "Aspire": "Osteoarthritis, joint replacement, osteoporosis, systemic connective tissue disorders, inflammatory polyarthropathies, Rheumatoid Arthritis, gout, intervertebral disc disorders, arthroscopic surgeries for ligament repair",
       "Reassure 2.0": "Osteoarthritis, joint replacement, osteoporosis, systemic connective tissue disorders, inflammatory polyarthropathies, Rheumatoid Arthritis, gout, intervertebral disc disorders, arthroscopic surgeries for ligament repair"
     }
@@ -411,7 +430,8 @@ export const MASTER_ILLNESSES: MasterIllnessDefinition[] = [
     is_broad_category: false,
     plan_schedules: {
       "Activ Fit Preferred": "Non Specific Arthritis",
-      "Activ One Max": "Non Specific Arthritis"
+      "Activ One Max": "Non Specific Arthritis",
+      "Activ Yuva": "Non Specific Arthritis"
     }
   },
   {
@@ -433,7 +453,8 @@ export const MASTER_ILLNESSES: MasterIllnessDefinition[] = [
     sub_conditions: [],
     is_broad_category: false,
     plan_schedules: {
-      "Activ One Max": "Ankylosing Spondylitis / Spondyloarthropathies"
+      "Activ One Max": "Ankylosing Spondylitis / Spondyloarthropathies",
+      "Activ Yuva": "Ankylosing Spondylitis / Spondyloarthropathies"
     }
   },
   {
@@ -454,7 +475,8 @@ export const MASTER_ILLNESSES: MasterIllnessDefinition[] = [
     sub_conditions: [],
     is_broad_category: false,
     plan_schedules: {
-      "Activ One Max": "Psoriatic Arthritis / Arthropathy"
+      "Activ One Max": "Psoriatic Arthritis / Arthropathy",
+      "Activ Yuva": "Psoriatic Arthritis / Arthropathy"
     }
   },
 
@@ -473,6 +495,7 @@ export const MASTER_ILLNESSES: MasterIllnessDefinition[] = [
       "Optima Secure": "Cataract and other disorders of lens and Retina",
       "Care Supreme": "Cataract",
       "Activ One Max": "Cataract",
+      "Activ Yuva": "Cataract",
       "Aspire": "Cataract, glaucoma and retinal detachment",
       "Reassure 2.0": "Cataract, glaucoma and retinal detachment"
     }
@@ -490,6 +513,7 @@ export const MASTER_ILLNESSES: MasterIllnessDefinition[] = [
       "Activ Fit Preferred": "Glaucoma",
       "Optima Secure": "Glaucoma",
       "Activ One Max": "Glaucoma",
+      "Activ Yuva": "Glaucoma",
       "Aspire": "Cataract, glaucoma and retinal detachment",
       "Reassure 2.0": "Cataract, glaucoma and retinal detachment"
     }
@@ -506,7 +530,8 @@ export const MASTER_ILLNESSES: MasterIllnessDefinition[] = [
     broad_category_terms: ["lasik", "prk", "refractive error", "laser eye", "nearsightedness correction", "myopia correction"],
     plan_schedules: {
       "Activ Fit Preferred": "Refractive Error Correction",
-      "Activ One Max": "Refractive Error Correction"
+      "Activ One Max": "Refractive Error Correction",
+      "Activ Yuva": "Refractive Error Correction"
     }
   },
   {
@@ -554,6 +579,7 @@ export const MASTER_ILLNESSES: MasterIllnessDefinition[] = [
       "Optima Secure": "Sinusitis, Rhinitis",
       "Care Supreme": "Nasal Septum Deviation, Sinusitis and realted disorders",
       "Activ One Max": "Sinusitis",
+      "Activ Yuva": "Sinusitis",
       "Aspire": "Surgical treatment for diseases of middle ear and mastoid (including otitis media, cholesteatoma, perforation of tympanic membrane), Tonsils and adenoids, nasal septum and nasal sinuses",
       "Reassure 2.0": "Surgical treatment for diseases of middle ear and mastoid (including otitis media, cholesteatoma, perforation of tympanic membrane), Tonsils and adenoids, nasal septum and nasal sinuses"
     }
@@ -570,7 +596,8 @@ export const MASTER_ILLNESSES: MasterIllnessDefinition[] = [
     plan_schedules: {
       "Activ Fit Preferred": "Rhinitis",
       "Optima Secure": "Sinusitis, Rhinitis",
-      "Activ One Max": "Rhinitis"
+      "Activ One Max": "Rhinitis",
+      "Activ Yuva": "Rhinitis"
     }
   },
   {
@@ -587,6 +614,7 @@ export const MASTER_ILLNESSES: MasterIllnessDefinition[] = [
       "Optima Secure": "Surgery for Nasal septum deviation",
       "Care Supreme": "Nasal Septum Deviation, Sinusitis and realted disorders",
       "Activ One Max": "Deviated Nasal Septum",
+      "Activ Yuva": "Deviated Nasal Septum",
       "Aspire": "Surgical treatment for diseases of middle ear and mastoid (including otitis media, cholesteatoma, perforation of tympanic membrane), Tonsils and adenoids, nasal septum and nasal sinuses",
       "Reassure 2.0": "Surgical treatment for diseases of middle ear and mastoid (including otitis media, cholesteatoma, perforation of tympanic membrane), Tonsils and adenoids, nasal septum and nasal sinuses"
     }
@@ -605,6 +633,7 @@ export const MASTER_ILLNESSES: MasterIllnessDefinition[] = [
       "Optima Secure": "Tonsillitis",
       "Care Supreme": "Surgical treatments for Benign ear, nose and throat (ENT) disorders and surgeries",
       "Activ One Max": "Tonsillitis & Adenitis",
+      "Activ Yuva": "Tonsillitis & Adenitis",
       "Aspire": "Surgical treatment for diseases of middle ear and mastoid (including otitis media, cholesteatoma, perforation of tympanic membrane), Tonsils and adenoids, nasal septum and nasal sinuses",
       "Reassure 2.0": "Surgical treatment for diseases of middle ear and mastoid (including otitis media, cholesteatoma, perforation of tympanic membrane), Tonsils and adenoids, nasal septum and nasal sinuses"
     }
@@ -628,6 +657,7 @@ export const MASTER_ILLNESSES: MasterIllnessDefinition[] = [
       "Optima Secure": "Tympanoplasty, Mastoidectomy",
       "Care Supreme": "Surgical treatments for Benign ear, nose and throat (ENT) disorders and surgeries",
       "Activ One Max": "Otitis Media",
+      "Activ Yuva": "Otitis Media",
       "Aspire": "Surgical treatment for diseases of middle ear and mastoid (including otitis media, cholesteatoma, perforation of tympanic membrane), Tonsils and adenoids, nasal septum and nasal sinuses",
       "Reassure 2.0": "Surgical treatment for diseases of middle ear and mastoid (including otitis media, cholesteatoma, perforation of tympanic membrane), Tonsils and adenoids, nasal septum and nasal sinuses"
     }
@@ -663,7 +693,8 @@ export const MASTER_ILLNESSES: MasterIllnessDefinition[] = [
     plan_schedules: {
       "Activ Fit Preferred": "Any swelling, tumour, cyst, nodule, ulcer, polyp Mass",
       "Optima Secure": "Nasal polypectomy",
-      "Activ One Max": "Nasal polyps"
+      "Activ One Max": "Nasal polyps",
+      "Activ Yuva": "Nasal polyps"
     }
   },
 
@@ -682,6 +713,7 @@ export const MASTER_ILLNESSES: MasterIllnessDefinition[] = [
       "Optima Secure": "Fibroids (fibromyoma)",
       "Care Supreme": "Hysterectomy for menorrhagia or Fibromyoma or prolapse of uterus",
       "Activ One Max": "Fibroids (Fibromyoma)",
+      "Activ Yuva": "Fibroids (Fibromyoma)",
       "Aspire": "Prolapse uterus or cervix, endometriosis, Fibroids, Polycystic ovarian disease (PCOD), hysterectomy (unless necessitated by Malignancy)",
       "Reassure 2.0": "Prolapse uterus or cervix, endometriosis, Fibroids, Polycystic ovarian disease (PCOD), hysterectomy (unless necessitated by Malignancy)"
     }
@@ -723,6 +755,7 @@ export const MASTER_ILLNESSES: MasterIllnessDefinition[] = [
       "Activ Fit Preferred": "Polycystic Ovarian Disease",
       "Optima Secure": "Polycystic ovarian diseases",
       "Activ One Max": "Polycystic Ovarian Disease",
+      "Activ Yuva": "Polycystic Ovarian Disease",
       "Aspire": "Prolapse uterus or cervix, endometriosis, Fibroids, Polycystic ovarian disease (PCOD), hysterectomy (unless necessitated by Malignancy)",
       "Reassure 2.0": "Prolapse uterus or cervix, endometriosis, Fibroids, Polycystic ovarian disease (PCOD), hysterectomy (unless necessitated by Malignancy)"
     }
@@ -740,6 +773,7 @@ export const MASTER_ILLNESSES: MasterIllnessDefinition[] = [
       "Activ Fit Preferred": "Endometriosis",
       "Optima Secure": "Endometriosis",
       "Activ One Max": "Endometriosis",
+      "Activ Yuva": "Endometriosis",
       "Aspire": "Prolapse uterus or cervix, endometriosis, Fibroids, Polycystic ovarian disease (PCOD), hysterectomy (unless necessitated by Malignancy)",
       "Reassure 2.0": "Prolapse uterus or cervix, endometriosis, Fibroids, Polycystic ovarian disease (PCOD), hysterectomy (unless necessitated by Malignancy)"
     }
@@ -763,7 +797,8 @@ export const MASTER_ILLNESSES: MasterIllnessDefinition[] = [
       // unchanged — that text is correct for those). The previous entry
       // here mistakenly reused the hysterectomy line's text instead of D&C's.
       "Care Supreme": "Dilatation and Curettage",
-      "Activ One Max": "Dysfunctional Uterine Bleeding (DUB)"
+      "Activ One Max": "Dysfunctional Uterine Bleeding (DUB)",
+      "Activ Yuva": "Dysfunctional Uterine Bleeding (DUB)"
     }
   },
   {
@@ -780,6 +815,7 @@ export const MASTER_ILLNESSES: MasterIllnessDefinition[] = [
       "Optima Secure": "Prolapsed Uterus",
       "Care Supreme": "Hysterectomy for menorrhagia or Fibromyoma or prolapse of uterus",
       "Activ One Max": "Uterine Prolapse",
+      "Activ Yuva": "Uterine Prolapse",
       "Aspire": "Prolapse uterus or cervix, endometriosis, Fibroids, Polycystic ovarian disease (PCOD), hysterectomy (unless necessitated by Malignancy)",
       "Reassure 2.0": "Prolapse uterus or cervix, endometriosis, Fibroids, Polycystic ovarian disease (PCOD), hysterectomy (unless necessitated by Malignancy)"
     }
@@ -795,7 +831,8 @@ export const MASTER_ILLNESSES: MasterIllnessDefinition[] = [
     is_broad_category: false,
     plan_schedules: {
       "Activ Fit Preferred": "Pelvic Inflammatory Disease",
-      "Activ One Max": "Pelvic Inflammatory Disease"
+      "Activ One Max": "Pelvic Inflammatory Disease",
+      "Activ Yuva": "Pelvic Inflammatory Disease"
     }
   },
   {
@@ -811,7 +848,8 @@ export const MASTER_ILLNESSES: MasterIllnessDefinition[] = [
       "Activ Fit Preferred": "Breast lumps (excluding Malignant)",
       "Optima Secure": "Benign tumors, cysts, nodules, polyps including breast lumps",
       "Care Supreme": "Internal tumours, skin tumours, cysts, nodules, polyps including breast lumps",
-      "Activ One Max": "Breast lumps (excluding Malignant)"
+      "Activ One Max": "Breast lumps (excluding Malignant)",
+      "Activ Yuva": "Breast lumps (excluding Malignant)"
     }
   },
   {
@@ -839,7 +877,8 @@ export const MASTER_ILLNESSES: MasterIllnessDefinition[] = [
       // internal/skin-tumour line (that text is already correctly used on
       // `breast_lump`, `skin_tumour`, and `any_cyst` below).
       "Care Supreme": "Surgery of Genito-urinary system unless necessitated by malignancy",
-      "Activ One Max": "All Cysts, Mass, Swelling, Lump, Granulomas, Polyps, Fibroids & Benign Tumour of the female genito urinary system"
+      "Activ One Max": "All Cysts, Mass, Swelling, Lump, Granulomas, Polyps, Fibroids & Benign Tumour of the female genito urinary system",
+      "Activ Yuva": "All Cysts, Mass, Swelling, Lump, Granulomas, Polyps, Fibroids & Benign Tumour of the female genito urinary system"
     }
   },
 
@@ -858,6 +897,7 @@ export const MASTER_ILLNESSES: MasterIllnessDefinition[] = [
       "Optima Secure": "Calculus diseases of Urogenital system e.g. Kidneystone, Urinary Bladder Stone",
       "Care Supreme": "Kidney Stone/ Ureteric Stone/ Lithotripsy/ Gall Bladder Stone",
       "Activ One Max": "Stones in Urinary System (Stone in the Kidney, Ureter, Urinary Bladder)",
+      "Activ Yuva": "Stones in Urinary System (Stone in the Kidney, Ureter, Urinary Bladder)",
       "Aspire": "Pancreatitis and stones in biliary and urinary system",
       "Reassure 2.0": "Pancreatitis and stones in biliary and urinary system"
     }
@@ -876,6 +916,7 @@ export const MASTER_ILLNESSES: MasterIllnessDefinition[] = [
       "Optima Secure": "Benign Hyperplasia of Prostate",
       "Care Supreme": "Benign Prostatic Hypertrophy",
       "Activ One Max": "Benign Hypertrophy / Enlargement of Prostate (BHP / BEP)",
+      "Activ Yuva": "Benign Hypertrophy / Enlargement of Prostate (BHP / BEP)",
       "Aspire": "Hyperplasia of prostate, hydrocele and spermatocele",
       "Reassure 2.0": "Hyperplasia of prostate, hydrocele and spermatocele"
     }
@@ -902,6 +943,7 @@ export const MASTER_ILLNESSES: MasterIllnessDefinition[] = [
       "Optima Secure": "Hernia",
       "Care Supreme": "All types of Hernia & Hydrocele",
       "Activ One Max": "Hernia, Hydrocele",
+      "Activ Yuva": "Hernia, Hydrocele",
       "Aspire": "Hernia of any site or type",
       "Reassure 2.0": "Hernia of any site or type"
     }
@@ -943,6 +985,7 @@ export const MASTER_ILLNESSES: MasterIllnessDefinition[] = [
       // "hydrocele_rectocele" entry above, not bundled with Varicocele.
       "Optima Secure": "Varicocele",
       "Activ One Max": "Varicocoele / Spermatocoele",
+      "Activ Yuva": "Varicocoele / Spermatocoele",
       "Aspire": "Hyperplasia of prostate, hydrocele and spermatocele",
       "Reassure 2.0": "Hyperplasia of prostate, hydrocele and spermatocele"
     }
@@ -964,6 +1007,7 @@ export const MASTER_ILLNESSES: MasterIllnessDefinition[] = [
       "Optima Secure": "Skin tumors",
       "Care Supreme": "Internal tumours, skin tumours, cysts, nodules, polyps",
       "Activ One Max": "Skin Tumour (unless malignant)",
+      "Activ Yuva": "Skin Tumour (unless malignant)",
       "Aspire": "All internal or external benign neoplasms/tumours, cyst, sinus, polyps, nodules, mass or lump",
       "Reassure 2.0": "All internal or external benign neoplasms/tumours, cyst, sinus, polyps, nodules, mass or lump"
     }
@@ -982,6 +1026,7 @@ export const MASTER_ILLNESSES: MasterIllnessDefinition[] = [
       "Optima Secure": "Surgery for varicose veins and varicose ulcers",
       "Care Supreme": "Varicose veins and varicose ulcers",
       "Activ One Max": "Varicose Veins, Varicose Ulcers",
+      "Activ Yuva": "Varicose Veins, Varicose Ulcers",
       "Aspire": "Varicose veins of lower extremities",
       "Reassure 2.0": "Varicose veins of lower extremities"
     }
@@ -998,7 +1043,8 @@ export const MASTER_ILLNESSES: MasterIllnessDefinition[] = [
     broad_category_terms: ["psoriasis", "eczema", "dermatitis", "vitiligo", "ichthyosis", "urticaria", "lichen planus", "pemphigus"],
     plan_schedules: {
       "Activ Fit Preferred": "All skin diseases",
-      "Activ One Max": "All Skin Diseases"
+      "Activ One Max": "All Skin Diseases",
+      "Activ Yuva": "All Skin Diseases"
     }
   },
 
@@ -1040,16 +1086,275 @@ export const MASTER_ILLNESSES: MasterIllnessDefinition[] = [
       "Optima Secure": "Benign tumors, cysts, nodules, polyps including breast lumps",
       "Care Supreme": "Internal tumours, skin tumours, cysts, nodules, polyps including breast lumps (each of any kind) unless malignant",
       "Activ One Max": "Any Swelling, Tumour, Cyst, Nodule, Ulcer, Polyp Mass, Swelling, Lump, Granulomas, Benign Tumour anywhere in the body (Unless Malignant)",
+      "Activ Yuva": "Any Swelling, Tumour, Cyst, Nodule, Ulcer, Polyp Mass, Swelling, Lump, Granulomas, Benign Tumour anywhere in the body (Unless Malignant)",
       "Aspire": "All internal or external benign neoplasms/tumours, cyst, sinus, polyps, nodules, mass or lump",
       "Reassure 2.0": "All internal or external benign neoplasms/tumours, cyst, sinus, polyps, nodules, mass or lump"
+    }
+  },
+
+  // ── Added November 2026: conditions on the Care Freedom, Care Heart and ReAssure 3.0 lists that the catalog did
+  // not have. Each one lists only the plans that name it, so no existing plan's result changes. Names are kept narrow
+  // on purpose: a word like "malignant" or "heart" would also match other plans' list entries ("... unless malignant")
+  // and wrongly extend these to them (see dbEntryMatchesCatalogDefinition).
+  {
+    id: "cancer_all_types",
+    parent_illness: "Cancer (all types)",
+    category: "Oncology",
+    direct_names: ["cancer", "carcinoma"],
+    aliases: ["leukaemia", "leukemia", "lymphoma", "sarcoma", "melanoma", "myeloma", "adenocarcinoma", "metastatic cancer"],
+    procedures: ["chemotherapy", "radiotherapy"],
+    sub_conditions: [],
+    is_broad_category: false,
+    plan_schedules: {
+      "Care Freedom": "All types of Cancer",
+      "Care Heart": "Treatments / Surgeries for Cancer"
+    }
+  },
+  {
+    id: "cerebrovascular_accident",
+    parent_illness: "Cerebrovascular accident (stroke)",
+    category: "Neurological",
+    direct_names: ["cerebrovascular accident", "cva", "stroke"],
+    aliases: ["brain stroke", "cerebral stroke", "ischaemic stroke", "ischemic stroke", "haemorrhagic stroke", "hemorrhagic stroke", "brain haemorrhage", "brain hemorrhage", "cerebral haemorrhage", "cerebral hemorrhage", "cerebral infarction", "subarachnoid haemorrhage", "subarachnoid hemorrhage", "paralytic stroke"],
+    procedures: [],
+    sub_conditions: [],
+    is_broad_category: false,
+    plan_schedules: {
+      "Care Freedom": "Cerebrovascular accident",
+      "Care Heart": "Treatment of Cerebrovascular disorders"
+    }
+  },
+  {
+    id: "cerebrovascular_other",
+    parent_illness: "Other cerebrovascular disorders",
+    category: "Neurological",
+    direct_names: ["cerebrovascular disease", "cerebrovascular disorder", "transient ischaemic attack", "transient ischemic attack", "tia"],
+    aliases: ["mini stroke", "cerebral aneurysm", "brain aneurysm", "carotid artery stenosis", "cerebral venous thrombosis", "moyamoya disease"],
+    procedures: ["carotid endarterectomy", "aneurysm coiling", "aneurysm clipping"],
+    sub_conditions: [],
+    is_broad_category: false,
+    plan_schedules: {
+      "Care Heart": "Treatment of Cerebrovascular disorders"
+    }
+  },
+  {
+    id: "renal_failure",
+    parent_illness: "Renal failure / End-stage renal disease",
+    category: "Urogenital",
+    direct_names: ["renal failure", "kidney failure", "end stage renal disease", "end stage kidney disease", "esrd", "eskd"],
+    aliases: ["chronic renal failure", "acute renal failure", "chronic kidney failure", "renal insufficiency"],
+    procedures: ["dialysis", "haemodialysis", "hemodialysis", "peritoneal dialysis", "kidney transplant", "renal transplant"],
+    sub_conditions: [],
+    is_broad_category: false,
+    plan_schedules: {
+      "Care Freedom": "Renal Failure / End-stage Renal Disease",
+      "Care Heart": "Treatment of other renal complications and disorders"
+    }
+  },
+  {
+    id: "renal_disorders_other",
+    parent_illness: "Other kidney (renal) disorders",
+    category: "Urogenital",
+    // Not "renal disease" on its own: Care Freedom's list entry "End-stage Renal Disease" would then extend this
+    // Care Heart-only entry to Care Freedom (see dbEntryMatchesCatalogDefinition).
+    direct_names: ["kidney disease", "chronic kidney disease", "chronic renal disease", "ckd", "nephropathy", "nephritis"],
+    aliases: ["glomerulonephritis", "nephrotic syndrome", "nephritic syndrome", "polycystic kidney disease", "iga nephropathy", "diabetic nephropathy", "lupus nephritis", "hydronephrosis", "pyelonephritis", "renal artery stenosis", "acute kidney injury"],
+    procedures: [],
+    sub_conditions: [],
+    is_broad_category: false,
+    plan_schedules: {
+      "Care Heart": "Treatment of other renal complications and disorders"
+    }
+  },
+  {
+    id: "end_stage_liver_disease",
+    parent_illness: "End-stage liver disease",
+    category: "Gastroenterology",
+    direct_names: ["end stage liver disease", "esld", "liver failure", "hepatic failure"],
+    aliases: ["chronic liver failure", "decompensated liver disease", "decompensated cirrhosis"],
+    procedures: ["liver transplant"],
+    sub_conditions: [],
+    is_broad_category: false,
+    plan_schedules: {
+      "Care Freedom": "End-stage liver disease"
+    }
+  },
+  {
+    id: "myocardial_infarction",
+    parent_illness: "Myocardial infarction (heart attack)",
+    category: "Cardiovascular",
+    direct_names: ["myocardial infarction", "heart attack", "mi"],
+    aliases: ["stemi", "nstemi", "acute myocardial infarction", "old myocardial infarction"],
+    procedures: [],
+    sub_conditions: [],
+    is_broad_category: false,
+    plan_schedules: {
+      "Care Freedom": "Myocardial Infarction"
+    }
+  },
+  {
+    id: "heart_failure",
+    parent_illness: "Heart failure",
+    category: "Cardiovascular",
+    direct_names: ["heart failure", "cardiac failure", "congestive heart failure", "congestive cardiac failure", "chf", "ccf"],
+    aliases: ["left ventricular failure", "right heart failure", "ventricular failure"],
+    procedures: [],
+    sub_conditions: [],
+    is_broad_category: false,
+    plan_schedules: {
+      "Care Freedom": "Heart Failure"
+    }
+  },
+  {
+    id: "cardiomyopathy",
+    parent_illness: "Cardiomyopathy",
+    category: "Cardiovascular",
+    direct_names: ["cardiomyopathy", "cardiomyopathies"],
+    aliases: ["dilated cardiomyopathy", "hypertrophic cardiomyopathy", "restrictive cardiomyopathy", "dcm", "hcm", "hocm"],
+    procedures: [],
+    sub_conditions: [],
+    is_broad_category: false,
+    plan_schedules: {
+      "Care Freedom": "Cardiomyopathies"
+    }
+  },
+  {
+    id: "arrhythmia_heart_block",
+    parent_illness: "Arrhythmia / Heart block",
+    category: "Cardiovascular",
+    direct_names: ["arrhythmia", "arrythmia", "dysrhythmia", "heart block"],
+    aliases: ["atrial fibrillation", "afib", "atrial flutter", "ventricular tachycardia", "ventricular fibrillation", "supraventricular tachycardia", "svt", "av block", "atrioventricular block", "complete heart block", "sick sinus syndrome", "wolff-parkinson-white syndrome", "wpw syndrome", "long qt syndrome", "irregular heartbeat"],
+    procedures: ["pacemaker implantation", "radiofrequency ablation", "catheter ablation", "cardioversion"],
+    sub_conditions: [],
+    is_broad_category: false,
+    plan_schedules: {
+      "Care Freedom": "Arrhythmia / Heart blocks"
+    }
+  },
+  {
+    id: "fracture",
+    parent_illness: "Fracture (breakage of bones)",
+    category: "Orthopaedic / Rheumatological",
+    direct_names: ["fracture", "bone fracture", "broken bone", "breakage of bones"],
+    aliases: ["hairline fracture", "compound fracture", "fractured", "broken arm", "broken leg", "broken wrist", "broken ankle", "broken hip"],
+    procedures: [],
+    sub_conditions: [],
+    is_broad_category: false,
+    plan_schedules: {
+      "Care Heart": "Treatment for breakage of bones"
+    }
+  },
+  // Care Heart lists total knee replacement only, so it gets this narrow entry instead of the broad "joint_replacement"
+  // one (which also covers hip / shoulder replacement).
+  {
+    id: "knee_replacement_total",
+    parent_illness: "Total knee replacement",
+    category: "Orthopaedic / Rheumatological",
+    direct_names: ["total knee replacement", "knee replacement", "tkr", "total knee arthroplasty", "knee arthroplasty"],
+    aliases: [],
+    procedures: [],
+    sub_conditions: [],
+    is_broad_category: false,
+    plan_schedules: {
+      "Care Heart": "Treatment of Total Knee Replacement"
+    }
+  },
+  {
+    id: "tympanic_membrane_perforation",
+    parent_illness: "Perforation of tympanic membrane",
+    category: "ENT",
+    direct_names: ["perforation of tympanic membrane", "tympanic membrane perforation", "perforated eardrum", "perforated ear drum", "eardrum perforation", "ruptured eardrum"],
+    aliases: [],
+    procedures: [],
+    sub_conditions: [],
+    is_broad_category: false,
+    plan_schedules: {
+      "Reassure 2.0": "Surgical treatment for diseases of middle ear and mastoid (including otitis media, cholesteatoma, perforation of tympanic membrane), Tonsils and adenoids, nasal septum and nasal sinuses"
     }
   }
 ];
 
 /**
- * Standardizes general system plan names to the matching scope keys
+ * Specific Illness schedules of the plans added in November 2026, by catalog id, in each plan's own wording (the lists
+ * the owner supplied). One block per plan, so a list can be checked against the owner's copy line by line; applied onto
+ * MASTER_ILLNESSES just below. Conditions the catalog did not have are the new entries at the end of MASTER_ILLNESSES.
+ */
+const CARE_ARTHRITIS = "Arthritis (if non-infective), Osteoarthritis, Osteoporosis, Gout, Rheumatism, Spinal Disorders, Joint Replacement Surgery, Arthroscopic Knee Surgeries, ACL Reconstruction, Meniscal and Ligament Repair";
+const CARE_ENT = "Surgical treatments for benign ENT disorders and surgeries, including but not limited to: Adenoidectomy; Mastoidectomy; Tonsillectomy; Tympanoplasty; Nasal Septum Deviation; Sinusitis and related disorders";
+const CARE_TUMOURS = "Internal tumours, skin tumours, cysts, nodules, polyps, including breast lumps of any kind, unless malignant";
+const CARE_STONES = "Kidney Stone, Ureteric Stone, Lithotripsy, Gall Bladder Stone";
+const CARE_HYSTERECTOMY = "Hysterectomy for menorrhagia, Fibromyoma or prolapse of uterus unless necessitated by malignancy";
+const FREEDOM_ARTHRITIS = "Arthritis (if non-infective), Osteoarthritis, Osteoporosis, Gout, Rheumatism and Spinal Disorders, Joint Replacement Surgery";
+export const NOVEMBER_2026_SCHEDULES: Record<string, Record<string, string>> = {
+  "Care Ultimate": {
+    osteoarthritis: CARE_ARTHRITIS, osteoporosis: CARE_ARTHRITIS, gout: CARE_ARTHRITIS, rheumatoid_arthritis: CARE_ARTHRITIS,
+    non_infective_arthritis: CARE_ARTHRITIS, spondylosis: CARE_ARTHRITIS, slipped_disc: CARE_ARTHRITIS, joint_replacement: CARE_ARTHRITIS,
+    knee_derangement: CARE_ARTHRITIS,
+    sinusitis: CARE_ENT, deviated_nasal_septum: CARE_ENT, tonsillitis: CARE_ENT, otitis_media: CARE_ENT,
+    bph: "Benign Prostatic Hypertrophy (BPH)",
+    cataract: "Cataract",
+    menorrhagia: "Dilatation and Curettage (D&C)",
+    piles: "Fissure / Fistula in anus, Hemorrhoids / Piles, Pilonidal Sinus, Gastric and Duodenal Ulcers",
+    fissure_fistula: "Fissure / Fistula in anus, Hemorrhoids / Piles, Pilonidal Sinus, Gastric and Duodenal Ulcers",
+    pilonidal_sinus: "Fissure / Fistula in anus, Hemorrhoids / Piles, Pilonidal Sinus, Gastric and Duodenal Ulcers",
+    gastric_ulcer: "Fissure / Fistula in anus, Hemorrhoids / Piles, Pilonidal Sinus, Gastric and Duodenal Ulcers",
+    ovarian_cyst: "Surgery of Genito-urinary system unless necessitated by malignancy",
+    hernia: "All types of Hernia and Hydrocele",
+    fibroids: `${CARE_HYSTERECTOMY}; Myomectomy for fibroids`,
+    uterine_prolapse: CARE_HYSTERECTOMY, hysterectomy_standalone: CARE_HYSTERECTOMY,
+    any_cyst: CARE_TUMOURS, skin_tumour: CARE_TUMOURS, breast_lump: CARE_TUMOURS,
+    urinary_stone: CARE_STONES, gallbladder_stone: CARE_STONES,
+    varicose_veins: "Varicose veins and varicose ulcers",
+    parkinsons_alzheimers_dementia: "Parkinson's disease, Alzheimer's disease or Dementia",
+  },
+  "Care Freedom": {
+    osteoarthritis: FREEDOM_ARTHRITIS, osteoporosis: FREEDOM_ARTHRITIS, gout: FREEDOM_ARTHRITIS, rheumatoid_arthritis: FREEDOM_ARTHRITIS,
+    non_infective_arthritis: FREEDOM_ARTHRITIS, spondylosis: FREEDOM_ARTHRITIS, slipped_disc: FREEDOM_ARTHRITIS, joint_replacement: FREEDOM_ARTHRITIS,
+    knee_derangement: "Arthroscopic Knee Surgeries, ACL Reconstruction, Meniscal and Ligament Repair",
+    sinusitis: CARE_ENT, deviated_nasal_septum: CARE_ENT, tonsillitis: CARE_ENT, otitis_media: CARE_ENT,
+    bph: "Benign Prostatic Hypertrophy (BPH)",
+    cataract: "Cataract",
+    menorrhagia: "Dilatation and Curettage (D&C)",
+    piles: "Fissure / Fistula in anus, Hemorrhoids / Piles, Pilonidal Sinus, Ulcers of Gastrointestinal tract",
+    fissure_fistula: "Fissure / Fistula in anus, Hemorrhoids / Piles, Pilonidal Sinus, Ulcers of Gastrointestinal tract",
+    pilonidal_sinus: "Fissure / Fistula in anus, Hemorrhoids / Piles, Pilonidal Sinus, Ulcers of Gastrointestinal tract",
+    gastric_ulcer: "Fissure / Fistula in anus, Hemorrhoids / Piles, Pilonidal Sinus, Ulcers of Gastrointestinal tract",
+    ovarian_cyst: "Surgery of Genito-urinary system unless necessitated by malignancy",
+    hernia: "All types of Hernia and Hydrocele",
+    fibroids: `${CARE_HYSTERECTOMY}; Myomectomy for fibroids`,
+    uterine_prolapse: CARE_HYSTERECTOMY, hysterectomy_standalone: CARE_HYSTERECTOMY,
+    any_cyst: CARE_TUMOURS, skin_tumour: CARE_TUMOURS, breast_lump: CARE_TUMOURS,
+    urinary_stone: CARE_STONES, gallbladder_stone: CARE_STONES,
+    varicose_veins: "Varicose veins and varicose ulcers",
+    pancreatitis: "Pancreatitis",
+    retinal_disorders: "Procedures for retinal disorders",
+  },
+  "Care Heart": {
+    cataract: "Treatment of Cataract",
+    hernia: "Surgery for treatment of all types of Hernia",
+    hysterectomy_standalone: "Hysterectomy",
+    bph: "Surgeries for Benign Prostate Hypertrophy (BPH)",
+    urinary_stone: "Surgical treatment of stones of renal system",
+  },
+};
+for (const [plan, byId] of Object.entries(NOVEMBER_2026_SCHEDULES)) {
+  for (const [id, text] of Object.entries(byId)) {
+    const definition = MASTER_ILLNESSES.find((d) => d.id === id);
+    if (!definition) throw new Error(`NOVEMBER_2026_SCHEDULES: unknown specific illness id "${id}" (${plan})`);
+    definition.plan_schedules[plan] = text;
+  }
+}
+
+/** Every plan key that has its own schedule in MASTER_ILLNESSES (after the table above is applied). */
+const PLAN_SCHEDULE_KEYS = new Set(MASTER_ILLNESSES.flatMap((d) => Object.keys(d.plan_schedules)));
+
+/**
+ * Standardizes general system plan names to the matching scope keys.
+ * A plan key that has its own schedule is returned unchanged: the loose "care" rule below would otherwise fold
+ * "Care Ultimate", "Care Heart" and "Care Freedom" into "Care Supreme" and show Care Supreme's specific illnesses.
  */
 export function normalizePlanName(rawPlan: string): string {
+  if (PLAN_SCHEDULE_KEYS.has(rawPlan)) return rawPlan;
   const normalized = rawPlan.toLowerCase();
   if (normalized.includes("optima") || normalized.includes("secure") || normalized.includes("hdfc")) {
     return "Optima Secure";
@@ -1113,13 +1418,31 @@ function singularizeText(text: string): string {
  */
 export function matchesPhrase(input: string, phrase: string): boolean {
   const normInput = singularizeText(collapseSeparators(input.toLowerCase().trim()));
-  const normPhrase = singularizeText(collapseSeparators(phrase.toLowerCase().trim()));
-  if (normInput === normPhrase) return true;
+  const compiled = compiledPhrase(phrase);
+  if (normInput === compiled.normPhrase) return true;
+  return compiled.regex.test(normInput);
+}
 
-  // Escape any regex characters
-  const escaped = normPhrase.replace(/[-/\\^$*+?.()|[\]{}]/g, "\\$&");
-  const regex = new RegExp(`(^|\\s|[^a-zA-Z0-9])${escaped}($|\\s|[^a-zA-Z0-9])`, "i");
-  return regex.test(normInput);
+/**
+ * Normalised form and compiled whole-phrase regex of each phrase matchesPhrase has seen. Phrases are catalog names and
+ * saved-list entries (callers never pass free typing as the phrase), so the set is small; it is capped anyway. Caching
+ * changes no result — the same phrase always normalises and compiles the same way — but a lookup with several saved
+ * lists no longer rebuilds tens of thousands of regexes (measured 35 ms -> 131 ms per lookup with the November 2026
+ * lists before this cache; the Specific Illness Check page runs a lookup on every keystroke).
+ */
+const PHRASE_CACHE_LIMIT = 10000;
+const phraseCache = new Map<string, { normPhrase: string; regex: RegExp }>();
+function compiledPhrase(phrase: string): { normPhrase: string; regex: RegExp } {
+  let compiled = phraseCache.get(phrase);
+  if (!compiled) {
+    const normPhrase = singularizeText(collapseSeparators(phrase.toLowerCase().trim()));
+    // Escape any regex characters
+    const escaped = normPhrase.replace(/[-/\\^$*+?.()|[\]{}]/g, "\\$&");
+    compiled = { normPhrase, regex: new RegExp(`(^|\\s|[^a-zA-Z0-9])${escaped}($|\\s|[^a-zA-Z0-9])`, "i") };
+    if (phraseCache.size >= PHRASE_CACHE_LIMIT) phraseCache.clear();
+    phraseCache.set(phrase, compiled);
+  }
+  return compiled;
 }
 
 /** A plan's DB-backed Specific Illness List, as fetched from /api/plan-configs
@@ -1147,6 +1470,19 @@ function dbEntryMatchesCatalogDefinition(definition: MasterIllnessDefinition, il
     definition.direct_names.some((dn) => matchesPhrase(illnessText, dn)) ||
     definition.aliases.some((al) => matchesPhrase(illnessText, al))
   );
+}
+
+/** Whether a saved-list entry names any catalog condition. The catalog is fixed once this module has loaded, so the
+ * answer for an entry text never changes; it is worked out once instead of on every lookup (see compiledPhrase). */
+const knownCatalogIllnessCache = new Map<string, boolean>();
+function isKnownCatalogIllness(illnessText: string): boolean {
+  let known = knownCatalogIllnessCache.get(illnessText);
+  if (known === undefined) {
+    known = MASTER_ILLNESSES.some((def) => dbEntryMatchesCatalogDefinition(def, illnessText));
+    if (knownCatalogIllnessCache.size >= PHRASE_CACHE_LIMIT) knownCatalogIllnessCache.clear();
+    knownCatalogIllnessCache.set(illnessText, known);
+  }
+  return known;
 }
 
 /**
@@ -1221,6 +1557,11 @@ export function matchSpecificIllness(
       if (lower.includes("valve") || lower.includes("lens") || lower.includes("cataract") || lower.includes("heart") || lower.includes("cardiac")) {
         continue;
       }
+    }
+    // "Heat stroke" / "sun stroke" are not strokes, and a TIA ("mini stroke") is not a cerebrovascular ACCIDENT
+    // (it has its own entry, cerebrovascular_other).
+    if (definition.id === "cerebrovascular_accident" && /\b(heat|sun)\s*stroke\b|\bmini stroke\b|\btransient isch/.test(normalizedInput)) {
+      continue;
     }
 
     let matched = false;
@@ -1347,8 +1688,7 @@ export function matchSpecificIllness(
     entries.forEach((entry) => {
       const illnessText = entry.illness?.trim();
       if (!illnessText) return;
-      const isKnownCatalogIllness = MASTER_ILLNESSES.some((def) => dbEntryMatchesCatalogDefinition(def, illnessText));
-      if (isKnownCatalogIllness) return; // already handled via plansApplicable extension above
+      if (isKnownCatalogIllness(illnessText)) return; // already handled via plansApplicable extension above
       if (!matchesPhrase(normalizedInput, illnessText)) return;
       const key = illnessText.toLowerCase();
       if (!customMatches.has(key)) {

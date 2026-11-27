@@ -14,6 +14,7 @@ import { SortableTh } from "../components/SortableTh";
 import { useSortableData, stringComparator, dateComparator } from "../utils/useSortableData";
 import { formatDateDMY } from "../utils/dateFormat";
 import { downloadCSV } from "../utils/csvExport";
+import { getPlanShownName } from "../utils/planDisplayLabel";
 
 interface FlaggedResponsesPageProps {
   theme: "light" | "dark";
@@ -195,7 +196,7 @@ export function FlaggedResponsesPage({
         "Flagged By": issue.userName,
         Email: issue.userEmail,
         "TACT ID": issue.userTactId,
-        Plan: issue.planName,
+        Plan: getPlanShownName(issue.planName),
         Timestamp: issue.timestamp,
         PED: issue.pedInput,
         "Matched Question": issue.matchedQuestion,
@@ -353,7 +354,7 @@ export function FlaggedResponsesPage({
                             {issue.userEmail}
                           </div>
                         </td>
-                        <td className={`${tdClass} font-bold whitespace-nowrap`}>{issue.planName}</td>
+                        <td className={`${tdClass} font-bold whitespace-nowrap`}>{getPlanShownName(issue.planName)}</td>
                         <td className={`${tdClass} font-mono text-[10.5px] whitespace-nowrap ${dark ? "text-stone-400" : "text-stone-500"}`}>
                           {formatDateDMY(issue.timestamp)}
                           <br />

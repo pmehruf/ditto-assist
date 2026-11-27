@@ -10,6 +10,7 @@ import { ClippedButton } from "./ClippedButton";
 import { CustomSelect } from "./CustomSelect";
 import { useDialog } from "../hooks/useDialog";
 import { mappingFetch } from "../utils/mappingFetch";
+import { getPlanShownName } from "../utils/planDisplayLabel";
 
 /** Row shape returned by GET /api/plan-ped-overrides/:planName
  * (PlanOverridesRepository.listDetailed). */
@@ -158,7 +159,7 @@ export function PlanPedOverridesEditor({ theme, planName, questions, canEdit, mo
     if (!draft.ped) return setSaveError("Choose a condition.");
     if (!draft.targetQuestion) return setSaveError("Choose the question this condition should go to on this plan.");
     if (!draft.isEdit && entries.some((e) => e.pedId === draft.ped!.id)) {
-      const ok = await confirm(`${draft.ped.name} already has a mapping on ${planName}. Replace it?`);
+      const ok = await confirm(`${draft.ped.name} already has a mapping on ${getPlanShownName(planName)}. Replace it?`);
       if (!ok) return;
     }
     setSaving(true);
@@ -182,7 +183,7 @@ export function PlanPedOverridesEditor({ theme, planName, questions, canEdit, mo
 
   const deleteEntry = async (e: PlanPedOverrideRowEntry) => {
     if (!planName) return;
-    if (!(await confirm(`Remove the ${planName} mapping for ${e.pedName}? It will go back to its normal ${categoryLabel(e.pedCategoryKey)} category mapping on this plan.`))) return;
+    if (!(await confirm(`Remove the ${getPlanShownName(planName)} mapping for ${e.pedName}? It will go back to its normal ${categoryLabel(e.pedCategoryKey)} category mapping on this plan.`))) return;
     setSaveError(null);
     try {
       const res = await mappingFetch(`/api/plan-ped-overrides/${encodeURIComponent(planName)}/${e.pedId}`, { method: "DELETE" });

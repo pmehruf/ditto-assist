@@ -42,11 +42,15 @@ export const PLAN_INSURER_BORDER_COLOR: Record<string, { light: string; dark: st
   // Care Health Insurance — brand yellow #fadf00, muted into a duller,
   // darker olive/mustard so it can't be mistaken for the amber tier badge.
   "Care Supreme": { light: "#8A7B1F", dark: "#B3A44A" },
+  "Care Ultimate": { light: "#8A7B1F", dark: "#B3A44A" },
+  "Care Heart": { light: "#8A7B1F", dark: "#B3A44A" },
+  "Care Freedom": { light: "#8A7B1F", dark: "#B3A44A" },
   // Aditya Birla Health Insurance ("Activ" product family) — brand red
   // #c91429/#b51023, muted into a duller wine/maroon, kept distinct from
   // HDFC ERGO's warmer terracotta above.
   "Activ One Max": { light: "#9C3A52", dark: "#C97490" },
   "Activ Fit Preferred": { light: "#9C3A52", dark: "#C97490" },
+  "Activ Yuva": { light: "#9C3A52", dark: "#C97490" },
   // Niva Bupa (Aspire, Reassure 2.0) — brand accent blue #00b0f6, muted and
   // shifted toward teal so it can't be mistaken for the Level 2 badge or the
   // app's own accent-blue chrome.

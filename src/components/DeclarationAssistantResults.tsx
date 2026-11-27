@@ -17,6 +17,7 @@ import { MatchOutput, PlanConfig } from "../types.js";
 import { ReportingItem } from "../types/lookup";
 import { getLookupResultInfo } from "../utils/matchTier";
 import { PED_BORDER_COLOR, PLAN_INSURER_BORDER_COLOR } from "../utils/planInsurerColors";
+import { getPlanShownName } from "../utils/planDisplayLabel";
 import { DecisionTracePanel } from "./DecisionTracePanel";
 
 // ─────────────────────────────────────────────
@@ -261,7 +262,7 @@ export const DeclarationAssistantResults: React.FC<DeclarationAssistantResultsPr
                       caps hurt readability on longer plan names and fought
                       with `truncate`. "Mapping Results" no longer needs caps
                       for hierarchy since size/weight/gradient already carry it. */}
-                  Mapping Results{selectedPlan ? ` — ${selectedPlan}` : ""}
+                  Mapping Results{selectedPlan ? ` — ${getPlanShownName(selectedPlan)}` : ""}
                 </h1>
                 {lookupResults.length > 0 && (
                   <span
@@ -687,7 +688,7 @@ export const DeclarationAssistantResults: React.FC<DeclarationAssistantResultsPr
                                 <span className="underline decoration-sky-400 underline-offset-2 font-black">
                                   {siMatch.category || "General"}
                                 </span>
-                                ) in {selectedPlan}'s specific illness list.
+                                ) in {getPlanShownName(selectedPlan)}'s specific illness list.
                               </p>
                             </div>
                           </motion.div>

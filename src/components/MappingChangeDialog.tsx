@@ -7,6 +7,7 @@ import React, { useEffect, useState } from "react";
 import { CHANGE_TYPES, OUTCOME_PLAIN, changeTypeHint, changeTypeLabel } from "../utils/mappingTerms";
 import { RESULT_LABEL } from "../utils/resultKind";
 import { registerMappingChangeDialog, type MappingChangeDecision, type MappingChangeRequest, type PairOutcome } from "../utils/mappingFetch";
+import { getPlanShownName } from "../utils/planDisplayLabel";
 
 const CATEGORIES = CHANGE_TYPES.map((c) => c.value);
 
@@ -111,7 +112,7 @@ export function MappingChangeDialogHost({ theme }: { theme: "light" | "dark" }) 
                   {req.impact.sample.map((s, i) => (
                     <li key={i} className="px-3 py-2 text-xs">
                       <div className="font-semibold">
-                        {s.term} <span className={`font-normal ${muted}`}>· {s.plan}</span>
+                        {s.term} <span className={`font-normal ${muted}`}>· {getPlanShownName(s.plan)}</span>
                       </div>
                       <div className={muted}>Now: {outcomeText(s.before)}</div>
                       <div>After: {outcomeText(s.after)}</div>

@@ -11,6 +11,7 @@ import { ClippedButton } from "./ClippedButton";
 import { CustomSelect } from "./CustomSelect";
 import { useDialog } from "../hooks/useDialog";
 import { mappingFetch } from "../utils/mappingFetch";
+import { getPlanShownName } from "../utils/planDisplayLabel";
 
 /** Live DB row shape, as returned by GET /api/plan-restrictions/:planName —
  * PlanRestriction (types.ts) plus the id/audit fields the CRUD UI needs. */
@@ -186,7 +187,7 @@ export function PlanRestrictionsEditor({ theme, planName, canEdit, mode }: PlanR
   };
 
   const deleteEntry = async (entry: PlanRestrictionRowEntry) => {
-    if (!(await confirm(`Delete the restriction on the "${entry.categoryKey}" category on ${entry.planName}? This can't be undone.`))) return;
+    if (!(await confirm(`Delete the restriction on the "${entry.categoryKey}" category on ${getPlanShownName(entry.planName)}? This can't be undone.`))) return;
     setSaveError(null);
     try {
       const res = await mappingFetch(`/api/plan-restrictions/${entry.id}`, { method: "DELETE" });

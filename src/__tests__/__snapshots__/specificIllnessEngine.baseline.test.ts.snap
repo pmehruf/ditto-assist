@@ -320,6 +320,84 @@ exports[`specificIllnessEngine.ts matching (regression baseline) > every master 
     "top_match_type": "direct",
     "top_matched_illness": "Any cyst / nodule / polyp / benign tumour",
   },
+  {
+    "id": "cancer_all_types",
+    "parent_illness": "Cancer (all types)",
+    "top_match_type": "no_match",
+    "top_matched_illness": null,
+  },
+  {
+    "id": "cerebrovascular_accident",
+    "parent_illness": "Cerebrovascular accident (stroke)",
+    "top_match_type": "no_match",
+    "top_matched_illness": null,
+  },
+  {
+    "id": "cerebrovascular_other",
+    "parent_illness": "Other cerebrovascular disorders",
+    "top_match_type": "no_match",
+    "top_matched_illness": null,
+  },
+  {
+    "id": "renal_failure",
+    "parent_illness": "Renal failure / End-stage renal disease",
+    "top_match_type": "no_match",
+    "top_matched_illness": null,
+  },
+  {
+    "id": "renal_disorders_other",
+    "parent_illness": "Other kidney (renal) disorders",
+    "top_match_type": "no_match",
+    "top_matched_illness": null,
+  },
+  {
+    "id": "end_stage_liver_disease",
+    "parent_illness": "End-stage liver disease",
+    "top_match_type": "no_match",
+    "top_matched_illness": null,
+  },
+  {
+    "id": "myocardial_infarction",
+    "parent_illness": "Myocardial infarction (heart attack)",
+    "top_match_type": "no_match",
+    "top_matched_illness": null,
+  },
+  {
+    "id": "heart_failure",
+    "parent_illness": "Heart failure",
+    "top_match_type": "no_match",
+    "top_matched_illness": null,
+  },
+  {
+    "id": "cardiomyopathy",
+    "parent_illness": "Cardiomyopathy",
+    "top_match_type": "no_match",
+    "top_matched_illness": null,
+  },
+  {
+    "id": "arrhythmia_heart_block",
+    "parent_illness": "Arrhythmia / Heart block",
+    "top_match_type": "no_match",
+    "top_matched_illness": null,
+  },
+  {
+    "id": "fracture",
+    "parent_illness": "Fracture (breakage of bones)",
+    "top_match_type": "no_match",
+    "top_matched_illness": null,
+  },
+  {
+    "id": "knee_replacement_total",
+    "parent_illness": "Total knee replacement",
+    "top_match_type": "alias",
+    "top_matched_illness": "Joint replacement surgery",
+  },
+  {
+    "id": "tympanic_membrane_perforation",
+    "parent_illness": "Perforation of tympanic membrane",
+    "top_match_type": "no_match",
+    "top_matched_illness": null,
+  },
 ]
 `;
 

@@ -39,6 +39,8 @@ import {
   exchangeCodeForQaDashboardSheetsGrant,
   getKbPlaybookSheetsAuthUrl,
   exchangeCodeForKbPlaybookSheetsGrant,
+  getPlaybookMirrorAuthUrl,
+  exchangeCodeForPlaybookMirrorGrant,
   getKbFaqSheetsAuthUrl,
   exchangeCodeForKbFaqSheetsGrant,
   getTermFaqSheetsAuthUrl,
@@ -88,6 +90,9 @@ import { invalidateQaSheetsAuthCache, getQaSheetsHealth, QA_MASTER_SPREADSHEET_I
 import { getLastExecutionTime } from "./src/server/qaDashboard/appsScriptClient.js";
 import { syncAdvisorDirectory } from "./src/server/qaDashboard/advisorDirectorySync.js";
 import { syncGuideMentorRelationships } from "./src/server/qaDashboard/guideMentorRelationshipsSync.js";
+import { resolveQaCallerRole } from "./src/server/qaDashboard/qaRoles.js";
+import { getQipExceptionScores } from "./src/server/qipException/qipExceptionScores.js";
+import { buildPrompt as buildQipPrompt, parseModelJson as parseQipModelJson, shape as shapeQipDraft, QIP_MAX_FACTS_CHARS } from "./src/server/qipException/qipExceptionWriter.js";
 import { ingestPdfResource } from "./src/server/knowledgeBase/pdfIngest.js";
 import { ingestUrlResource } from "./src/server/knowledgeBase/webIngest.js";
 import { kbDocumentTypeEnum, specialInstructionTypeEnum, faqCategoryEnum } from "./src/server/db/schema.js";
@@ -102,11 +107,22 @@ const SPECIAL_INSTRUCTION_TYPES: string[] = [...specialInstructionTypeEnum.enumV
 const FAQ_CATEGORIES: string[] = [...faqCategoryEnum.enumValues];
 import { answerQuery } from "./src/server/knowledgeBase/productAssist.js";
 import { encryptPlaybookRefreshToken } from "./src/server/knowledgeBase/playbookTokenCrypto.js";
+import { encryptMirrorRefreshToken, decryptMirrorRefreshToken } from "./src/server/playbookMirror/mirrorTokenCrypto.js";
+import { assertReadOnlyScopes, fetchTokenInfo, getVerifiedMirrorClient, MirrorGrantScopeError } from "./src/server/playbookMirror/mirrorGrant.js";
+import { syncPlaybookMirror } from "./src/server/playbookMirror/sync.js";
+import { MIRROR_TABS } from "./src/server/playbookMirror/config.js";
+import { createVerifiedMirrorTextClient } from "./src/server/playbookMirror/client.js";
+import { proposalForDisplay, runStructureCheck, acceptProposalFromSnapshot, acceptChangedLayout } from "./src/server/playbookMirror/structureService.js";
+import { verifySnapshot, diffFor } from "./src/server/playbookMirror/verifyService.js";
+import { publishSnapshot, rollBackTo, rejectSnapshot } from "./src/server/playbookMirror/publishService.js";
+import { maybeAutoUpdatePlaybook } from "./src/server/playbookMirror/autoSync.js";
+import { overview as playbookMirrorOverview, snapshotGrid, readMeta, readCellsFor, readGrid } from "./src/server/playbookMirror/adminService.js";
 import { invalidatePlaybookSheetsAuthCache, PLAYBOOK_SPREADSHEET_ID } from "./src/server/knowledgeBase/playbookSheetsClient.js";
 import { encryptFaqRefreshToken } from "./src/server/knowledgeBase/faqTokenCrypto.js";
 import { invalidateFaqSheetsAuthCache, FAQ_SPREADSHEET_ID } from "./src/server/knowledgeBase/faqSheetsClient.js";
 import { encryptTermFaqRefreshToken } from "./src/server/knowledgeBase/termFaqTokenCrypto.js";
 import { invalidateTermFaqSheetsAuthCache, TERM_FAQ_SPREADSHEET_ID } from "./src/server/knowledgeBase/termFaqSheetsClient.js";
+import { syncAnnouncementsFromSheet, isAutoSyncDue } from "./src/server/announcementSheetSync.js";
 import { encryptTermPlaybookRefreshToken } from "./src/server/knowledgeBase/termPlaybookTokenCrypto.js";
 import { invalidateTermPlaybookSheetsAuthCache, TERM_PLAYBOOK_SPREADSHEET_ID } from "./src/server/knowledgeBase/termPlaybookSheetsClient.js";
 import { syncPlaybook, maybeRefreshPlaybookIfStale } from "./src/server/knowledgeBase/playbookIngest.js";
@@ -1137,6 +1153,9 @@ const TERM_PLAYBOOK_OAUTH_STATE_COOKIE = "ditto_term_playbook_oauth_state";
 // Product Assist Log Export section. This is the only one of the three
 // "Connect Google Sheets" grants that requests a WRITE scope.
 const PRODUCT_ASSIST_LOG_OAUTH_STATE_COOKIE = "ditto_product_assist_log_oauth_state";
+// Product Playbook MIRROR (2026-10): its own dedicated READ-ONLY grant, kept
+// apart from KB_PLAYBOOK_OAUTH_STATE_COOKIE above (see googleOAuth.ts).
+const PLAYBOOK_MIRROR_OAUTH_STATE_COOKIE = "ditto_playbook_mirror_oauth_state";
 const isProdEnv = () => process.env.NODE_ENV === "production";
 
 app.get("/api/auth/google/login", (req, res) => {
@@ -1165,6 +1184,50 @@ app.get("/api/auth/google/callback", async (req, res) => {
   // comment for why) — tell them apart by which distinctly-named state
   // cookie is present, checking the QA Dashboard one first since it's the
   // less common case.
+
+  // Product Playbook MIRROR (2026-10): dedicated read-only grant. Only acts
+  // when its own state cookie is present (set by /api/playbook-mirror/
+  // connect-google), so every other flow below is unaffected. The grant is
+  // stored ONLY if Google confirms it is read-only; otherwise it is
+  // discarded (deliberately NOT revoked: revoking would also revoke this
+  // app's other Google grants for the same account, which share the client).
+  const playbookMirrorExpectedState = req.cookies?.[PLAYBOOK_MIRROR_OAUTH_STATE_COOKIE];
+  if (playbookMirrorExpectedState) {
+    res.clearCookie(PLAYBOOK_MIRROR_OAUTH_STATE_COOKIE);
+    try {
+      const { code, state } = req.query;
+      if (!code || typeof code !== "string" || !state || state !== playbookMirrorExpectedState) {
+        res.status(400).send("Invalid or expired connection attempt. Please try connecting the Playbook mirror again.");
+        return;
+      }
+      if (!(await requireFeatureAccess(req, res, "product_playbook_admin", "Editor", "Connecting the Playbook mirror"))) return;
+      const grant = await exchangeCodeForPlaybookMirrorGrant(code);
+      const info = await fetchTokenInfo(grant.accessToken);
+      assertReadOnlyScopes(info.scopes);
+      if (info.email && info.email !== grant.email) {
+        throw new Error("The access token belongs to a different account than the signed-in identity.");
+      }
+      const { playbookMirrorConnection } = createRepositories(getDb());
+      await playbookMirrorConnection.upsert({
+        connectedEmail: grant.email,
+        encryptedRefreshToken: encryptMirrorRefreshToken(grant.refreshToken),
+        grantedScopes: info.scopes,
+        connectedBy: req.user?.email || grant.email,
+      });
+      res.redirect("/?playbook_mirror_connected=1");
+    } catch (err: any) {
+      const scopeProblem = err instanceof MirrorGrantScopeError;
+      console.error("Playbook mirror Google connection refused/failed:", scopeProblem ? `${err.message} [scopes: ${err.scopes.join(" ")}]` : err);
+      res
+        .status(scopeProblem ? 400 : 401)
+        .send(
+          `Connecting the Playbook mirror failed: ${err.message || "unknown error"}` +
+            (scopeProblem ? " Nothing was stored." : " Please try again.")
+        );
+    }
+    return;
+  }
+
   const qaSheetsExpectedState = req.cookies?.[QA_SHEETS_OAUTH_STATE_COOKIE];
   if (qaSheetsExpectedState) {
     res.clearCookie(QA_SHEETS_OAUTH_STATE_COOKIE);
@@ -2629,6 +2692,10 @@ app.post("/api/change-logs", requireAuth, async (req, res) => {
 
 app.get("/api/announcements", requireAuth, async (req, res) => {
   try {
+    // Daily automatic sync from the QA Google Sheet: whichever signed-in user opens
+    // announcements after the last sync is 24h old kicks it off in the background
+    // (never delays or fails this request). See maybeAutoSyncAnnouncements below.
+    void maybeAutoSyncAnnouncements();
     const { announcements, users: usersRepo } = createRepositories(getDb());
     const category = typeof req.query.category === "string" ? req.query.category : undefined;
 
@@ -2683,6 +2750,63 @@ app.get("/api/announcements", requireAuth, async (req, res) => {
     console.error("Failed to list announcements:", err);
     return res.status(500).json({ error: `Failed to load announcements: ${err.message}` });
   }
+});
+
+// --- QA Google Sheet → announcements sync (see src/server/announcementSheetSync.ts) ---
+//
+// Three ways in: (1) the Sync button / ?syncAnnouncements=1 link in the app (any
+// signed-in user — the sheet is public-by-link and read-only, the sync only adds or
+// refreshes QA announcements, and a 30s cooldown stops hammering), (2) the daily
+// automatic check below, (3) an optional external scheduler (Cloud Scheduler) calling
+// the cron route with X-Cron-Secret = ANNOUNCEMENT_SYNC_SECRET.
+
+let announcementAutoSyncRunning = false;
+async function maybeAutoSyncAnnouncements(): Promise<void> {
+  if (announcementAutoSyncRunning) return;
+  announcementAutoSyncRunning = true;
+  try {
+    const db = getDb();
+    if (await isAutoSyncDue(db)) await syncAnnouncementsFromSheet(db, { trigger: "auto" });
+  } catch (err) {
+    console.error("Automatic announcement sync failed (non-fatal):", err);
+  } finally {
+    announcementAutoSyncRunning = false;
+  }
+}
+
+app.post("/api/announcements/sync", requireAuth, async (req, res) => {
+  try {
+    const result = await syncAnnouncementsFromSheet(getDb(), { trigger: `manual:${req.user!.email}` });
+    return res.status(result.ok ? 200 : 502).json(result);
+  } catch (err: any) {
+    console.error("Announcement sync failed:", err);
+    return res.status(500).json({ error: `Sync failed: ${err.message}` });
+  }
+});
+
+app.get("/api/announcements/sync-status", requireAuth, async (_req, res) => {
+  try {
+    const { announcements } = createRepositories(getDb());
+    const state = await announcements.getSyncState();
+    return res.json({
+      lastSuccessAt: state?.lastSuccessAt ?? null,
+      lastAttemptAt: state?.lastAttemptAt ?? null,
+      lastSummary: state?.lastSummary ?? null,
+      lastError: state?.lastError ?? null,
+    });
+  } catch (err: any) {
+    return res.status(500).json({ error: `Failed to load sync status: ${err.message}` });
+  }
+});
+
+app.post("/api/announcements/sync-cron", async (req, res) => {
+  const secret = process.env.ANNOUNCEMENT_SYNC_SECRET;
+  const provided = req.header("X-Cron-Secret");
+  if (!secret || !provided || provided !== secret) {
+    return res.status(401).json({ error: "Missing or invalid X-Cron-Secret." });
+  }
+  const result = await syncAnnouncementsFromSheet(getDb(), { trigger: "cron" });
+  return res.status(result.ok ? 200 : 502).json(result);
 });
 
 app.post("/api/announcements", requireAuth, async (req, res) => {
@@ -7006,7 +7130,7 @@ app.get("/api/product-assist-logs/connect-google", requireAuth, async (req, res)
 app.get("/api/product-assist-logs/connection-status", requireAuth, async (req, res) => {
   try {
     const { productAssistLogExportConnection, productAssistLogs } = createRepositories(getDb());
-    const [row, pendingCount] = await Promise.all([productAssistLogExportConnection.get(), productAssistLogs.count()]);
+    const [row, pendingCount] = await Promise.all([productAssistLogExportConnection.get(), productAssistLogs.countUnexported()]);
     // User-provided destination sheet (not a fixed workbook this app owns —
     // see productAssistLogSheetsClient.ts's doc comment), so there's no URL
     // to offer until the env var is actually set.
@@ -7274,6 +7398,79 @@ app.get("/api/qa-dashboard/team-tracker/current-month-period-change", requireAut
   }
 });
 
+// --- QIP Exception Request generator (Quality group, below Team Tracker) ---
+// Only the narrative text is AI-written here (see qipExceptionWriter.ts). The
+// page builds every heading, table, number and Blunder % itself and checks
+// the result before the .docx can be downloaded, so this route only turns a
+// "facts" string into paragraphs. Same Admin/Guide/Mentor gate as Team
+// Tracker (a plain Advisor has no use for it and its facts contain other
+// advisors' performance data).
+app.post("/api/qip-exception/draft", requireAuth, expensiveActionLimiter, async (req, res) => {
+  try {
+    const role = await resolveQaCallerRole(req.user!.email);
+    if (!role.isAdmin && !role.isGuide && !role.isMentor) {
+      return res.status(403).json({ error: "The QIP Exception Request generator is only available to Admins, Guides, and Mentors." });
+    }
+    const { task, facts } = req.body || {};
+    if ((task !== "advisor" && task !== "shared") || typeof facts !== "string" || !facts.trim() || facts.length > QIP_MAX_FACTS_CHARS) {
+      return res.status(400).json({ error: "Bad request." });
+    }
+    if (!process.env.GEMINI_API_KEY) {
+      return res.status(503).json({ error: "The writing feature is not available right now. Please contact the Ditto Assist team." });
+    }
+    const { system, user } = buildQipPrompt(task, facts);
+    const ai = getAiClient();
+    const modelsToTry = ["gemini-2.5-flash", "gemini-2.5-flash-lite"];
+    let text = "";
+    let lastError: any = null;
+    for (const model of modelsToTry) {
+      try {
+        const response = await ai.models.generateContent({
+          model,
+          contents: user,
+          config: { systemInstruction: system, responseMimeType: "application/json", maxOutputTokens: 4096 },
+        });
+        text = response.text || "";
+        if (text) break;
+      } catch (err: any) {
+        lastError = err;
+        console.warn(`[QIP Exception] Attempt failed with model ${model}:`, err?.message || err);
+      }
+    }
+    if (!text) {
+      if (lastError) console.error("[QIP Exception] All models failed:", lastError);
+      return res.status(502).json({ error: "The writing service did not answer. Try again." });
+    }
+    let parsed: any;
+    try {
+      parsed = parseQipModelJson(text);
+    } catch {
+      return res.status(502).json({ error: "The writing service returned an unreadable answer. Try again." });
+    }
+    return res.json(shapeQipDraft(task, parsed));
+  } catch (err: any) {
+    console.error("QIP Exception: draft failed:", err);
+    return res.status(500).json({ error: "Something went wrong. Try again." });
+  }
+});
+
+// Autofill source for the page: one advisor's Lead Score / Payments QA numbers
+// per month, from the same scoring Team Tracker uses. Read-only; the advisor
+// must be inside the caller's own Team Tracker scope (Guide: their team,
+// Mentor: their mentees, Admin: everyone).
+app.get("/api/qip-exception/scores", requireAuth, async (req, res) => {
+  const tactId = typeof req.query.tactId === "string" ? req.query.tactId : "";
+  const fromYm = typeof req.query.fromMonth === "string" ? req.query.fromMonth.trim() : "";
+  const toYm = typeof req.query.toMonth === "string" ? req.query.toMonth.trim() : "";
+  const result = await getQipExceptionScores(req.user!.email, tactId, fromYm, toYm);
+  if ("error" in result) {
+    const status = result.error === "FORBIDDEN" ? 403 : result.error === "BAD_REQUEST" ? 400 : 500;
+    if (status === 500) console.error("QIP Exception: failed to load scores:", result.message);
+    return res.status(status).json({ error: result.message });
+  }
+  return res.json(result);
+});
+
 // --- Team Tracker: Coaching Workspace ---
 // Access control reuses teamTrackerService.ts's own Guide/Mentor/Admin
 // scope (see canAccessAdvisorForCoaching) via coachingService.ts — same
@@ -7522,6 +7719,333 @@ app.post("/api/kb/playbook/resync", requireAuth, expensiveActionLimiter, async (
   } catch (err: any) {
     console.error("Product Playbook: resync failed:", err);
     return res.status(500).json({ error: `Resync failed: ${err.message}` });
+  }
+});
+
+// --- Product Playbook MIRROR: dedicated read-only Google grant (2026-10,
+// Phase 1 Step 3a). Separate from the /api/kb/playbook/* routes above, which
+// are untouched. Every route is gated server-side on product_playbook_admin
+// (D3). No route here reads or writes the Google Sheet itself. ---
+
+app.get("/api/playbook-mirror/connect-google", requireAuth, async (req, res) => {
+  try {
+    if (!(await requireFeatureAccess(req, res, "product_playbook_admin", "Editor", "Connecting the Playbook mirror"))) return;
+    const state = crypto.randomBytes(16).toString("hex");
+    res.cookie(PLAYBOOK_MIRROR_OAUTH_STATE_COOKIE, state, {
+      httpOnly: true,
+      secure: isProdEnv(),
+      sameSite: "lax",
+      maxAge: 5 * 60 * 1000,
+    });
+    res.redirect(getPlaybookMirrorAuthUrl(state, req.user!.email));
+  } catch (err: any) {
+    console.error("Failed to start Playbook mirror Google connection:", err);
+    res.status(500).send("Could not start the connection. GOOGLE_CLIENT_ID / GOOGLE_CLIENT_SECRET must be set — see .env.example.");
+  }
+});
+
+// ?verify=1 additionally asks Google, right now, whether the stored grant is
+// still read-only and still belongs to the same account (token metadata only).
+app.get("/api/playbook-mirror/connection-status", requireAuth, async (req, res) => {
+  try {
+    if (!(await requireFeatureAccess(req, res, "product_playbook_admin", "Viewer", "Viewing the Playbook mirror connection"))) return;
+    const { playbookMirrorConnection } = createRepositories(getDb());
+    const row = await playbookMirrorConnection.get("Health");
+    if (!row) return res.json({ connected: false });
+    const status: Record<string, unknown> = {
+      connected: true,
+      connectedEmail: row.connectedEmail,
+      connectedBy: row.connectedBy,
+      connectedAt: row.connectedAt,
+      grantedScopes: row.grantedScopes,
+    };
+    if (req.query.verify === "1") {
+      try {
+        const verified = await getVerifiedMirrorClient(
+          { connectedEmail: row.connectedEmail, refreshToken: decryptMirrorRefreshToken(row.encryptedRefreshToken), grantedScopes: row.grantedScopes },
+          { clientId: process.env.GOOGLE_CLIENT_ID || "", clientSecret: process.env.GOOGLE_CLIENT_SECRET || "" }
+        );
+        status.verification = { ok: true, liveScopes: verified.scopes, checkedAt: new Date().toISOString() };
+      } catch (err: any) {
+        status.verification = { ok: false, error: err.message, checkedAt: new Date().toISOString() };
+      }
+    }
+    return res.json(status);
+  } catch (err: any) {
+    console.error("Playbook mirror: connection-status failed:", err);
+    return res.status(500).json({ error: `Failed to load the Playbook mirror connection: ${err.message}` });
+  }
+});
+
+app.delete("/api/playbook-mirror/connection", requireAuth, async (req, res) => {
+  try {
+    if (!(await requireFeatureAccess(req, res, "product_playbook_admin", "Editor", "Disconnecting the Playbook mirror"))) return;
+    const { playbookMirrorConnection } = createRepositories(getDb());
+    await playbookMirrorConnection.clear("Health");
+    return res.json({ ok: true });
+  } catch (err: any) {
+    console.error("Playbook mirror: disconnect failed:", err);
+    return res.status(500).json({ error: `Failed to disconnect the Playbook mirror: ${err.message}` });
+  }
+});
+
+// Step 3b: manual "fetch now". Stores a raw, exact snapshot (never published
+// here). Reads only through the verified read-only grant.
+app.post("/api/playbook-mirror/fetch", requireAuth, expensiveActionLimiter, async (req, res) => {
+  try {
+    if (!(await requireFeatureAccess(req, res, "product_playbook_admin", "Editor", "Fetching a Playbook mirror snapshot"))) return;
+    const repos = createRepositories(getDb());
+    const result = await syncPlaybookMirror({
+      snapshots: repos.playbookMirrorSnapshots,
+      structure: repos.playbookMirrorStructure,
+      publish: (id) => publishSnapshot(getDb(), id, `auto (verified; fetch by ${req.user!.email})`),
+      trigger: `manual:${req.user!.email}`,
+      getClient: () => createVerifiedMirrorTextClient(repos.playbookMirrorConnection),
+    });
+    return res.status(result.ok ? 200 : 502).json(result);
+  } catch (err: any) {
+    console.error("Playbook mirror: fetch failed:", err);
+    return res.status(500).json({ error: `Fetching a Playbook mirror snapshot failed: ${err.message}` });
+  }
+});
+
+app.get("/api/playbook-mirror/snapshots", requireAuth, async (req, res) => {
+  try {
+    if (!(await requireFeatureAccess(req, res, "product_playbook_admin", "Viewer", "Viewing Playbook mirror snapshots"))) return;
+    const { playbookMirrorSnapshots } = createRepositories(getDb());
+    const [syncState, snapshots] = await Promise.all([playbookMirrorSnapshots.getSyncState("Health"), playbookMirrorSnapshots.list("Health", 30)]);
+    return res.json({ syncState: syncState ?? null, snapshots });
+  } catch (err: any) {
+    console.error("Playbook mirror: snapshot list failed:", err);
+    return res.status(500).json({ error: `Failed to load Playbook mirror snapshots: ${err.message}` });
+  }
+});
+
+// Step 4: structure. The proposal is computed from a stored snapshot and writes
+// nothing. Acceptance is a separate Editor action (first acceptance only) and
+// keeps every plan's status provisional and hidden from advisors (D4).
+const parseSnapshotId = (v: unknown): number | null => {
+  const n = Number(v);
+  return Number.isInteger(n) && n > 0 ? n : null;
+};
+
+app.get("/api/playbook-mirror/snapshots/:id/structure-proposal", requireAuth, async (req, res) => {
+  try {
+    if (!(await requireFeatureAccess(req, res, "product_playbook_admin", "Viewer", "Viewing the Playbook mirror structure proposal"))) return;
+    const id = parseSnapshotId(req.params.id);
+    if (!id) return res.status(400).json({ error: "Invalid snapshot id." });
+    const repos = createRepositories(getDb());
+    return res.json(await proposalForDisplay({ snapshots: repos.playbookMirrorSnapshots, structure: repos.playbookMirrorStructure }, id));
+  } catch (err: any) {
+    console.error("Playbook mirror: structure proposal failed:", err);
+    return res.status(500).json({ error: `Failed to build the structure proposal: ${err.message}` });
+  }
+});
+
+app.get("/api/playbook-mirror/structure", requireAuth, async (req, res) => {
+  try {
+    if (!(await requireFeatureAccess(req, res, "product_playbook_admin", "Viewer", "Viewing the Playbook mirror structure"))) return;
+    const { playbookMirrorStructure } = createRepositories(getDb());
+    return res.json(await playbookMirrorStructure.accepted("Health"));
+  } catch (err: any) {
+    console.error("Playbook mirror: structure read failed:", err);
+    return res.status(500).json({ error: `Failed to load the Playbook mirror structure: ${err.message}` });
+  }
+});
+
+app.post("/api/playbook-mirror/structure/accept", requireAuth, async (req, res) => {
+  try {
+    if (!(await requireFeatureAccess(req, res, "product_playbook_admin", "Editor", "Accepting the Playbook mirror structure"))) return;
+    const id = parseSnapshotId(req.body?.snapshotId);
+    if (!id) return res.status(400).json({ error: "snapshotId is required." });
+    const repos = createRepositories(getDb());
+    const report = await acceptProposalFromSnapshot({ snapshots: repos.playbookMirrorSnapshots, structure: repos.playbookMirrorStructure }, id, req.user!.email);
+    return res.json({ ok: true, structure: report });
+  } catch (err: any) {
+    console.error("Playbook mirror: structure acceptance failed:", err);
+    return res.status(400).json({ error: `Accepting the structure failed: ${err.message}` });
+  }
+});
+
+// The sheet's layout changed (plans added, removed, relabelled or moved): an admin
+// reviewed the listed changes and accepts them. The next update is checked against it.
+app.post("/api/playbook-mirror/structure/accept-changes", requireAuth, async (req, res) => {
+  try {
+    if (!(await requireFeatureAccess(req, res, "product_playbook_admin", "Editor", "Accepting a changed Playbook layout"))) return;
+    const id = parseSnapshotId(req.body?.snapshotId);
+    if (!id) return res.status(400).json({ error: "snapshotId is required." });
+    const repos = createRepositories(getDb());
+    const summary = await acceptChangedLayout({ snapshots: repos.playbookMirrorSnapshots, structure: repos.playbookMirrorStructure }, id, req.user!.email);
+    return res.json({ ok: true, summary });
+  } catch (err: any) {
+    console.error("Playbook mirror: accepting a changed layout failed:", err);
+    return res.status(400).json({ error: `Couldn't accept the new layout: ${err.message}` });
+  }
+});
+
+app.post("/api/playbook-mirror/snapshots/:id/check-structure", requireAuth, async (req, res) => {
+  try {
+    if (!(await requireFeatureAccess(req, res, "product_playbook_admin", "Editor", "Checking a Playbook mirror snapshot"))) return;
+    const id = parseSnapshotId(req.params.id);
+    if (!id) return res.status(400).json({ error: "Invalid snapshot id." });
+    const repos = createRepositories(getDb());
+    return res.json(await runStructureCheck({ snapshots: repos.playbookMirrorSnapshots, structure: repos.playbookMirrorStructure }, id));
+  } catch (err: any) {
+    console.error("Playbook mirror: structure check failed:", err);
+    return res.status(500).json({ error: `Structure check failed to run: ${err.message}` });
+  }
+});
+
+// Step 5: independent reconciliation + difference report. Verifying never publishes.
+app.post("/api/playbook-mirror/snapshots/:id/verify", requireAuth, async (req, res) => {
+  try {
+    if (!(await requireFeatureAccess(req, res, "product_playbook_admin", "Editor", "Verifying a Playbook mirror snapshot"))) return;
+    const id = parseSnapshotId(req.params.id);
+    if (!id) return res.status(400).json({ error: "Invalid snapshot id." });
+    const { playbookMirrorSnapshots } = createRepositories(getDb());
+    return res.json(await verifySnapshot(playbookMirrorSnapshots, id));
+  } catch (err: any) {
+    console.error("Playbook mirror: verification failed:", err);
+    return res.status(500).json({ error: `Verification failed to run: ${err.message}` });
+  }
+});
+
+// ?base=<snapshot id> compares with a chosen snapshot; without it, with the published one (if any).
+app.get("/api/playbook-mirror/snapshots/:id/diff", requireAuth, async (req, res) => {
+  try {
+    if (!(await requireFeatureAccess(req, res, "product_playbook_admin", "Viewer", "Viewing a Playbook mirror difference report"))) return;
+    const id = parseSnapshotId(req.params.id);
+    if (!id) return res.status(400).json({ error: "Invalid snapshot id." });
+    const base = req.query.base === undefined ? undefined : parseSnapshotId(req.query.base);
+    if (base === null) return res.status(400).json({ error: "Invalid base snapshot id." });
+    const { playbookMirrorSnapshots } = createRepositories(getDb());
+    return res.json(await diffFor(playbookMirrorSnapshots, id, base));
+  } catch (err: any) {
+    console.error("Playbook mirror: diff failed:", err);
+    return res.status(500).json({ error: `Failed to build the difference report: ${err.message}` });
+  }
+});
+
+// Step 6: admin review screen data + manual actions. All gated server-side on
+// product_playbook_admin (Viewer = look, Editor = act). Publishing is manual only.
+app.get("/api/playbook-mirror/overview", requireAuth, async (req, res) => {
+  try {
+    if (!(await requireFeatureAccess(req, res, "product_playbook_admin", "Viewer", "Viewing the Playbook mirror"))) return;
+    return res.json(await playbookMirrorOverview(getDb()));
+  } catch (err: any) {
+    console.error("Playbook mirror: overview failed:", err);
+    return res.status(500).json({ error: `Failed to load the Playbook mirror: ${err.message}` });
+  }
+});
+
+app.get("/api/playbook-mirror/snapshots/:id/grid", requireAuth, async (req, res) => {
+  try {
+    if (!(await requireFeatureAccess(req, res, "product_playbook_admin", "Viewer", "Viewing a Playbook mirror snapshot"))) return;
+    const id = parseSnapshotId(req.params.id);
+    const gid = Number(req.query.gid ?? 0);
+    if (!id || !Number.isInteger(gid) || gid < 0) return res.status(400).json({ error: "Invalid snapshot or tab." });
+    const grid = await snapshotGrid(getDb(), id, gid);
+    if (!grid) return res.status(404).json({ error: "Snapshot or tab not found." });
+    return res.json(grid);
+  } catch (err: any) {
+    console.error("Playbook mirror: grid failed:", err);
+    return res.status(500).json({ error: `Failed to load the snapshot: ${err.message}` });
+  }
+});
+
+// Publishing and rolling back require the snapshot number to be sent again as an explicit confirmation.
+app.post("/api/playbook-mirror/snapshots/:id/publish", requireAuth, async (req, res) => {
+  try {
+    if (!(await requireFeatureAccess(req, res, "product_playbook_admin", "Editor", "Publishing a Playbook mirror snapshot"))) return;
+    const id = parseSnapshotId(req.params.id);
+    if (!id) return res.status(400).json({ error: "Invalid snapshot id." });
+    if (Number(req.body?.confirmSnapshotId) !== id) return res.status(400).json({ error: "Type the snapshot number to confirm publishing." });
+    const result = await publishSnapshot(getDb(), id, req.user!.email);
+    return res.status(result.ok ? 200 : 409).json(result);
+  } catch (err: any) {
+    console.error("Playbook mirror: publish failed:", err);
+    return res.status(500).json({ error: `Publishing failed: ${err.message}` });
+  }
+});
+
+app.post("/api/playbook-mirror/snapshots/:id/rollback", requireAuth, async (req, res) => {
+  try {
+    if (!(await requireFeatureAccess(req, res, "product_playbook_admin", "Editor", "Rolling back the Playbook mirror"))) return;
+    const id = parseSnapshotId(req.params.id);
+    if (!id) return res.status(400).json({ error: "Invalid snapshot id." });
+    if (Number(req.body?.confirmSnapshotId) !== id) return res.status(400).json({ error: "Type the snapshot number to confirm the roll back." });
+    const result = await rollBackTo(getDb(), id, req.user!.email);
+    return res.status(result.ok ? 200 : 409).json(result);
+  } catch (err: any) {
+    console.error("Playbook mirror: rollback failed:", err);
+    return res.status(500).json({ error: `Roll back failed: ${err.message}` });
+  }
+});
+
+app.post("/api/playbook-mirror/snapshots/:id/reject", requireAuth, async (req, res) => {
+  try {
+    if (!(await requireFeatureAccess(req, res, "product_playbook_admin", "Editor", "Rejecting a Playbook mirror snapshot"))) return;
+    const id = parseSnapshotId(req.params.id);
+    if (!id) return res.status(400).json({ error: "Invalid snapshot id." });
+    const result = await rejectSnapshot(getDb(), id, req.user!.email, String(req.body?.reason ?? ""));
+    return res.status(result.ok ? 200 : 409).json(result);
+  } catch (err: any) {
+    console.error("Playbook mirror: reject failed:", err);
+    return res.status(500).json({ error: `Rejecting failed: ${err.message}` });
+  }
+});
+
+// Read API for the all-user Product Playbook tool (product_playbook, Viewer). Serves only the
+// published (verified) snapshot's VISIBLE content. Safety filters live in readService.ts / visibility.ts.
+app.get("/api/playbook-mirror/read/meta", requireAuth, async (req, res) => {
+  try {
+    if (!(await requireFeatureAccess(req, res, "product_playbook", "Viewer", "Viewing the Product Playbook"))) return;
+    return res.json(await readMeta(getDb()));
+  } catch (err: any) {
+    console.error("Playbook mirror: read meta failed:", err);
+    return res.status(500).json({ error: `Failed to read the Playbook mirror: ${err.message}` });
+  }
+});
+
+// Daily automatic update (autoSync.ts). The Product Playbook page sends this once each time it opens and never waits
+// for the answer. The update runs INSIDE this request, which stays open until it has finished: Cloud Run gives the
+// app CPU only while it is answering a request, so an update left running after a response stalls. It takes no
+// input and does something only when an update is due (20 h after the last successful one, 1 h after a failed one,
+// one at a time) — the same update viewing the page has started since 23 Nov.
+app.post("/api/playbook-mirror/auto-update", requireAuth, async (req, res) => {
+  try {
+    if (!(await requireFeatureAccess(req, res, "product_playbook", "Viewer", "Viewing the Product Playbook"))) return;
+    await maybeAutoUpdatePlaybook(getDb());
+    return res.status(204).end();
+  } catch (err) {
+    console.error("Playbook mirror: automatic update request failed:", err);
+    return res.status(500).json({ error: "The automatic Playbook update failed." });
+  }
+});
+
+app.get("/api/playbook-mirror/read/cells", requireAuth, async (req, res) => {
+  try {
+    if (!(await requireFeatureAccess(req, res, "product_playbook", "Viewer", "Viewing the Product Playbook"))) return;
+    const list = (v: unknown) => String(v ?? "").split(",").map((x) => x.trim()).filter(Boolean);
+    const result = await readCellsFor(getDb(), list(req.query.plans), list(req.query.features));
+    return res.status(result.ok ? 200 : 400).json(result);
+  } catch (err: any) {
+    console.error("Playbook mirror: read cells failed:", err);
+    return res.status(500).json({ error: `Failed to read the Playbook mirror: ${err.message}` });
+  }
+});
+
+// One tab of the published snapshot as users see it (hidden rows/columns never sent).
+app.get("/api/playbook-mirror/read/grid", requireAuth, async (req, res) => {
+  try {
+    if (!(await requireFeatureAccess(req, res, "product_playbook", "Viewer", "Viewing the Product Playbook"))) return;
+    const tab = String(req.query.tab ?? "");
+    if (!MIRROR_TABS.some((t) => t.title === tab)) return res.status(400).json({ error: "Unknown tab." });
+    const result = await readGrid(getDb(), tab);
+    return res.status(result.ok ? 200 : 400).json(result);
+  } catch (err: any) {
+    console.error("Playbook mirror: read grid failed:", err);
+    return res.status(500).json({ error: `Failed to read the Playbook mirror: ${err.message}` });
   }
 });
 
