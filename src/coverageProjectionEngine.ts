@@ -721,6 +721,8 @@ export interface YearState {
  * Base Sum Insured changed (see SimulateOptions.coverChanges). All amounts in rupees.
  */
 export interface CoverChangeTrackNote {
+  /** Position of this track in the plan's bonusTracks (and in each year's bonusTracks values). */
+  index: number;
   label: string;
   mode: BonusMode;
   /** Unutilised balance carried in from the year just completed (after that year's claims). */
@@ -1012,7 +1014,7 @@ function simulateGeneric(
     const nextSI = siForYear(year + 1);
     const coverChanging = year < numYears && nextSI !== SI;
     const scale = nextSI < SI ? nextSI / SI : 1;
-    const trackNotes: (CoverChangeTrackNote | null)[] = plan.bonusTracks.map(() => null);
+    const trackNotes: (Omit<CoverChangeTrackNote, "index"> | null)[] = plan.bonusTracks.map(() => null);
     // `accruedEnd` = each track's end-of-year value BEFORE any proportional
     // reduction (what the year-end row shows); `finalBonus` = what carries into
     // next year's opening after the cover-change adjustment.
@@ -1103,7 +1105,10 @@ function simulateGeneric(
     // Remember how the cover change adjusts each bonus so the NEXT year's
     // result can explain it.
     if (coverChanging) {
-      const notes = trackNotes.filter((n): n is CoverChangeTrackNote => n !== null);
+      const notes: CoverChangeTrackNote[] = [];
+      trackNotes.forEach((n, i) => {
+        if (n) notes.push({ ...n, index: i });
+      });
       pendingCoverChange = { fromSI: SI, toSI: nextSI, tracks: notes };
     }
 

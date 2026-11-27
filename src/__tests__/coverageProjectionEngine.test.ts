@@ -1039,6 +1039,7 @@ describe("coverageProjectionEngine - cover change at renewal", () => {
     close(r[2].opening.bonusTracks[1], 10 * L, "Y3 Loyalty Bonus");
     close(r[3].opening.bonusTracks[1], 5 * L, "Y4 Loyalty Bonus reduced in proportion");
     expect(r[3].coverChange!.tracks.map((t) => t.label)).toEqual(["Loyalty Bonus"]);
+    expect(r[3].coverChange!.tracks.map((t) => t.index), "index points at the Loyalty Bonus column (after Loyalty Boost)").toEqual([1]);
     close(r[7].opening.bonusTracks[0], 10 * L, "Y8 Loyalty Boost = 100% of the ORIGINAL 10L, not the reduced 5L");
   });
 
