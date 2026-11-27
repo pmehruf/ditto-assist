@@ -51,6 +51,7 @@ import {
   Terminal,
   Settings2,
   Waypoints,
+  Milestone,
   Users2,
   Check,
   Rocket,
@@ -90,6 +91,7 @@ import { AdvisorTagCheckboxes, NOT_APPLICABLE_TAG } from "./components/AdvisorTa
 import { TactIdInput } from "./components/TactIdInput";
 import { DittoWordmark } from "./components/mascots/DittoWordmark";
 import { AnnouncementAckModal } from "./components/AnnouncementAckModal";
+import { ANNOUNCEMENTS_SYNCED_EVENT } from "./components/AnnouncementSyncControl";
 import { SkillDomainPromptModal } from "./components/SkillDomainPromptModal";
 import { MascotWithFallback } from "./components/mascots/MascotWithFallback";
 import { ProductAssistDailyWarning } from "./components/ProductAssistDailyWarning";
@@ -127,6 +129,9 @@ const QaDashboardPage = lazy(() =>
 const TeamTrackerPage = lazy(() =>
   import("./pages/TeamTrackerPage").then((m) => ({ default: m.TeamTrackerPage }))
 );
+const QipExceptionPage = lazy(() =>
+  import("./pages/QipExceptionPage").then((m) => ({ default: m.QipExceptionPage }))
+);
 const ProfileAccessPage = lazy(() =>
   import("./pages/ProfileAccessPage").then((m) => ({ default: m.ProfileAccessPage }))
 );
@@ -147,6 +152,12 @@ const OwnerControlsPage = lazy(() =>
 );
 const ConnectionsPage = lazy(() =>
   import("./pages/ConnectionsPage").then((m) => ({ default: m.ConnectionsPage }))
+);
+const PlaybookMirrorAdminPage = lazy(() =>
+  import("./pages/PlaybookMirrorAdminPage").then((m) => ({ default: m.PlaybookMirrorAdminPage }))
+);
+const PlaybookPage = lazy(() =>
+  import("./pages/PlaybookPage").then((m) => ({ default: m.PlaybookPage }))
 );
 const ProductAssistQuotaPage = lazy(() =>
   import("./pages/ProductAssistQuotaPage").then((m) => ({ default: m.ProductAssistQuotaPage }))
@@ -260,12 +271,38 @@ const RAIL_ICON_REST = "#8FADD1"; // every icon at rest — group icons AND page
 const RAIL_GROUP_ACTIVE = "#58A3FF"; // "this group contains the active page"
 const RAIL_PAGE_ACTIVE = "#00D3F3"; // "this is the active page itself" — kept visibly distinct from RAIL_GROUP_ACTIVE
 
+// "Open and sync announcements" link (sent in the QA Google Chat alert):
+//   https://<app>/?syncAnnouncements=1
+// The flag is remembered in sessionStorage because an advisor who is not signed in
+// yet goes through the Google login redirect first, which drops the query string.
+const PENDING_ANNOUNCEMENT_SYNC_KEY = "pendingAnnouncementSync";
+try {
+  if (typeof window !== "undefined" && new URLSearchParams(window.location.search).get("syncAnnouncements") === "1") {
+    window.sessionStorage.setItem(PENDING_ANNOUNCEMENT_SYNC_KEY, "1");
+    window.history.replaceState(null, "", window.location.pathname + window.location.hash);
+  }
+} catch (_) { /* storage unavailable — the link still opens the app */ }
+
+// Direct page links, e.g. https://<app>/?page=product_assist (works for every page).
+const DIRECT_PAGE_IDS = ["lookup", "audit", "profile_access", "master_advisors", "active_questions", "my_activity", "qa_announcement_log", "flagged_responses", "plan_scope", "ped_suggestions", "smoke_test", "advisory_zone", "announcement_archive", "coverage_projection", "specific_illness_check", "product_assist", "porting_assist", "qa_dashboard", "team_tracker", "qip_exception", "owner_controls", "knowledge_base", "connections", "product_assist_quota", "product_playbook", "product_playbook_admin"] as const;
+// Remembered in sessionStorage so the link survives the Google login redirect.
+const PENDING_PAGE_KEY = "pendingDirectPage";
+try {
+  if (typeof window !== "undefined") {
+    const directPage = new URLSearchParams(window.location.search).get("page");
+    if (directPage && (DIRECT_PAGE_IDS as readonly string[]).includes(directPage)) {
+      window.sessionStorage.setItem(PENDING_PAGE_KEY, directPage);
+      window.history.replaceState(null, "", window.location.pathname + window.location.hash);
+    }
+  }
+} catch (_) { /* storage unavailable — the link still opens the app */ }
+
 export default function App() {
   // Themed confirm()/alert() replacements for window.confirm()/window.alert()
   // (see DialogContext.tsx) — used below by confirmDestructiveAction and
   // handleDeleteResource.
   const { confirm, alertUser } = useDialog();
-  const [activeTab, setActiveTab] = useState<"lookup" | "audit" | "profile_access" | "master_advisors" | "active_questions" | "my_activity" | "qa_announcement_log" | "flagged_responses" | "plan_scope" | "ped_suggestions" | "smoke_test" | "advisory_zone" | "announcement_archive" | "coverage_projection" | "specific_illness_check" | "product_assist" | "porting_assist" | "qa_dashboard" | "team_tracker" | "owner_controls" | "knowledge_base" | "connections" | "product_assist_quota">("lookup");
+  const [activeTab, setActiveTab] = useState<"lookup" | "audit" | "profile_access" | "master_advisors" | "active_questions" | "my_activity" | "qa_announcement_log" | "flagged_responses" | "plan_scope" | "ped_suggestions" | "smoke_test" | "advisory_zone" | "announcement_archive" | "coverage_projection" | "specific_illness_check" | "product_assist" | "porting_assist" | "qa_dashboard" | "team_tracker" | "qip_exception" | "owner_controls" | "knowledge_base" | "connections" | "product_assist_quota" | "product_playbook_admin" | "product_playbook">("lookup");
   // NOTE (audit fix, see Production_Readiness_Audit.md Finding 3): this used
   // to be a hardcoded 4-item seed, persisted to (and re-read from) this
   // browser's own localStorage — so an Admin publishing a new announcement
@@ -350,6 +387,7 @@ export default function App() {
     from: row.fromTeam ?? undefined,
     announcementDate: row.announcementDate ?? undefined,
     team: row.team === "Term" ? "Term" : row.team === "Both" ? "Both" : "Health",
+    qaId: row.qaId ?? undefined,
   });
 
   const fetchPageVisibility = async () => {
@@ -936,11 +974,11 @@ export default function App() {
   // Management always lands with that section visibly open.
   type SidebarSectionKey = "advisorWorkspace" | "quality" | "reference" | "appOpsControls" | "administration" | "developer";
   const SIDEBAR_SECTION_TABS: Record<SidebarSectionKey, typeof activeTab[]> = {
-    advisorWorkspace: ["lookup", "coverage_projection", "specific_illness_check", "product_assist"],
-    quality: ["qa_dashboard", "team_tracker"],
+    advisorWorkspace: ["lookup", "coverage_projection", "specific_illness_check", "product_assist", "product_playbook"],
+    quality: ["qa_dashboard", "team_tracker", "qip_exception"],
     reference: ["advisory_zone", "announcement_archive", "my_activity"],
     appOpsControls: ["qa_announcement_log", "ped_suggestions", "knowledge_base", "plan_scope"],
-    administration: ["profile_access", "audit", "flagged_responses"],
+    administration: ["profile_access", "audit", "flagged_responses", "product_playbook_admin"],
     developer: ["owner_controls", "connections", "smoke_test"],
   };
   const [openSections, setOpenSections] = useState<Record<SidebarSectionKey, boolean>>({
@@ -1075,6 +1113,32 @@ export default function App() {
       fetchRoles();
       fetchUsersList();
     }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [currentUser?.email]);
+
+  // QA-sheet announcement sync: (1) reload everything announcement-related whenever a
+  // sync finishes (Sync button, link, or daily auto-sync noticed by a refetch), and
+  // (2) handle the "?syncAnnouncements=1" link — open the Announcements page and sync.
+  useEffect(() => {
+    if (!currentUser) return;
+    const onSynced = () => { fetchAnnouncements(); fetchUnackedAnnouncements(); };
+    window.addEventListener(ANNOUNCEMENTS_SYNCED_EVENT, onSynced);
+    return () => window.removeEventListener(ANNOUNCEMENTS_SYNCED_EVENT, onSynced);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [currentUser?.email]);
+
+  useEffect(() => {
+    if (!currentUser) return;
+    let pending = false;
+    try {
+      pending = window.sessionStorage.getItem(PENDING_ANNOUNCEMENT_SYNC_KEY) === "1";
+      if (pending) window.sessionStorage.removeItem(PENDING_ANNOUNCEMENT_SYNC_KEY);
+    } catch (_) { /* ignore */ }
+    if (!pending) return;
+    setActiveTab("announcement_archive");
+    fetch("/api/announcements/sync", { method: "POST" })
+      .catch((err) => console.error("Announcement sync from link failed:", err))
+      .finally(() => window.dispatchEvent(new Event(ANNOUNCEMENTS_SYNCED_EVENT)));
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [currentUser?.email]);
 
@@ -1744,6 +1808,31 @@ export default function App() {
       }
     }
   }, [currentUser, activeTab, featurePermissions, effectiveTier]);
+
+  // Open a page requested through a direct link (?page=product_assist) once signed in.
+  useEffect(() => {
+    if (!currentUser) return;
+    try {
+      const pending = window.sessionStorage.getItem(PENDING_PAGE_KEY);
+      if (pending && (DIRECT_PAGE_IDS as readonly string[]).includes(pending)) {
+        window.sessionStorage.removeItem(PENDING_PAGE_KEY);
+        setActiveTab(pending as typeof activeTab);
+        setShowIntro(false);
+      }
+    } catch (_) { /* ignore */ }
+  }, [currentUser]);
+
+  // Keep the address bar in sync with the open page so the URL can be copied and shared.
+  useEffect(() => {
+    if (!currentUser) return;
+    try {
+      if (window.sessionStorage.getItem(PENDING_PAGE_KEY)) return; // a direct link is still being applied
+      const url = new URL(window.location.href);
+      if (activeTab === "lookup") url.searchParams.delete("page");
+      else url.searchParams.set("page", activeTab);
+      window.history.replaceState(null, "", url.pathname + url.search + url.hash);
+    } catch (_) { /* ignore */ }
+  }, [currentUser, activeTab]);
 
   // Authentication State
   const [loginError, setLoginError] = useState<string | null>(null);
@@ -3327,6 +3416,8 @@ export default function App() {
             navPage("porting_assist", "Porting Assist", Route, "Viewer"),
             navPage("coverage_projection", "Cover Projection Assist", FileSpreadsheet, "Viewer"),
             navPage("specific_illness_check", "Specific Illness Assist", ClipboardCheck, "Viewer"),
+            // Product Playbook (2026-10) — read-only copy of the Playbook sheet; all tiers (product_playbook).
+            navPage("product_playbook", "Product Playbook", BookOpen, "Viewer"),
           ],
         },
         {
@@ -3336,6 +3427,7 @@ export default function App() {
           pages: [
             navPage("qa_dashboard", "QA Dashboard", QaDashboardIcon, "Viewer"),
             navPage("team_tracker", "Team Tracker", Users2, "Viewer", { visibleOverride: qaTeamTrackerAllowed }),
+            navPage("qip_exception", "QIP Exception", FileText, "Viewer", { visibleOverride: qaTeamTrackerAllowed }),
           ],
         },
         {
@@ -3343,7 +3435,7 @@ export default function App() {
           label: "Library",
           GroupIcon: Library,
           pages: [
-            navPage("advisory_zone", "Plan Reference", BookOpen, "Viewer"),
+            navPage("advisory_zone", "Payment Journey", Milestone, "Viewer"),
             navPage("announcement_archive", "Announcements", Newspaper, "Viewer"),
             navPage("my_activity", "My Activity", History, "Viewer"),
           ],
@@ -3402,6 +3494,8 @@ export default function App() {
             // gate, so there's no reason they can't sit under Administration.
             navPage("product_assist_quota", "AI Usage & Limits", CreditCard, "Viewer"),
             navPage("connections", "Connections", Link2, "Viewer"),
+            // Product Playbook mirror admin review (2026-10, Phase 1 Step 6) — admin-only; server enforces product_playbook_admin.
+            navPage("product_playbook_admin", "Playbook Sync", RefreshCw, "Viewer"),
           ],
         },
       ],
@@ -4870,6 +4964,21 @@ export default function App() {
               Advisor Zone visibility as Plan Reference; see
               featurePermissions.ts). Gated by the app's own login like every
               other tab here — no separate auth of its own. */}
+          {activeTab === "product_playbook" && hasAccess("product_playbook", "Viewer") && (
+            <motion.div
+              key="product_playbook"
+              initial={{ opacity: 0, y: 6 }}
+              animate={{ opacity: 1, y: 0 }}
+              exit={{ opacity: 0, y: -6 }}
+            >
+              <ErrorBoundary theme={theme} label="Product Playbook">
+              <Suspense fallback={<TabLoadingFallback theme={theme} />}>
+              <PlaybookPage theme={theme} />
+              </Suspense>
+              </ErrorBoundary>
+            </motion.div>
+          )}
+
           {activeTab === "coverage_projection" && (
             <motion.div
               key="coverage_projection"
@@ -5000,6 +5109,27 @@ export default function App() {
             </motion.div>
           )}
 
+          {/* QIP EXCEPTION REQUEST — builds the .docx exception request for
+              one or more advisors. Same Admin/Guide/Mentor gate as Team
+              Tracker (the sidebar link uses qaTeamTrackerAllowed; the AI
+              route /api/qip-exception/draft re-checks the role server-side). */}
+          {activeTab === "qip_exception" && (
+            <motion.div
+              key="qip_exception"
+              initial={{ opacity: 0, y: 15 }}
+              animate={{ opacity: 1, y: 0 }}
+              exit={{ opacity: 0, y: -15 }}
+              transition={{ duration: 0.2 }}
+              className="space-y-6"
+            >
+              <ErrorBoundary theme={theme} label="QIP Exception Request">
+              <Suspense fallback={<TabLoadingFallback theme={theme} />}>
+              <QipExceptionPage theme={theme} />
+              </Suspense>
+              </ErrorBoundary>
+            </motion.div>
+          )}
+
           {/* ACCESS CONTROLS — page visibility switch. Reachable only by the
               Developer (featurePermissions marks General/Admin as "None"). */}
           {activeTab === "owner_controls" && (
@@ -5047,6 +5177,20 @@ export default function App() {
             </motion.div>
           )}
 
+          {activeTab === "product_playbook_admin" && hasAccess("product_playbook_admin", "Viewer") && (
+            <motion.div
+              key="product_playbook_admin"
+              initial={{ opacity: 0, y: 6 }}
+              animate={{ opacity: 1, y: 0 }}
+              exit={{ opacity: 0, y: -6 }}
+            >
+              <ErrorBoundary theme={theme} label="Playbook Sync">
+              <Suspense fallback={<TabLoadingFallback theme={theme} />}>
+              <PlaybookMirrorAdminPage theme={theme} hasAccess={hasAccess} />
+              </Suspense>
+              </ErrorBoundary>
+            </motion.div>
+          )}
           {/* AI USAGE & LIMITS — Product Assist Credit & Usage Management
               (2026-08). Shipped default is Developer/Platform Admin only
               (see "product_assist_quota" in featurePermissions.ts) — no

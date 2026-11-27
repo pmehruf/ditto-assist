@@ -18,6 +18,7 @@ import { ClippedButton } from "../components/ClippedButton";
 import { useDebouncedValue } from "../hooks/useDebouncedValue";
 import { useServerSort } from "../hooks/useServerSort";
 import { downloadCSV } from "../utils/csvExport";
+import { getPlanShownName } from "../utils/planDisplayLabel";
 
 const PAGE_SIZE = 50;
 
@@ -107,7 +108,11 @@ export function MyActivityPage({
       const res = await fetch(`/api/search-history?${buildParams(true).toString()}&export=1`);
       const body = await res.json().catch(() => ({}));
       if (!res.ok) throw new Error(body.error || `HTTP ${res.status}`);
-      downloadCSV(Array.isArray(body.entries) ? body.entries : [], "my-activity-journal.csv");
+      const entries: Array<Record<string, unknown>> = Array.isArray(body.entries) ? body.entries : [];
+      downloadCSV(
+        entries.map((e) => (e && typeof e.planName === "string" ? { ...e, planName: getPlanShownName(e.planName) } : e)),
+        "my-activity-journal.csv"
+      );
     } catch (err) {
       console.error("Failed to export My Activity:", err);
     } finally {
@@ -429,7 +434,7 @@ export function MyActivityPage({
                         <td
                           className="py-4 px-4 font-extrabold text-[12.5px] text-sky-500"
                         >
-                          {log.planName}
+                          {getPlanShownName(log.planName)}
                         </td>
                         <td
                           className="py-4 px-4 max-w-xs truncate font-medium text-[12.5px]"

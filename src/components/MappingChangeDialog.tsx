@@ -5,6 +5,7 @@
 
 import React, { useEffect, useState } from "react";
 import { registerMappingChangeDialog, type MappingChangeDecision, type MappingChangeRequest, type PairOutcome } from "../utils/mappingFetch";
+import { getPlanShownName } from "../utils/planDisplayLabel";
 
 const CATEGORIES = ["New synonym", "New canonical condition", "Dictionary update", "Regex update", "Shield update", "New category", "Plan override", "Fallback update", "Regression fix"];
 
@@ -113,7 +114,7 @@ export function MappingChangeDialogHost({ theme }: { theme: "light" | "dark" }) 
                   {req.impact.sample.map((s, i) => (
                     <li key={i} className="px-3 py-2 text-xs">
                       <div className="font-semibold">
-                        {s.term} <span className={`font-normal ${muted}`}>· {s.plan}</span>
+                        {s.term} <span className={`font-normal ${muted}`}>· {getPlanShownName(s.plan)}</span>
                       </div>
                       <div className={muted}>Now: {outcomeText(s.before)}</div>
                       <div>After: {outcomeText(s.after)}</div>

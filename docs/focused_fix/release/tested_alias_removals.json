@@ -1,0 +1,1361 @@
+{
+ "purpose": "Owner decision D1 = A (22 Nov 2026): in production, apply.ts removes an alias only if the same row (id, condition id, exact text) is in this list - the aliases the staging test removed on 21 Nov 2026. Anything else is left in place.",
+ "source": {
+  "file": "docs/focused_fix/backup/dump_before.json",
+  "sha256": "9b47773932c1afca1a2afc225d6650a612822e4eda158a49a9416e588ae1ccdd",
+  "takenAt": "2026-11-21T13:30:41.037Z",
+  "mappingVersion": 78
+ },
+ "crossCheckedWith": "docs/focused_fix/backup/apply_commit.log (staging commit run): same non-canonical count and same US-duplicate aliases",
+ "counts": {
+  "us-duplicate": 14,
+  "non-canonical": 178,
+  "total": 192
+ },
+ "aliases": [
+  {
+   "step": "non-canonical",
+   "id": 2,
+   "pedId": 1,
+   "aliasText": "Allergic condition",
+   "pedName": "Allergic"
+  },
+  {
+   "step": "non-canonical",
+   "id": 11,
+   "pedId": 6,
+   "aliasText": "Absence seizures",
+   "pedName": "Absence seizure"
+  },
+  {
+   "step": "non-canonical",
+   "id": 12,
+   "pedId": 6,
+   "aliasText": "Abscence seizure",
+   "pedName": "Absence seizure"
+  },
+  {
+   "step": "non-canonical",
+   "id": 14,
+   "pedId": 7,
+   "aliasText": "APD",
+   "pedName": "Acid peptic disease"
+  },
+  {
+   "step": "non-canonical",
+   "id": 16,
+   "pedId": 8,
+   "aliasText": "AKI",
+   "pedName": "Acute kidney injury"
+  },
+  {
+   "step": "non-canonical",
+   "id": 18,
+   "pedId": 9,
+   "aliasText": "ALL",
+   "pedName": "Acute lymphocytic leukemia"
+  },
+  {
+   "step": "non-canonical",
+   "id": 20,
+   "pedId": 10,
+   "aliasText": "AML",
+   "pedName": "Acute myeloid leukemia"
+  },
+  {
+   "step": "non-canonical",
+   "id": 22,
+   "pedId": 11,
+   "aliasText": "Addison's disease",
+   "pedName": "Addison disease"
+  },
+  {
+   "step": "non-canonical",
+   "id": 24,
+   "pedId": 12,
+   "aliasText": "Adenoids",
+   "pedName": "Adenoid"
+  },
+  {
+   "step": "non-canonical",
+   "id": 26,
+   "pedId": 13,
+   "aliasText": "Alzheimer disease",
+   "pedName": "Alzheimer's disease"
+  },
+  {
+   "step": "non-canonical",
+   "id": 27,
+   "pedId": 13,
+   "aliasText": "Alzheimer's",
+   "pedName": "Alzheimer's disease"
+  },
+  {
+   "step": "non-canonical",
+   "id": 29,
+   "pedId": 14,
+   "aliasText": "Percutaneous Transluminal Coronary Angioplasty",
+   "pedName": "Angioplasty"
+  },
+  {
+   "step": "non-canonical",
+   "id": 30,
+   "pedId": 14,
+   "aliasText": "PTCA",
+   "pedName": "Angioplasty"
+  },
+  {
+   "step": "non-canonical",
+   "id": 32,
+   "pedId": 15,
+   "aliasText": "Anterior Cruciate Ligament Tear",
+   "pedName": "Anterior Cruciate Ligament"
+  },
+  {
+   "step": "non-canonical",
+   "id": 33,
+   "pedId": 15,
+   "aliasText": "ACL Reconstruction",
+   "pedName": "Anterior Cruciate Ligament"
+  },
+  {
+   "step": "non-canonical",
+   "id": 34,
+   "pedId": 15,
+   "aliasText": "ACL",
+   "pedName": "Anterior Cruciate Ligament"
+  },
+  {
+   "step": "non-canonical",
+   "id": 36,
+   "pedId": 16,
+   "aliasText": "Appendix surgery",
+   "pedName": "Appendicitis"
+  },
+  {
+   "step": "non-canonical",
+   "id": 37,
+   "pedId": 16,
+   "aliasText": "Appendicitis surgery",
+   "pedName": "Appendicitis"
+  },
+  {
+   "step": "non-canonical",
+   "id": 38,
+   "pedId": 16,
+   "aliasText": "Appendectomy",
+   "pedName": "Appendicitis"
+  },
+  {
+   "step": "non-canonical",
+   "id": 39,
+   "pedId": 16,
+   "aliasText": "Apendicitis",
+   "pedName": "Appendicitis"
+  },
+  {
+   "step": "non-canonical",
+   "id": 41,
+   "pedId": 17,
+   "aliasText": "Bronchial asthma",
+   "pedName": "Asthma"
+  },
+  {
+   "step": "non-canonical",
+   "id": 43,
+   "pedId": 18,
+   "aliasText": "Autoimmune disorder",
+   "pedName": "Autoimmune disease"
+  },
+  {
+   "step": "non-canonical",
+   "id": 45,
+   "pedId": 19,
+   "aliasText": "Bipolar",
+   "pedName": "Bipolar disorder"
+  },
+  {
+   "step": "non-canonical",
+   "id": 47,
+   "pedId": 20,
+   "aliasText": "Breast lump evaluation",
+   "pedName": "Breast lump"
+  },
+  {
+   "step": "non-canonical",
+   "id": 49,
+   "pedId": 21,
+   "aliasText": "Carpal tunnel syndrome",
+   "pedName": "Carpal tunnel"
+  },
+  {
+   "step": "non-canonical",
+   "id": 55,
+   "pedId": 24,
+   "aliasText": "Stroke",
+   "pedName": "Cerebrovascular Accident"
+  },
+  {
+   "step": "non-canonical",
+   "id": 56,
+   "pedId": 24,
+   "aliasText": "CVA",
+   "pedName": "Cerebrovascular Accident"
+  },
+  {
+   "step": "non-canonical",
+   "id": 58,
+   "pedId": 25,
+   "aliasText": "Chronic fatigue syndrome",
+   "pedName": "Chronic fatigue"
+  },
+  {
+   "step": "non-canonical",
+   "id": 60,
+   "pedId": 26,
+   "aliasText": "CKD",
+   "pedName": "Chronic kidney disease"
+  },
+  {
+   "step": "non-canonical",
+   "id": 62,
+   "pedId": 27,
+   "aliasText": "CLL",
+   "pedName": "Chronic lymphocytic leukemia"
+  },
+  {
+   "step": "non-canonical",
+   "id": 64,
+   "pedId": 28,
+   "aliasText": "CML",
+   "pedName": "Chronic myeloid leukemia"
+  },
+  {
+   "step": "non-canonical",
+   "id": 66,
+   "pedId": 29,
+   "aliasText": "COPD",
+   "pedName": "Chronic obstructive pulmonary disease"
+  },
+  {
+   "step": "non-canonical",
+   "id": 68,
+   "pedId": 30,
+   "aliasText": "Colon polyp removal",
+   "pedName": "Colon polyp"
+  },
+  {
+   "step": "non-canonical",
+   "id": 70,
+   "pedId": 31,
+   "aliasText": "CAH",
+   "pedName": "Congenital adrenal hyperplasia"
+  },
+  {
+   "step": "non-canonical",
+   "id": 72,
+   "pedId": 32,
+   "aliasText": "CHF",
+   "pedName": "Congestive heart failure"
+  },
+  {
+   "step": "non-canonical",
+   "id": 74,
+   "pedId": 33,
+   "aliasText": "CABG",
+   "pedName": "Coronary artery bypass"
+  },
+  {
+   "step": "non-canonical",
+   "id": 76,
+   "pedId": 34,
+   "aliasText": "CAD",
+   "pedName": "Coronary artery disease"
+  },
+  {
+   "step": "non-canonical",
+   "id": 78,
+   "pedId": 35,
+   "aliasText": "Crohn disease",
+   "pedName": "Crohn's disease"
+  },
+  {
+   "step": "non-canonical",
+   "id": 80,
+   "pedId": 36,
+   "aliasText": "Cushing's syndrome",
+   "pedName": "Cushing syndrome"
+  },
+  {
+   "step": "non-canonical",
+   "id": 81,
+   "pedId": 37,
+   "aliasText": "Cystoscopy done",
+   "pedName": "Cystoscopy"
+  },
+  {
+   "step": "non-canonical",
+   "id": 84,
+   "pedId": 38,
+   "aliasText": "DVT",
+   "pedName": "Deep vein thrombosis"
+  },
+  {
+   "step": "non-canonical",
+   "id": 86,
+   "pedId": 39,
+   "aliasText": "DNS",
+   "pedName": "Deviated nasal septum"
+  },
+  {
+   "step": "non-canonical",
+   "id": 88,
+   "pedId": 40,
+   "aliasText": "DCIS",
+   "pedName": "Ductal carcinoma in situ"
+  },
+  {
+   "step": "non-canonical",
+   "id": 90,
+   "pedId": 41,
+   "aliasText": "Foos poisoning",
+   "pedName": "Food poisoning"
+  },
+  {
+   "step": "non-canonical",
+   "id": 92,
+   "pedId": 42,
+   "aliasText": "Fractures",
+   "pedName": "Fracture"
+  },
+  {
+   "step": "non-canonical",
+   "id": 94,
+   "pedId": 43,
+   "aliasText": "Gas problem",
+   "pedName": "Gas"
+  },
+  {
+   "step": "us-duplicate",
+   "id": 95,
+   "pedId": 44,
+   "aliasText": "Gynecomastia",
+   "pedName": "Gynecomastia"
+  },
+  {
+   "step": "us-duplicate",
+   "id": 96,
+   "pedId": 44,
+   "aliasText": "Gynocomastia",
+   "pedName": "Gynecomastia"
+  },
+  {
+   "step": "us-duplicate",
+   "id": 97,
+   "pedId": 44,
+   "aliasText": "Gyneacomastia",
+   "pedName": "Gynecomastia"
+  },
+  {
+   "step": "non-canonical",
+   "id": 99,
+   "pedId": 45,
+   "aliasText": "Gastric polyp removal",
+   "pedName": "Gastric polyp"
+  },
+  {
+   "step": "non-canonical",
+   "id": 101,
+   "pedId": 46,
+   "aliasText": "Acid reflux",
+   "pedName": "Gastroesophageal Reflux Disease"
+  },
+  {
+   "step": "non-canonical",
+   "id": 102,
+   "pedId": 46,
+   "aliasText": "GERD",
+   "pedName": "Gastroesophageal Reflux Disease"
+  },
+  {
+   "step": "non-canonical",
+   "id": 104,
+   "pedId": 47,
+   "aliasText": "Generalized anxiety disorder",
+   "pedName": "Generalised anxiety disorder"
+  },
+  {
+   "step": "non-canonical",
+   "id": 105,
+   "pedId": 47,
+   "aliasText": "GAD",
+   "pedName": "Generalised anxiety disorder"
+  },
+  {
+   "step": "non-canonical",
+   "id": 107,
+   "pedId": 48,
+   "aliasText": "Hemangioma",
+   "pedName": "Haemangioma"
+  },
+  {
+   "step": "non-canonical",
+   "id": 109,
+   "pedId": 49,
+   "aliasText": "Hemorrhoids",
+   "pedName": "Haemorrhoids"
+  },
+  {
+   "step": "non-canonical",
+   "id": 110,
+   "pedId": 49,
+   "aliasText": "Piles",
+   "pedName": "Haemorrhoids"
+  },
+  {
+   "step": "non-canonical",
+   "id": 112,
+   "pedId": 50,
+   "aliasText": "Hashimoto thyroiditis",
+   "pedName": "Hashimoto's thyroiditis"
+  },
+  {
+   "step": "non-canonical",
+   "id": 113,
+   "pedId": 50,
+   "aliasText": "Hasimoto thyroiditis",
+   "pedName": "Hashimoto's thyroiditis"
+  },
+  {
+   "step": "non-canonical",
+   "id": 115,
+   "pedId": 51,
+   "aliasText": "High cholesterol level",
+   "pedName": "High cholesterol"
+  },
+  {
+   "step": "non-canonical",
+   "id": 116,
+   "pedId": 51,
+   "aliasText": "Cholesterol",
+   "pedName": "High cholesterol"
+  },
+  {
+   "step": "non-canonical",
+   "id": 117,
+   "pedId": 51,
+   "aliasText": "Cholestrerol",
+   "pedName": "High cholesterol"
+  },
+  {
+   "step": "non-canonical",
+   "id": 118,
+   "pedId": 51,
+   "aliasText": "Hypercholesterolemia",
+   "pedName": "High cholesterol"
+  },
+  {
+   "step": "non-canonical",
+   "id": 119,
+   "pedId": 51,
+   "aliasText": "Hypercholesterolemia state",
+   "pedName": "High cholesterol"
+  },
+  {
+   "step": "non-canonical",
+   "id": 120,
+   "pedId": 51,
+   "aliasText": "Hypercholesterolaemia",
+   "pedName": "High cholesterol"
+  },
+  {
+   "step": "non-canonical",
+   "id": 121,
+   "pedId": 51,
+   "aliasText": "Hyperlipidemia",
+   "pedName": "High cholesterol"
+  },
+  {
+   "step": "non-canonical",
+   "id": 122,
+   "pedId": 51,
+   "aliasText": "Hyperlipidaemia",
+   "pedName": "High cholesterol"
+  },
+  {
+   "step": "non-canonical",
+   "id": 123,
+   "pedId": 51,
+   "aliasText": "Hyperlipidimia",
+   "pedName": "High cholesterol"
+  },
+  {
+   "step": "non-canonical",
+   "id": 124,
+   "pedId": 51,
+   "aliasText": "Hyperlipidmia",
+   "pedName": "High cholesterol"
+  },
+  {
+   "step": "non-canonical",
+   "id": 125,
+   "pedId": 51,
+   "aliasText": "Dyslipidemia",
+   "pedName": "High cholesterol"
+  },
+  {
+   "step": "non-canonical",
+   "id": 126,
+   "pedId": 51,
+   "aliasText": "Dyslipidaemia",
+   "pedName": "High cholesterol"
+  },
+  {
+   "step": "non-canonical",
+   "id": 127,
+   "pedId": 51,
+   "aliasText": "Dyslipidimia",
+   "pedName": "High cholesterol"
+  },
+  {
+   "step": "non-canonical",
+   "id": 128,
+   "pedId": 51,
+   "aliasText": "Dyslipidmia",
+   "pedName": "High cholesterol"
+  },
+  {
+   "step": "non-canonical",
+   "id": 129,
+   "pedId": 51,
+   "aliasText": "High triglycerides",
+   "pedName": "High cholesterol"
+  },
+  {
+   "step": "non-canonical",
+   "id": 130,
+   "pedId": 51,
+   "aliasText": "Hypertriglyceridemia",
+   "pedName": "High cholesterol"
+  },
+  {
+   "step": "non-canonical",
+   "id": 131,
+   "pedId": 51,
+   "aliasText": "Hypertriglyceridemia state",
+   "pedName": "High cholesterol"
+  },
+  {
+   "step": "non-canonical",
+   "id": 132,
+   "pedId": 51,
+   "aliasText": "Hypertriglyceridaemia",
+   "pedName": "High cholesterol"
+  },
+  {
+   "step": "non-canonical",
+   "id": 133,
+   "pedId": 51,
+   "aliasText": "High LDL",
+   "pedName": "High cholesterol"
+  },
+  {
+   "step": "non-canonical",
+   "id": 134,
+   "pedId": 51,
+   "aliasText": "Elevated Cholesterol",
+   "pedName": "High cholesterol"
+  },
+  {
+   "step": "non-canonical",
+   "id": 135,
+   "pedId": 51,
+   "aliasText": "Hyperlipoproteinemia",
+   "pedName": "High cholesterol"
+  },
+  {
+   "step": "non-canonical",
+   "id": 136,
+   "pedId": 51,
+   "aliasText": "Dyslipidemia check",
+   "pedName": "High cholesterol"
+  },
+  {
+   "step": "non-canonical",
+   "id": 138,
+   "pedId": 52,
+   "aliasText": "Hirayama",
+   "pedName": "Hirayama disease"
+  },
+  {
+   "step": "non-canonical",
+   "id": 140,
+   "pedId": 53,
+   "aliasText": "Hodgkin lymphoma",
+   "pedName": "Hodgkin's lymphoma"
+  },
+  {
+   "step": "non-canonical",
+   "id": 142,
+   "pedId": 54,
+   "aliasText": "Hookworm",
+   "pedName": "Hookworm infection"
+  },
+  {
+   "step": "non-canonical",
+   "id": 144,
+   "pedId": 55,
+   "aliasText": "High blood pressure",
+   "pedName": "Hypertension"
+  },
+  {
+   "step": "non-canonical",
+   "id": 145,
+   "pedId": 55,
+   "aliasText": "High bp",
+   "pedName": "Hypertension"
+  },
+  {
+   "step": "non-canonical",
+   "id": 146,
+   "pedId": 55,
+   "aliasText": "Systemic Hypertension",
+   "pedName": "Hypertension"
+  },
+  {
+   "step": "non-canonical",
+   "id": 148,
+   "pedId": 56,
+   "aliasText": "Hypogonadism state",
+   "pedName": "Hypogonadism"
+  },
+  {
+   "step": "non-canonical",
+   "id": 150,
+   "pedId": 57,
+   "aliasText": "Hypoparathyroidism state",
+   "pedName": "Hypoparathyroidism"
+  },
+  {
+   "step": "non-canonical",
+   "id": 152,
+   "pedId": 58,
+   "aliasText": "Hypopituitarism state",
+   "pedName": "Hypopituitarism"
+  },
+  {
+   "step": "non-canonical",
+   "id": 154,
+   "pedId": 59,
+   "aliasText": "IFG",
+   "pedName": "Impaired fasting glucose"
+  },
+  {
+   "step": "non-canonical",
+   "id": 156,
+   "pedId": 60,
+   "aliasText": "IGT",
+   "pedName": "Impaired glucose tolerance"
+  },
+  {
+   "step": "non-canonical",
+   "id": 158,
+   "pedId": 61,
+   "aliasText": "IVF",
+   "pedName": "In Vitro Fertilization"
+  },
+  {
+   "step": "non-canonical",
+   "id": 160,
+   "pedId": 62,
+   "aliasText": "Infertillity",
+   "pedName": "Infertility"
+  },
+  {
+   "step": "non-canonical",
+   "id": 162,
+   "pedId": 63,
+   "aliasText": "IBD",
+   "pedName": "Inflammatory Bowel Disease"
+  },
+  {
+   "step": "non-canonical",
+   "id": 166,
+   "pedId": 65,
+   "aliasText": "ILD",
+   "pedName": "Interstitial lung disease"
+  },
+  {
+   "step": "non-canonical",
+   "id": 168,
+   "pedId": 66,
+   "aliasText": "IBS",
+   "pedName": "Irritable bowel syndrome"
+  },
+  {
+   "step": "non-canonical",
+   "id": 170,
+   "pedId": 67,
+   "aliasText": "IHD",
+   "pedName": "Ischaemic heart disease"
+  },
+  {
+   "step": "non-canonical",
+   "id": 172,
+   "pedId": 68,
+   "aliasText": "Kidney stones",
+   "pedName": "Kidney stone removal"
+  },
+  {
+   "step": "non-canonical",
+   "id": 173,
+   "pedId": 68,
+   "aliasText": "Renal calculus",
+   "pedName": "Kidney stone removal"
+  },
+  {
+   "step": "non-canonical",
+   "id": 174,
+   "pedId": 68,
+   "aliasText": "Renal calculi",
+   "pedName": "Kidney stone removal"
+  },
+  {
+   "step": "non-canonical",
+   "id": 175,
+   "pedId": 68,
+   "aliasText": "Nephrolithiasis",
+   "pedName": "Kidney stone removal"
+  },
+  {
+   "step": "non-canonical",
+   "id": 177,
+   "pedId": 69,
+   "aliasText": "LBBB",
+   "pedName": "Left Bundle Branch Block"
+  },
+  {
+   "step": "non-canonical",
+   "id": 179,
+   "pedId": 70,
+   "aliasText": "LCIS",
+   "pedName": "Lobular carcinoma in situ"
+  },
+  {
+   "step": "non-canonical",
+   "id": 181,
+   "pedId": 71,
+   "aliasText": "Meniere disease",
+   "pedName": "Meniere's disease"
+  },
+  {
+   "step": "non-canonical",
+   "id": 183,
+   "pedId": 72,
+   "aliasText": "MVP",
+   "pedName": "Mitral valve prolapse"
+  },
+  {
+   "step": "non-canonical",
+   "id": 185,
+   "pedId": 73,
+   "aliasText": "MND",
+   "pedName": "Motor neuron disease"
+  },
+  {
+   "step": "non-canonical",
+   "id": 187,
+   "pedId": 74,
+   "aliasText": "Heart attack",
+   "pedName": "Myocardial infarction"
+  },
+  {
+   "step": "non-canonical",
+   "id": 189,
+   "pedId": 75,
+   "aliasText": "Nasal polyp",
+   "pedName": "Nasal polyps"
+  },
+  {
+   "step": "non-canonical",
+   "id": 191,
+   "pedId": 76,
+   "aliasText": "NSCLC",
+   "pedName": "Non small cell lung cancer"
+  },
+  {
+   "step": "non-canonical",
+   "id": 193,
+   "pedId": 77,
+   "aliasText": "Parkinson's disease",
+   "pedName": "Parkinson disease"
+  },
+  {
+   "step": "non-canonical",
+   "id": 195,
+   "pedId": 78,
+   "aliasText": "PCOD",
+   "pedName": "PCOS"
+  },
+  {
+   "step": "non-canonical",
+   "id": 197,
+   "pedId": 79,
+   "aliasText": "Peptic ulcer",
+   "pedName": "Peptic ulcer disease"
+  },
+  {
+   "step": "non-canonical",
+   "id": 199,
+   "pedId": 80,
+   "aliasText": "PIH",
+   "pedName": "Pregnancy induced hypertension"
+  },
+  {
+   "step": "non-canonical",
+   "id": 201,
+   "pedId": 81,
+   "aliasText": "Raynaud phenomenon",
+   "pedName": "Raynaud's phenomenon"
+  },
+  {
+   "step": "non-canonical",
+   "id": 203,
+   "pedId": 82,
+   "aliasText": "RCC",
+   "pedName": "Renal cell carcinoma"
+  },
+  {
+   "step": "non-canonical",
+   "id": 205,
+   "pedId": 83,
+   "aliasText": "RHD",
+   "pedName": "Rheumatic heart disease"
+  },
+  {
+   "step": "non-canonical",
+   "id": 207,
+   "pedId": 84,
+   "aliasText": "RBBB",
+   "pedName": "Right Bundle Branch Block"
+  },
+  {
+   "step": "non-canonical",
+   "id": 209,
+   "pedId": 85,
+   "aliasText": "Schwanoma",
+   "pedName": "Schwannoma"
+  },
+  {
+   "step": "non-canonical",
+   "id": 211,
+   "pedId": 86,
+   "aliasText": "STD",
+   "pedName": "Sexually transmitted disease"
+  },
+  {
+   "step": "non-canonical",
+   "id": 213,
+   "pedId": 87,
+   "aliasText": "SOB",
+   "pedName": "Shortness of breath"
+  },
+  {
+   "step": "non-canonical",
+   "id": 215,
+   "pedId": 88,
+   "aliasText": "SSS",
+   "pedName": "Sick sinus syndrome"
+  },
+  {
+   "step": "non-canonical",
+   "id": 217,
+   "pedId": 89,
+   "aliasText": "Sjogren syndrome",
+   "pedName": "Sjogren's syndrome"
+  },
+  {
+   "step": "non-canonical",
+   "id": 219,
+   "pedId": 90,
+   "aliasText": "Squint",
+   "pedName": "Strabismus"
+  },
+  {
+   "step": "non-canonical",
+   "id": 220,
+   "pedId": 90,
+   "aliasText": "Squint surgery",
+   "pedName": "Strabismus"
+  },
+  {
+   "step": "non-canonical",
+   "id": 222,
+   "pedId": 91,
+   "aliasText": "Thyroid disorder",
+   "pedName": "Thyroid disease"
+  },
+  {
+   "step": "non-canonical",
+   "id": 223,
+   "pedId": 91,
+   "aliasText": "Thyroid",
+   "pedName": "Thyroid disease"
+  },
+  {
+   "step": "non-canonical",
+   "id": 225,
+   "pedId": 92,
+   "aliasText": "Tonsilitis",
+   "pedName": "Tonsillitis"
+  },
+  {
+   "step": "non-canonical",
+   "id": 227,
+   "pedId": 93,
+   "aliasText": "THR",
+   "pedName": "Total hip replacement"
+  },
+  {
+   "step": "non-canonical",
+   "id": 229,
+   "pedId": 94,
+   "aliasText": "TKR",
+   "pedName": "Total knee replacement"
+  },
+  {
+   "step": "non-canonical",
+   "id": 231,
+   "pedId": 95,
+   "aliasText": "Diabetes type 1",
+   "pedName": "Type 1 diabetes mellitus"
+  },
+  {
+   "step": "non-canonical",
+   "id": 232,
+   "pedId": 95,
+   "aliasText": "Type 1 DM",
+   "pedName": "Type 1 diabetes mellitus"
+  },
+  {
+   "step": "non-canonical",
+   "id": 233,
+   "pedId": 95,
+   "aliasText": "Insulin dependent diabetes",
+   "pedName": "Type 1 diabetes mellitus"
+  },
+  {
+   "step": "non-canonical",
+   "id": 234,
+   "pedId": 95,
+   "aliasText": "Juvenile Diabetes",
+   "pedName": "Type 1 diabetes mellitus"
+  },
+  {
+   "step": "non-canonical",
+   "id": 235,
+   "pedId": 95,
+   "aliasText": "IDDM",
+   "pedName": "Type 1 diabetes mellitus"
+  },
+  {
+   "step": "non-canonical",
+   "id": 237,
+   "pedId": 96,
+   "aliasText": "Diabetes type 2",
+   "pedName": "Type 2 diabetes mellitus"
+  },
+  {
+   "step": "non-canonical",
+   "id": 238,
+   "pedId": 96,
+   "aliasText": "Diabetes mellitus type 2",
+   "pedName": "Type 2 diabetes mellitus"
+  },
+  {
+   "step": "non-canonical",
+   "id": 239,
+   "pedId": 96,
+   "aliasText": "Type 2 DM",
+   "pedName": "Type 2 diabetes mellitus"
+  },
+  {
+   "step": "non-canonical",
+   "id": 240,
+   "pedId": 96,
+   "aliasText": "Diabetes",
+   "pedName": "Type 2 diabetes mellitus"
+  },
+  {
+   "step": "non-canonical",
+   "id": 241,
+   "pedId": 96,
+   "aliasText": "High blood sugar",
+   "pedName": "Type 2 diabetes mellitus"
+  },
+  {
+   "step": "non-canonical",
+   "id": 242,
+   "pedId": 96,
+   "aliasText": "High blood sugar state",
+   "pedName": "Type 2 diabetes mellitus"
+  },
+  {
+   "step": "non-canonical",
+   "id": 243,
+   "pedId": 96,
+   "aliasText": "Hyperglycemia",
+   "pedName": "Type 2 diabetes mellitus"
+  },
+  {
+   "step": "non-canonical",
+   "id": 244,
+   "pedId": 96,
+   "aliasText": "High Glucose Levels",
+   "pedName": "Type 2 diabetes mellitus"
+  },
+  {
+   "step": "non-canonical",
+   "id": 246,
+   "pedId": 97,
+   "aliasText": "UTI",
+   "pedName": "Urinary tract infection"
+  },
+  {
+   "step": "non-canonical",
+   "id": 248,
+   "pedId": 98,
+   "aliasText": "Uterine fibroid",
+   "pedName": "Uterine fibroids"
+  },
+  {
+   "step": "non-canonical",
+   "id": 250,
+   "pedId": 99,
+   "aliasText": "Varicose veins",
+   "pedName": "Varicose vein"
+  },
+  {
+   "step": "non-canonical",
+   "id": 252,
+   "pedId": 100,
+   "aliasText": "VSD",
+   "pedName": "Ventricular septal defect"
+  },
+  {
+   "step": "non-canonical",
+   "id": 254,
+   "pedId": 101,
+   "aliasText": "Zika virus",
+   "pedName": "Zika virus infection"
+  },
+  {
+   "step": "non-canonical",
+   "id": 262,
+   "pedId": 109,
+   "aliasText": "Gullian Barre syndrome",
+   "pedName": "Guillain-Barre syndrome"
+  },
+  {
+   "step": "non-canonical",
+   "id": 265,
+   "pedId": 49,
+   "aliasText": "Hemmoroids",
+   "pedName": "Haemorrhoids"
+  },
+  {
+   "step": "non-canonical",
+   "id": 271,
+   "pedId": 1033,
+   "aliasText": "Weil's disease",
+   "pedName": "Leptospirosis"
+  },
+  {
+   "step": "non-canonical",
+   "id": 277,
+   "pedId": 518,
+   "aliasText": "Pilodinal sinus",
+   "pedName": "Pilonidal sinus"
+  },
+  {
+   "step": "non-canonical",
+   "id": 282,
+   "pedId": 130,
+   "aliasText": "Tymnoplasty",
+   "pedName": "tympanoplasty"
+  },
+  {
+   "step": "us-duplicate",
+   "id": 284,
+   "pedId": 488,
+   "aliasText": "Thalaseemia",
+   "pedName": "Thalassemia"
+  },
+  {
+   "step": "non-canonical",
+   "id": 292,
+   "pedId": 577,
+   "aliasText": "Headcahe",
+   "pedName": "Headache"
+  },
+  {
+   "step": "us-duplicate",
+   "id": 414,
+   "pedId": 261,
+   "aliasText": "Goiter",
+   "pedName": "Goiter"
+  },
+  {
+   "step": "us-duplicate",
+   "id": 416,
+   "pedId": 263,
+   "aliasText": "Pheochromocytoma",
+   "pedName": "Pheochromocytoma"
+  },
+  {
+   "step": "us-duplicate",
+   "id": 490,
+   "pedId": 337,
+   "aliasText": "Transient ischemic attack",
+   "pedName": "Transient ischemic attack"
+  },
+  {
+   "step": "us-duplicate",
+   "id": 631,
+   "pedId": 478,
+   "aliasText": "Hemochromatosis",
+   "pedName": "Hemochromatosis"
+  },
+  {
+   "step": "us-duplicate",
+   "id": 640,
+   "pedId": 487,
+   "aliasText": "Iron deficiency anemia",
+   "pedName": "Iron deficiency anemia"
+  },
+  {
+   "step": "us-duplicate",
+   "id": 641,
+   "pedId": 488,
+   "aliasText": "Thalassemia",
+   "pedName": "Thalassemia"
+  },
+  {
+   "step": "us-duplicate",
+   "id": 642,
+   "pedId": 489,
+   "aliasText": "Hemophilia",
+   "pedName": "Hemophilia"
+  },
+  {
+   "step": "us-duplicate",
+   "id": 643,
+   "pedId": 490,
+   "aliasText": "Sickle cell anemia",
+   "pedName": "Sickle cell anemia"
+  },
+  {
+   "step": "us-duplicate",
+   "id": 646,
+   "pedId": 493,
+   "aliasText": "Polycythemia vera",
+   "pedName": "Polycythemia vera"
+  },
+  {
+   "step": "us-duplicate",
+   "id": 647,
+   "pedId": 494,
+   "aliasText": "Aplastic anemia",
+   "pedName": "Aplastic anemia"
+  },
+  {
+   "step": "non-canonical",
+   "id": 742,
+   "pedId": 590,
+   "aliasText": "hysterectomy history",
+   "pedName": "hysterectomy"
+  },
+  {
+   "step": "non-canonical",
+   "id": 744,
+   "pedId": 591,
+   "aliasText": "c section history",
+   "pedName": "C-section"
+  },
+  {
+   "step": "non-canonical",
+   "id": 809,
+   "pedId": 656,
+   "aliasText": "menopause status",
+   "pedName": "Menopause"
+  },
+  {
+   "step": "non-canonical",
+   "id": 812,
+   "pedId": 659,
+   "aliasText": "childbirth history",
+   "pedName": "Childbirth"
+  },
+  {
+   "step": "non-canonical",
+   "id": 815,
+   "pedId": 662,
+   "aliasText": "vaccination done",
+   "pedName": "Vaccination"
+  },
+  {
+   "step": "non-canonical",
+   "id": 867,
+   "pedId": 715,
+   "aliasText": "nephrectomy history",
+   "pedName": "nephrectomy"
+  },
+  {
+   "step": "non-canonical",
+   "id": 869,
+   "pedId": 716,
+   "aliasText": "renal transplant history",
+   "pedName": "Renal transplant"
+  },
+  {
+   "step": "non-canonical",
+   "id": 871,
+   "pedId": 410,
+   "aliasText": "dialysis patient",
+   "pedName": "Dialysis"
+  },
+  {
+   "step": "non-canonical",
+   "id": 894,
+   "pedId": 741,
+   "aliasText": "dka history",
+   "pedName": "DKA"
+  },
+  {
+   "step": "non-canonical",
+   "id": 906,
+   "pedId": 315,
+   "aliasText": "mi history",
+   "pedName": "MI"
+  },
+  {
+   "step": "non-canonical",
+   "id": 1245,
+   "pedId": 1092,
+   "aliasText": "Pda",
+   "pedName": "Patent Ductus Arteriosus"
+  },
+  {
+   "step": "non-canonical",
+   "id": 1350,
+   "pedId": 498,
+   "aliasText": "Pulmonary thromboembolism",
+   "pedName": "Pulmonary embolism"
+  },
+  {
+   "step": "non-canonical",
+   "id": 1351,
+   "pedId": 1191,
+   "aliasText": "VTE",
+   "pedName": "Venous thromboembolism"
+  },
+  {
+   "step": "non-canonical",
+   "id": 1361,
+   "pedId": 55,
+   "aliasText": "Borderline Hypertension",
+   "pedName": "Hypertension"
+  },
+  {
+   "step": "non-canonical",
+   "id": 1367,
+   "pedId": 1202,
+   "aliasText": "TGA",
+   "pedName": "Transposition of Great Arteries"
+  },
+  {
+   "step": "non-canonical",
+   "id": 1370,
+   "pedId": 1204,
+   "aliasText": "HLHS",
+   "pedName": "Hypoplastic Left Heart Syndrome"
+  },
+  {
+   "step": "non-canonical",
+   "id": 1372,
+   "pedId": 1205,
+   "aliasText": "TAPVR",
+   "pedName": "Total Anomalous Pulmonary Venous Return"
+  },
+  {
+   "step": "non-canonical",
+   "id": 1376,
+   "pedId": 1208,
+   "aliasText": "Chiari Malformation",
+   "pedName": "Arnold-Chiari Malformation"
+  },
+  {
+   "step": "non-canonical",
+   "id": 1378,
+   "pedId": 1209,
+   "aliasText": "Dandy-Walker Syndrome",
+   "pedName": "Dandy-Walker Malformation"
+  },
+  {
+   "step": "non-canonical",
+   "id": 1383,
+   "pedId": 1213,
+   "aliasText": "Developmental Dysplasia of the Hip",
+   "pedName": "Congenital Hip Dysplasia"
+  },
+  {
+   "step": "non-canonical",
+   "id": 1384,
+   "pedId": 1213,
+   "aliasText": "DDH",
+   "pedName": "Congenital Hip Dysplasia"
+  },
+  {
+   "step": "non-canonical",
+   "id": 1389,
+   "pedId": 1217,
+   "aliasText": "CDH",
+   "pedName": "Congenital Diaphragmatic Hernia"
+  },
+  {
+   "step": "non-canonical",
+   "id": 1393,
+   "pedId": 1220,
+   "aliasText": "TEF",
+   "pedName": "Tracheoesophageal Fistula"
+  },
+  {
+   "step": "non-canonical",
+   "id": 1395,
+   "pedId": 1221,
+   "aliasText": "Eagle-Barrett Syndrome",
+   "pedName": "Prune Belly Syndrome"
+  },
+  {
+   "step": "non-canonical",
+   "id": 1400,
+   "pedId": 1225,
+   "aliasText": "22q11.2 Deletion Syndrome",
+   "pedName": "DiGeorge Syndrome"
+  },
+  {
+   "step": "non-canonical",
+   "id": 1401,
+   "pedId": 1225,
+   "aliasText": "Velocardiofacial Syndrome",
+   "pedName": "DiGeorge Syndrome"
+  },
+  {
+   "step": "non-canonical",
+   "id": 1402,
+   "pedId": 1225,
+   "aliasText": "Shprintzen Syndrome",
+   "pedName": "DiGeorge Syndrome"
+  }
+ ]
+}

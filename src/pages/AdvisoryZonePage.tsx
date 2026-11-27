@@ -7,6 +7,7 @@ import { useMemo, useState } from "react";
 import { Search, ShieldCheck } from "lucide-react";
 import { PlanConfig } from "../types";
 import { CustomSelect } from "../components/CustomSelect";
+import { getPlanShownName } from "../utils/planDisplayLabel";
 
 interface AdvisoryZonePageProps {
   theme: "light" | "dark";
@@ -125,7 +126,7 @@ export function AdvisoryZonePage({
             dark ? "text-white" : "text-[#111827]"
           }`}>
             <div className="w-8 h-0.5 flex-shrink-0" style={{ backgroundColor: dark ? "#00D3F3" : "#4673a9" }} />
-            <span>Plan Reference</span>
+            <span>Payment Journey</span>
           </h1>
           <p className="text-xs mt-1 font-semibold text-content-muted">
             Read-only reference for every plan's payment journey questions and specific illness list. Available to all advisors.
@@ -147,7 +148,7 @@ export function AdvisoryZonePage({
               value={selectedPlan}
               onChange={setSelectedPlan}
               placeholder="Select Plan"
-              options={productionPlans.map((p) => ({ value: p, label: p }))}
+              options={productionPlans.map((p) => ({ value: p, label: getPlanShownName(p) }))}
               triggerClassName={`w-full flex items-center justify-between gap-2 pl-2.5 pr-8 py-1.5 rounded-lg border outline-none font-semibold text-xs cursor-pointer shadow-sm relative ${
                 dark ? "bg-[#102236] border-[#1e3e5c] text-[#eff6ff]" : "bg-white border-stone-250 text-stone-850"
               }`}

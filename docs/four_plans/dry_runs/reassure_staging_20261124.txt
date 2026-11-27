@@ -1,0 +1,48 @@
+[withStagingDb] STAGING database ep-billowing-tree-aozzcai1-pooler.c-2.ap-southeast-1.aws.neon.tech — running scripts/updateReassurePlan.ts
+◇ injected env (0) from .env // tip: ◈ secrets for agents [www.dotenvx.com]
+Database: ep-billowing-tree-aozzcai1-pooler.c-2.ap-southeast-1.aws.neon.tech
+Plan: Reassure 2.0 (offered as "ReAssure 2.0 / 3.0")
+Mode: dry run (nothing is written)
+
+== Owner decisions this run uses ==
+  - wording: keep the wording the tool has today
+  - Q7 (insurance declined / postponed / loaded): left out
+  Confirmed by the owner: yes
+
+== Questions (6) ==
+  Q1 [Catch-all] Other than common cold, flu, infections, minor injury or other minor ailments; has the Applicant ever been diagnosed with any disease and / or hospitalized for more than 5 days and / or undergone / advised to undergo any surgical procedures and / or taken any medication/ had any symptoms for more than 14 days? Medication is including but not limited to inhalers, injections, oral drugs and external medical applications on body parts.
+  Q2 [Specific] Has the Applicant ever had adverse findings to any diagnostic tests or investigations related to Thyroid Profile, Lipid Profile, Treadmill test, Angiography, Echocardiography, Endoscopy, Ultrasound, CT Scan, MRI, Biopsy and FNAC?
+  Q3 [Specific] Does the Applicant have diabetes or pre-diabetes or has he/she EVER had high blood sugar?
+  Q4 [Specific] Does the Applicant have Hypertension or High Blood Pressure?
+  Q5 [Specific] Has the Applicant ever been diagnosed or treated for any genetic / hereditary disorders or HIV / AIDS?
+  Q6 [Specific] Has the Applicant ever been diagnosed or treated for any mental/ psychiatric disorders?
+  0 question(s) reworded, 0 added.
+
+== Routing check: 1240 terms, same question number before and after: 1240/1240 ==
+
+== ReAssure 3.0 specific illness list (stored list on this plan: 0 entries; the catalog schedule is used) ==
+  i. Pancreatitis and stones in biliary and urinary system
+      Pancreatitis; Gallstones; Kidney stones; Ureteric stone
+  ii. Cataract, Glaucoma and Retinal Detachment
+      Cataract; Glaucoma; Retinal detachment
+  iii. Hyperplasia of prostate, Hydrocele and Spermatocele
+      BPH; Enlarged prostate; Hydrocele; Spermatocele
+  iv. Prolapse of uterus or cervix, Endometriosis, Fibroids, PCOD, Hysterectomy unless necessitated by malignancy
+      Uterine prolapse; Endometriosis; Fibroids; PCOD; Hysterectomy
+  v. Hemorrhoids, Fissure, Fistula or Abscess of anal and rectal region
+      Hemorrhoids; Piles; Fissure; Fistula; Perianal abscess
+  vi. Hernia of any site or type
+      Hernia; Inguinal hernia
+  vii. Osteoarthritis, Joint Replacement, Osteoporosis, Systemic Connective Tissue Disorders, Inflammatory Polyarthropathies, Rheumatoid Arthritis, Gout, Intervertebral Disc Disorders, Arthroscopic Surgeries for Ligament Repair
+      Osteoarthritis; Knee replacement; Osteoporosis; Rheumatoid arthritis; Gout; Slipped disc; ACL tear
+  viii. Varicose veins of lower extremities
+      Varicose veins
+  ix. All internal or external benign neoplasms / tumours, cysts, sinus, polyps, nodules, mass or lump
+      Lipoma; Cyst; Polyp; Nodule; Lump
+  x. Ulcer, erosion or varices of Gastrointestinal tract
+      Gastric ulcer; Peptic ulcer; Gastric erosion; Oesophageal varices
+  xi. Surgical treatment for diseases of middle ear and mastoid, incl. Otitis Media; Cholesteatoma; Perforation of Tympanic Membrane; Tonsils and Adenoids; Nasal Septum; Nasal Sinuses
+      Otitis media; Mastoiditis; Cholesteatoma; Perforated eardrum; Tonsillitis; Adenoids; Deviated nasal septum; Sinusitis
+  Every typed item is recognised for this plan.
+
+Dry run only — nothing was written to ep-billowing-tree-aozzcai1-pooler.c-2.ap-southeast-1.aws.neon.tech. (With these decisions there is nothing to write: ReAssure 3.0 is a code change only.)
