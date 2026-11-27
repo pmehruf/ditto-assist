@@ -7,6 +7,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { ClipboardCheck, CheckCircle2, Search, Stethoscope, X, AlertTriangle, Circle, Tag, BookOpen, Sparkles, Loader2 } from "lucide-react";
 import { MASTER_ILLNESSES, matchSpecificIllness, type SpecificIllnessMatchResult, type DbPlanSpecificIllnessConfig } from "../specificIllnessEngine";
 import { buildGroupedSuggestions } from "../constants/pedSynonymGroups";
+import { getPlanShownName } from "../utils/planDisplayLabel";
 
 interface AiIllnessMatch {
   planName: string;
@@ -411,7 +412,7 @@ export function SpecificIllnessCheckPage({ theme, dynamicSuggestions, dbPlanConf
                                   className={`p-3.5 rounded-xl border space-y-2 ${dark ? "bg-red-500/[0.06] border-red-500/25" : "bg-red-50/60 border-red-200"}`}
                                 >
                                   <div className="flex items-center justify-between gap-2">
-                                    <span className={`text-xs font-black ${dark ? "text-red-300" : "text-red-700"}`}>{plan}</span>
+                                    <span className={`text-xs font-black ${dark ? "text-red-300" : "text-red-700"}`}>{getPlanShownName(plan)}</span>
                                     <span className={`inline-flex items-center gap-1 text-[9px] font-black uppercase tracking-wide ${dark ? "text-amber-400" : "text-amber-700"}`}>
                                       <AlertTriangle className="w-3 h-3" /> 2-Yr Wait Applies
                                     </span>
@@ -450,7 +451,7 @@ export function SpecificIllnessCheckPage({ theme, dynamicSuggestions, dbPlanConf
 
                       {notApplicablePlans.length > 0 && (
                         <p className={`text-[10.5px] ${dark ? "text-stone-500" : "text-stone-400"}`}>
-                          <span className="font-bold">No specific illness wait</span> under: {notApplicablePlans.join(", ")} — the standard 36-month non-specific PED wait applies instead.
+                          <span className="font-bold">No specific illness wait</span> under: {notApplicablePlans.map((p) => getPlanShownName(p)).join(", ")} — the standard 36-month non-specific PED wait applies instead.
                         </p>
                       )}
                     </>
@@ -505,7 +506,7 @@ export function SpecificIllnessCheckPage({ theme, dynamicSuggestions, dbPlanConf
                                     className={`p-3.5 rounded-xl border space-y-1.5 ${dark ? "bg-violet-500/[0.06] border-violet-500/25" : "bg-violet-50/60 border-violet-200"}`}
                                   >
                                     <div className="flex items-center justify-between gap-2">
-                                      <span className={`text-xs font-black ${dark ? "text-violet-300" : "text-violet-700"}`}>{m.planName}</span>
+                                      <span className={`text-xs font-black ${dark ? "text-violet-300" : "text-violet-700"}`}>{getPlanShownName(m.planName)}</span>
                                       <span className={`inline-flex items-center gap-1 text-[9px] font-black uppercase tracking-wide ${dark ? "text-violet-400" : "text-violet-600"}`}>
                                         <Sparkles className="w-3 h-3" /> AI Suggested · {m.confidence}
                                       </span>

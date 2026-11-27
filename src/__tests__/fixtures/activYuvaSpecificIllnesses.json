@@ -1,0 +1,306 @@
+[
+  {
+    "category": "Eye",
+    "illness": "Cataract"
+  },
+  {
+    "category": "Eye",
+    "illness": "Glaucoma"
+  },
+  {
+    "category": "Eye",
+    "illness": "Refractive Error Correction"
+  },
+  {
+    "category": "Ear, Nose & Throat (ENT)",
+    "illness": "Sinusitis"
+  },
+  {
+    "category": "Ear, Nose & Throat (ENT)",
+    "illness": "Rhinitis"
+  },
+  {
+    "category": "Ear, Nose & Throat (ENT)",
+    "illness": "Tonsillitis & Adenitis"
+  },
+  {
+    "category": "Ear, Nose & Throat (ENT)",
+    "illness": "Tympanitis & Non-Traumatic Perforation"
+  },
+  {
+    "category": "Ear, Nose & Throat (ENT)",
+    "illness": "Deviated Nasal Septum"
+  },
+  {
+    "category": "Ear, Nose & Throat (ENT)",
+    "illness": "Otitis Media"
+  },
+  {
+    "category": "Ear, Nose & Throat (ENT)",
+    "illness": "Adenoiditis"
+  },
+  {
+    "category": "Ear, Nose & Throat (ENT)",
+    "illness": "Mastoiditis"
+  },
+  {
+    "category": "Ear, Nose & Throat (ENT)",
+    "illness": "Cholesteatoma"
+  },
+  {
+    "category": "Gynaecology",
+    "illness": "All cysts, masses, swellings, lumps, granulomas, polyps, fibroids and benign tumours of the female genital/urinary system"
+  },
+  {
+    "category": "Gynaecology",
+    "illness": "Polycystic Ovarian Disease (PCOD)"
+  },
+  {
+    "category": "Gynaecology",
+    "illness": "Uterine Prolapse"
+  },
+  {
+    "category": "Gynaecology",
+    "illness": "Fibroids (Fibromyoma)"
+  },
+  {
+    "category": "Gynaecology",
+    "illness": "Breast Lumps (excluding malignant)"
+  },
+  {
+    "category": "Gynaecology",
+    "illness": "Dysfunctional Uterine Bleeding (DUB)"
+  },
+  {
+    "category": "Gynaecology",
+    "illness": "Endometriosis"
+  },
+  {
+    "category": "Gynaecology",
+    "illness": "Menorrhagia"
+  },
+  {
+    "category": "Gynaecology",
+    "illness": "Pelvic Inflammatory Disease (PID)"
+  },
+  {
+    "category": "Orthopaedic / Rheumatological",
+    "illness": "Gout"
+  },
+  {
+    "category": "Orthopaedic / Rheumatological",
+    "illness": "Rheumatism"
+  },
+  {
+    "category": "Orthopaedic / Rheumatological",
+    "illness": "Rheumatoid Arthritis"
+  },
+  {
+    "category": "Orthopaedic / Rheumatological",
+    "illness": "Non-Infective Arthritis"
+  },
+  {
+    "category": "Orthopaedic / Rheumatological",
+    "illness": "Osteoarthritis"
+  },
+  {
+    "category": "Orthopaedic / Rheumatological",
+    "illness": "Osteoporosis"
+  },
+  {
+    "category": "Orthopaedic / Rheumatological",
+    "illness": "Prolapse of Intervertebral Disc"
+  },
+  {
+    "category": "Orthopaedic / Rheumatological",
+    "illness": "Spondylosis"
+  },
+  {
+    "category": "Orthopaedic / Rheumatological",
+    "illness": "Spondyloarthritis"
+  },
+  {
+    "category": "Orthopaedic / Rheumatological",
+    "illness": "Spondylopathies"
+  },
+  {
+    "category": "Orthopaedic / Rheumatological",
+    "illness": "Ankylosing Spondylitis"
+  },
+  {
+    "category": "Orthopaedic / Rheumatological",
+    "illness": "Psoriatic Arthritis / Arthropathy"
+  },
+  {
+    "category": "Orthopaedic / Rheumatological",
+    "illness": "Internal Derangement of Knee"
+  },
+  {
+    "category": "Orthopaedic / Rheumatological",
+    "illness": "Ligament or Tendon Tear"
+  },
+  {
+    "category": "Orthopaedic / Rheumatological",
+    "illness": "Meniscus Tear"
+  },
+  {
+    "category": "Orthopaedic / Rheumatological",
+    "illness": "Joint Replacement Surgery"
+  },
+  {
+    "category": "Orthopaedic / Rheumatological",
+    "illness": "Non-Specific Arthritis"
+  },
+  {
+    "category": "Gastroenterology (Alimentary Canal and Related Organs)",
+    "illness": "Stone in Gall Bladder, Bile Duct and Other Parts of Biliary System"
+  },
+  {
+    "category": "Gastroenterology (Alimentary Canal and Related Organs)",
+    "illness": "Cholecystitis"
+  },
+  {
+    "category": "Gastroenterology (Alimentary Canal and Related Organs)",
+    "illness": "Pancreatitis"
+  },
+  {
+    "category": "Gastroenterology (Alimentary Canal and Related Organs)",
+    "illness": "Fissure in Ano"
+  },
+  {
+    "category": "Gastroenterology (Alimentary Canal and Related Organs)",
+    "illness": "Fistula in Ano"
+  },
+  {
+    "category": "Gastroenterology (Alimentary Canal and Related Organs)",
+    "illness": "Haemorrhoids (Piles)"
+  },
+  {
+    "category": "Gastroenterology (Alimentary Canal and Related Organs)",
+    "illness": "Pilonidal Sinus"
+  },
+  {
+    "category": "Gastroenterology (Alimentary Canal and Related Organs)",
+    "illness": "Ano-Rectal & Perianal Abscess"
+  },
+  {
+    "category": "Gastroenterology (Alimentary Canal and Related Organs)",
+    "illness": "Rectal Prolapse"
+  },
+  {
+    "category": "Gastroenterology (Alimentary Canal and Related Organs)",
+    "illness": "Gastric or Duodenal Erosions or Ulcers"
+  },
+  {
+    "category": "Gastroenterology (Alimentary Canal and Related Organs)",
+    "illness": "Gastritis"
+  },
+  {
+    "category": "Gastroenterology (Alimentary Canal and Related Organs)",
+    "illness": "Duodenitis"
+  },
+  {
+    "category": "Gastroenterology (Alimentary Canal and Related Organs)",
+    "illness": "Colitis"
+  },
+  {
+    "category": "Gastroenterology (Alimentary Canal and Related Organs)",
+    "illness": "Gastroesophageal Reflux Disease (GERD)"
+  },
+  {
+    "category": "Gastroenterology (Alimentary Canal and Related Organs)",
+    "illness": "Cirrhosis"
+  },
+  {
+    "category": "Gastroenterology (Alimentary Canal and Related Organs)",
+    "illness": "Chronic Appendicitis"
+  },
+  {
+    "category": "Gastroenterology (Alimentary Canal and Related Organs)",
+    "illness": "Appendicular Lump"
+  },
+  {
+    "category": "Gastroenterology (Alimentary Canal and Related Organs)",
+    "illness": "Appendicular Abscess"
+  },
+  {
+    "category": "Urogenital (Urinary and Reproductive System)",
+    "illness": "Stones in Urinary System (Kidney, Ureter and Urinary Bladder)"
+  },
+  {
+    "category": "Urogenital (Urinary and Reproductive System)",
+    "illness": "Benign Hypertrophy / Enlargement of Prostate (BPH/BPE)"
+  },
+  {
+    "category": "Urogenital (Urinary and Reproductive System)",
+    "illness": "Hernia"
+  },
+  {
+    "category": "Urogenital (Urinary and Reproductive System)",
+    "illness": "Hydrocele"
+  },
+  {
+    "category": "Urogenital (Urinary and Reproductive System)",
+    "illness": "Varicocele"
+  },
+  {
+    "category": "Urogenital (Urinary and Reproductive System)",
+    "illness": "Spermatocele"
+  },
+  {
+    "category": "Skin",
+    "illness": "Skin Tumour (unless malignant)"
+  },
+  {
+    "category": "Skin",
+    "illness": "All Skin Diseases"
+  },
+  {
+    "category": "General Surgery",
+    "illness": "Any Swelling"
+  },
+  {
+    "category": "General Surgery",
+    "illness": "Tumour"
+  },
+  {
+    "category": "General Surgery",
+    "illness": "Cyst"
+  },
+  {
+    "category": "General Surgery",
+    "illness": "Nodule"
+  },
+  {
+    "category": "General Surgery",
+    "illness": "Ulcer"
+  },
+  {
+    "category": "General Surgery",
+    "illness": "Polyp"
+  },
+  {
+    "category": "General Surgery",
+    "illness": "Mass"
+  },
+  {
+    "category": "General Surgery",
+    "illness": "Lump"
+  },
+  {
+    "category": "General Surgery",
+    "illness": "Granulomas"
+  },
+  {
+    "category": "General Surgery",
+    "illness": "Benign Tumour Anywhere in the Body (unless malignant)"
+  },
+  {
+    "category": "General Surgery",
+    "illness": "Varicose Veins"
+  },
+  {
+    "category": "General Surgery",
+    "illness": "Varicose Ulcers"
+  }
+]

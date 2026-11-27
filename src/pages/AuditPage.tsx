@@ -12,6 +12,7 @@ import { UserProfile } from "../types/user";
 import { formatDisplayTimestamp } from "../utils/timestamps";
 import { translateSourceToLayman } from "../utils/labelTranslation";
 import { getMatchTierInfo } from "../utils/matchTier";
+import { getPlanShownName } from "../utils/planDisplayLabel";
 import { CustomSelect } from "../components/CustomSelect";
 import { ClippedButton } from "../components/ClippedButton";
 import { SortableTh } from "../components/SortableTh";
@@ -315,7 +316,7 @@ export function AuditPage({
         log.userName,
         log.role,
         log.actionType,
-        log.planName,
+        getPlanShownName(log.planName),
         log.description.replace(/"/g, '""'),
         log.snapshot?.draftPlans ? `${log.snapshot.draftPlans.length} drafts active` : "Active draft baseline",
         log.snapshot?.productionPlans ? `${log.snapshot.productionPlans.length} prod active` : "Active prod baseline",
@@ -754,7 +755,7 @@ export function AuditPage({
                     </td>
                     <td className={`py-3 px-5 font-extrabold ${
                       theme === "dark" ? "text-stone-200" : "text-[#111827]"
-                    }`}>{log.planName}</td>
+                    }`}>{getPlanShownName(log.planName)}</td>
                     {/* Plain text, wrapping. The blue badge treatment is
                         reserved for status columns — using it here made an
                         ordinary data value look like a state, and
@@ -1007,7 +1008,7 @@ export function AuditPage({
                               {log.actionType}
                             </span>
                           </td>
-                          <td className="py-3.5 px-5 font-mono text-xs font-extrabold">{log.planName}</td>
+                          <td className="py-3.5 px-5 font-mono text-xs font-extrabold">{getPlanShownName(log.planName)}</td>
                           <td className="py-3.5 px-5 leading-relaxed font-sans font-medium opacity-95 max-w-sm whitespace-normal">
                             {log.description}
                           </td>

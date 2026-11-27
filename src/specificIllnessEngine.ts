@@ -26,7 +26,7 @@ export interface IllnessOverrideRecord {
 export interface MasterIllnessDefinition {
   id: string; // unique key
   parent_illness: string; // normalized English parent
-  category: "Gastroenterology" | "Orthopaedic / Rheumatological" | "Eye" | "ENT" | "Gynaecology" | "Urogenital" | "Skin" | "Neurological" | "General / Benign tumours";
+  category: "Gastroenterology" | "Orthopaedic / Rheumatological" | "Eye" | "ENT" | "Gynaecology" | "Urogenital" | "Skin" | "Neurological" | "General / Benign tumours" | "Cardiovascular" | "Oncology";
   direct_names: string[]; // standard direct names
   aliases: string[]; // different names, same condition
   procedures: string[]; // surgical/medical interventions
@@ -1090,13 +1090,271 @@ export const MASTER_ILLNESSES: MasterIllnessDefinition[] = [
       "Aspire": "All internal or external benign neoplasms/tumours, cyst, sinus, polyps, nodules, mass or lump",
       "Reassure 2.0": "All internal or external benign neoplasms/tumours, cyst, sinus, polyps, nodules, mass or lump"
     }
+  },
+
+  // ── Added November 2026: conditions on the Care Freedom, Care Heart and ReAssure 3.0 lists that the catalog did
+  // not have. Each one lists only the plans that name it, so no existing plan's result changes. Names are kept narrow
+  // on purpose: a word like "malignant" or "heart" would also match other plans' list entries ("... unless malignant")
+  // and wrongly extend these to them (see dbEntryMatchesCatalogDefinition).
+  {
+    id: "cancer_all_types",
+    parent_illness: "Cancer (all types)",
+    category: "Oncology",
+    direct_names: ["cancer", "carcinoma"],
+    aliases: ["leukaemia", "leukemia", "lymphoma", "sarcoma", "melanoma", "myeloma", "adenocarcinoma", "metastatic cancer"],
+    procedures: ["chemotherapy", "radiotherapy"],
+    sub_conditions: [],
+    is_broad_category: false,
+    plan_schedules: {
+      "Care Freedom": "All types of Cancer",
+      "Care Heart": "Treatments / Surgeries for Cancer"
+    }
+  },
+  {
+    id: "cerebrovascular_accident",
+    parent_illness: "Cerebrovascular accident (stroke)",
+    category: "Neurological",
+    direct_names: ["cerebrovascular accident", "cva", "stroke"],
+    aliases: ["brain stroke", "cerebral stroke", "ischaemic stroke", "ischemic stroke", "haemorrhagic stroke", "hemorrhagic stroke", "brain haemorrhage", "brain hemorrhage", "cerebral haemorrhage", "cerebral hemorrhage", "cerebral infarction", "subarachnoid haemorrhage", "subarachnoid hemorrhage", "paralytic stroke"],
+    procedures: [],
+    sub_conditions: [],
+    is_broad_category: false,
+    plan_schedules: {
+      "Care Freedom": "Cerebrovascular accident",
+      "Care Heart": "Treatment of Cerebrovascular disorders"
+    }
+  },
+  {
+    id: "cerebrovascular_other",
+    parent_illness: "Other cerebrovascular disorders",
+    category: "Neurological",
+    direct_names: ["cerebrovascular disease", "cerebrovascular disorder", "transient ischaemic attack", "transient ischemic attack", "tia"],
+    aliases: ["mini stroke", "cerebral aneurysm", "brain aneurysm", "carotid artery stenosis", "cerebral venous thrombosis", "moyamoya disease"],
+    procedures: ["carotid endarterectomy", "aneurysm coiling", "aneurysm clipping"],
+    sub_conditions: [],
+    is_broad_category: false,
+    plan_schedules: {
+      "Care Heart": "Treatment of Cerebrovascular disorders"
+    }
+  },
+  {
+    id: "renal_failure",
+    parent_illness: "Renal failure / End-stage renal disease",
+    category: "Urogenital",
+    direct_names: ["renal failure", "kidney failure", "end stage renal disease", "end stage kidney disease", "esrd", "eskd"],
+    aliases: ["chronic renal failure", "acute renal failure", "chronic kidney failure", "renal insufficiency"],
+    procedures: ["dialysis", "haemodialysis", "hemodialysis", "peritoneal dialysis", "kidney transplant", "renal transplant"],
+    sub_conditions: [],
+    is_broad_category: false,
+    plan_schedules: {
+      "Care Freedom": "Renal Failure / End-stage Renal Disease",
+      "Care Heart": "Treatment of other renal complications and disorders"
+    }
+  },
+  {
+    id: "renal_disorders_other",
+    parent_illness: "Other kidney (renal) disorders",
+    category: "Urogenital",
+    // Not "renal disease" on its own: Care Freedom's list entry "End-stage Renal Disease" would then extend this
+    // Care Heart-only entry to Care Freedom (see dbEntryMatchesCatalogDefinition).
+    direct_names: ["kidney disease", "chronic kidney disease", "chronic renal disease", "ckd", "nephropathy", "nephritis"],
+    aliases: ["glomerulonephritis", "nephrotic syndrome", "nephritic syndrome", "polycystic kidney disease", "iga nephropathy", "diabetic nephropathy", "lupus nephritis", "hydronephrosis", "pyelonephritis", "renal artery stenosis", "acute kidney injury"],
+    procedures: [],
+    sub_conditions: [],
+    is_broad_category: false,
+    plan_schedules: {
+      "Care Heart": "Treatment of other renal complications and disorders"
+    }
+  },
+  {
+    id: "end_stage_liver_disease",
+    parent_illness: "End-stage liver disease",
+    category: "Gastroenterology",
+    direct_names: ["end stage liver disease", "esld", "liver failure", "hepatic failure"],
+    aliases: ["chronic liver failure", "decompensated liver disease", "decompensated cirrhosis"],
+    procedures: ["liver transplant"],
+    sub_conditions: [],
+    is_broad_category: false,
+    plan_schedules: {
+      "Care Freedom": "End-stage liver disease"
+    }
+  },
+  {
+    id: "myocardial_infarction",
+    parent_illness: "Myocardial infarction (heart attack)",
+    category: "Cardiovascular",
+    direct_names: ["myocardial infarction", "heart attack", "mi"],
+    aliases: ["stemi", "nstemi", "acute myocardial infarction", "old myocardial infarction"],
+    procedures: [],
+    sub_conditions: [],
+    is_broad_category: false,
+    plan_schedules: {
+      "Care Freedom": "Myocardial Infarction"
+    }
+  },
+  {
+    id: "heart_failure",
+    parent_illness: "Heart failure",
+    category: "Cardiovascular",
+    direct_names: ["heart failure", "cardiac failure", "congestive heart failure", "congestive cardiac failure", "chf", "ccf"],
+    aliases: ["left ventricular failure", "right heart failure", "ventricular failure"],
+    procedures: [],
+    sub_conditions: [],
+    is_broad_category: false,
+    plan_schedules: {
+      "Care Freedom": "Heart Failure"
+    }
+  },
+  {
+    id: "cardiomyopathy",
+    parent_illness: "Cardiomyopathy",
+    category: "Cardiovascular",
+    direct_names: ["cardiomyopathy", "cardiomyopathies"],
+    aliases: ["dilated cardiomyopathy", "hypertrophic cardiomyopathy", "restrictive cardiomyopathy", "dcm", "hcm", "hocm"],
+    procedures: [],
+    sub_conditions: [],
+    is_broad_category: false,
+    plan_schedules: {
+      "Care Freedom": "Cardiomyopathies"
+    }
+  },
+  {
+    id: "arrhythmia_heart_block",
+    parent_illness: "Arrhythmia / Heart block",
+    category: "Cardiovascular",
+    direct_names: ["arrhythmia", "arrythmia", "dysrhythmia", "heart block"],
+    aliases: ["atrial fibrillation", "afib", "atrial flutter", "ventricular tachycardia", "ventricular fibrillation", "supraventricular tachycardia", "svt", "av block", "atrioventricular block", "complete heart block", "sick sinus syndrome", "wolff-parkinson-white syndrome", "wpw syndrome", "long qt syndrome", "irregular heartbeat"],
+    procedures: ["pacemaker implantation", "radiofrequency ablation", "catheter ablation", "cardioversion"],
+    sub_conditions: [],
+    is_broad_category: false,
+    plan_schedules: {
+      "Care Freedom": "Arrhythmia / Heart blocks"
+    }
+  },
+  {
+    id: "fracture",
+    parent_illness: "Fracture (breakage of bones)",
+    category: "Orthopaedic / Rheumatological",
+    direct_names: ["fracture", "bone fracture", "broken bone", "breakage of bones"],
+    aliases: ["hairline fracture", "compound fracture", "fractured", "broken arm", "broken leg", "broken wrist", "broken ankle", "broken hip"],
+    procedures: [],
+    sub_conditions: [],
+    is_broad_category: false,
+    plan_schedules: {
+      "Care Heart": "Treatment for breakage of bones"
+    }
+  },
+  // Care Heart lists total knee replacement only, so it gets this narrow entry instead of the broad "joint_replacement"
+  // one (which also covers hip / shoulder replacement).
+  {
+    id: "knee_replacement_total",
+    parent_illness: "Total knee replacement",
+    category: "Orthopaedic / Rheumatological",
+    direct_names: ["total knee replacement", "knee replacement", "tkr", "total knee arthroplasty", "knee arthroplasty"],
+    aliases: [],
+    procedures: [],
+    sub_conditions: [],
+    is_broad_category: false,
+    plan_schedules: {
+      "Care Heart": "Treatment of Total Knee Replacement"
+    }
+  },
+  {
+    id: "tympanic_membrane_perforation",
+    parent_illness: "Perforation of tympanic membrane",
+    category: "ENT",
+    direct_names: ["perforation of tympanic membrane", "tympanic membrane perforation", "perforated eardrum", "perforated ear drum", "eardrum perforation", "ruptured eardrum"],
+    aliases: [],
+    procedures: [],
+    sub_conditions: [],
+    is_broad_category: false,
+    plan_schedules: {
+      "Reassure 2.0": "Surgical treatment for diseases of middle ear and mastoid (including otitis media, cholesteatoma, perforation of tympanic membrane), Tonsils and adenoids, nasal septum and nasal sinuses"
+    }
   }
 ];
 
 /**
- * Standardizes general system plan names to the matching scope keys
+ * Specific Illness schedules of the plans added in November 2026, by catalog id, in each plan's own wording (the lists
+ * the owner supplied). One block per plan, so a list can be checked against the owner's copy line by line; applied onto
+ * MASTER_ILLNESSES just below. Conditions the catalog did not have are the new entries at the end of MASTER_ILLNESSES.
+ */
+const CARE_ARTHRITIS = "Arthritis (if non-infective), Osteoarthritis, Osteoporosis, Gout, Rheumatism, Spinal Disorders, Joint Replacement Surgery, Arthroscopic Knee Surgeries, ACL Reconstruction, Meniscal and Ligament Repair";
+const CARE_ENT = "Surgical treatments for benign ENT disorders and surgeries, including but not limited to: Adenoidectomy; Mastoidectomy; Tonsillectomy; Tympanoplasty; Nasal Septum Deviation; Sinusitis and related disorders";
+const CARE_TUMOURS = "Internal tumours, skin tumours, cysts, nodules, polyps, including breast lumps of any kind, unless malignant";
+const CARE_STONES = "Kidney Stone, Ureteric Stone, Lithotripsy, Gall Bladder Stone";
+const CARE_HYSTERECTOMY = "Hysterectomy for menorrhagia, Fibromyoma or prolapse of uterus unless necessitated by malignancy";
+const FREEDOM_ARTHRITIS = "Arthritis (if non-infective), Osteoarthritis, Osteoporosis, Gout, Rheumatism and Spinal Disorders, Joint Replacement Surgery";
+export const NOVEMBER_2026_SCHEDULES: Record<string, Record<string, string>> = {
+  "Care Ultimate": {
+    osteoarthritis: CARE_ARTHRITIS, osteoporosis: CARE_ARTHRITIS, gout: CARE_ARTHRITIS, rheumatoid_arthritis: CARE_ARTHRITIS,
+    non_infective_arthritis: CARE_ARTHRITIS, spondylosis: CARE_ARTHRITIS, slipped_disc: CARE_ARTHRITIS, joint_replacement: CARE_ARTHRITIS,
+    knee_derangement: CARE_ARTHRITIS,
+    sinusitis: CARE_ENT, deviated_nasal_septum: CARE_ENT, tonsillitis: CARE_ENT, otitis_media: CARE_ENT,
+    bph: "Benign Prostatic Hypertrophy (BPH)",
+    cataract: "Cataract",
+    menorrhagia: "Dilatation and Curettage (D&C)",
+    piles: "Fissure / Fistula in anus, Hemorrhoids / Piles, Pilonidal Sinus, Gastric and Duodenal Ulcers",
+    fissure_fistula: "Fissure / Fistula in anus, Hemorrhoids / Piles, Pilonidal Sinus, Gastric and Duodenal Ulcers",
+    pilonidal_sinus: "Fissure / Fistula in anus, Hemorrhoids / Piles, Pilonidal Sinus, Gastric and Duodenal Ulcers",
+    gastric_ulcer: "Fissure / Fistula in anus, Hemorrhoids / Piles, Pilonidal Sinus, Gastric and Duodenal Ulcers",
+    ovarian_cyst: "Surgery of Genito-urinary system unless necessitated by malignancy",
+    hernia: "All types of Hernia and Hydrocele",
+    fibroids: `${CARE_HYSTERECTOMY}; Myomectomy for fibroids`,
+    uterine_prolapse: CARE_HYSTERECTOMY, hysterectomy_standalone: CARE_HYSTERECTOMY,
+    any_cyst: CARE_TUMOURS, skin_tumour: CARE_TUMOURS, breast_lump: CARE_TUMOURS,
+    urinary_stone: CARE_STONES, gallbladder_stone: CARE_STONES,
+    varicose_veins: "Varicose veins and varicose ulcers",
+    parkinsons_alzheimers_dementia: "Parkinson's disease, Alzheimer's disease or Dementia",
+  },
+  "Care Freedom": {
+    osteoarthritis: FREEDOM_ARTHRITIS, osteoporosis: FREEDOM_ARTHRITIS, gout: FREEDOM_ARTHRITIS, rheumatoid_arthritis: FREEDOM_ARTHRITIS,
+    non_infective_arthritis: FREEDOM_ARTHRITIS, spondylosis: FREEDOM_ARTHRITIS, slipped_disc: FREEDOM_ARTHRITIS, joint_replacement: FREEDOM_ARTHRITIS,
+    knee_derangement: "Arthroscopic Knee Surgeries, ACL Reconstruction, Meniscal and Ligament Repair",
+    sinusitis: CARE_ENT, deviated_nasal_septum: CARE_ENT, tonsillitis: CARE_ENT, otitis_media: CARE_ENT,
+    bph: "Benign Prostatic Hypertrophy (BPH)",
+    cataract: "Cataract",
+    menorrhagia: "Dilatation and Curettage (D&C)",
+    piles: "Fissure / Fistula in anus, Hemorrhoids / Piles, Pilonidal Sinus, Ulcers of Gastrointestinal tract",
+    fissure_fistula: "Fissure / Fistula in anus, Hemorrhoids / Piles, Pilonidal Sinus, Ulcers of Gastrointestinal tract",
+    pilonidal_sinus: "Fissure / Fistula in anus, Hemorrhoids / Piles, Pilonidal Sinus, Ulcers of Gastrointestinal tract",
+    gastric_ulcer: "Fissure / Fistula in anus, Hemorrhoids / Piles, Pilonidal Sinus, Ulcers of Gastrointestinal tract",
+    ovarian_cyst: "Surgery of Genito-urinary system unless necessitated by malignancy",
+    hernia: "All types of Hernia and Hydrocele",
+    fibroids: `${CARE_HYSTERECTOMY}; Myomectomy for fibroids`,
+    uterine_prolapse: CARE_HYSTERECTOMY, hysterectomy_standalone: CARE_HYSTERECTOMY,
+    any_cyst: CARE_TUMOURS, skin_tumour: CARE_TUMOURS, breast_lump: CARE_TUMOURS,
+    urinary_stone: CARE_STONES, gallbladder_stone: CARE_STONES,
+    varicose_veins: "Varicose veins and varicose ulcers",
+    pancreatitis: "Pancreatitis",
+    retinal_disorders: "Procedures for retinal disorders",
+  },
+  "Care Heart": {
+    cataract: "Treatment of Cataract",
+    hernia: "Surgery for treatment of all types of Hernia",
+    hysterectomy_standalone: "Hysterectomy",
+    bph: "Surgeries for Benign Prostate Hypertrophy (BPH)",
+    urinary_stone: "Surgical treatment of stones of renal system",
+  },
+};
+for (const [plan, byId] of Object.entries(NOVEMBER_2026_SCHEDULES)) {
+  for (const [id, text] of Object.entries(byId)) {
+    const definition = MASTER_ILLNESSES.find((d) => d.id === id);
+    if (!definition) throw new Error(`NOVEMBER_2026_SCHEDULES: unknown specific illness id "${id}" (${plan})`);
+    definition.plan_schedules[plan] = text;
+  }
+}
+
+/** Every plan key that has its own schedule in MASTER_ILLNESSES (after the table above is applied). */
+const PLAN_SCHEDULE_KEYS = new Set(MASTER_ILLNESSES.flatMap((d) => Object.keys(d.plan_schedules)));
+
+/**
+ * Standardizes general system plan names to the matching scope keys.
+ * A plan key that has its own schedule is returned unchanged: the loose "care" rule below would otherwise fold
+ * "Care Ultimate", "Care Heart" and "Care Freedom" into "Care Supreme" and show Care Supreme's specific illnesses.
  */
 export function normalizePlanName(rawPlan: string): string {
+  if (PLAN_SCHEDULE_KEYS.has(rawPlan)) return rawPlan;
   const normalized = rawPlan.toLowerCase();
   if (normalized.includes("optima") || normalized.includes("secure") || normalized.includes("hdfc")) {
     return "Optima Secure";
@@ -1160,13 +1418,31 @@ function singularizeText(text: string): string {
  */
 export function matchesPhrase(input: string, phrase: string): boolean {
   const normInput = singularizeText(collapseSeparators(input.toLowerCase().trim()));
-  const normPhrase = singularizeText(collapseSeparators(phrase.toLowerCase().trim()));
-  if (normInput === normPhrase) return true;
+  const compiled = compiledPhrase(phrase);
+  if (normInput === compiled.normPhrase) return true;
+  return compiled.regex.test(normInput);
+}
 
-  // Escape any regex characters
-  const escaped = normPhrase.replace(/[-/\\^$*+?.()|[\]{}]/g, "\\$&");
-  const regex = new RegExp(`(^|\\s|[^a-zA-Z0-9])${escaped}($|\\s|[^a-zA-Z0-9])`, "i");
-  return regex.test(normInput);
+/**
+ * Normalised form and compiled whole-phrase regex of each phrase matchesPhrase has seen. Phrases are catalog names and
+ * saved-list entries (callers never pass free typing as the phrase), so the set is small; it is capped anyway. Caching
+ * changes no result — the same phrase always normalises and compiles the same way — but a lookup with several saved
+ * lists no longer rebuilds tens of thousands of regexes (measured 35 ms -> 131 ms per lookup with the November 2026
+ * lists before this cache; the Specific Illness Check page runs a lookup on every keystroke).
+ */
+const PHRASE_CACHE_LIMIT = 10000;
+const phraseCache = new Map<string, { normPhrase: string; regex: RegExp }>();
+function compiledPhrase(phrase: string): { normPhrase: string; regex: RegExp } {
+  let compiled = phraseCache.get(phrase);
+  if (!compiled) {
+    const normPhrase = singularizeText(collapseSeparators(phrase.toLowerCase().trim()));
+    // Escape any regex characters
+    const escaped = normPhrase.replace(/[-/\\^$*+?.()|[\]{}]/g, "\\$&");
+    compiled = { normPhrase, regex: new RegExp(`(^|\\s|[^a-zA-Z0-9])${escaped}($|\\s|[^a-zA-Z0-9])`, "i") };
+    if (phraseCache.size >= PHRASE_CACHE_LIMIT) phraseCache.clear();
+    phraseCache.set(phrase, compiled);
+  }
+  return compiled;
 }
 
 /** A plan's DB-backed Specific Illness List, as fetched from /api/plan-configs
@@ -1194,6 +1470,19 @@ function dbEntryMatchesCatalogDefinition(definition: MasterIllnessDefinition, il
     definition.direct_names.some((dn) => matchesPhrase(illnessText, dn)) ||
     definition.aliases.some((al) => matchesPhrase(illnessText, al))
   );
+}
+
+/** Whether a saved-list entry names any catalog condition. The catalog is fixed once this module has loaded, so the
+ * answer for an entry text never changes; it is worked out once instead of on every lookup (see compiledPhrase). */
+const knownCatalogIllnessCache = new Map<string, boolean>();
+function isKnownCatalogIllness(illnessText: string): boolean {
+  let known = knownCatalogIllnessCache.get(illnessText);
+  if (known === undefined) {
+    known = MASTER_ILLNESSES.some((def) => dbEntryMatchesCatalogDefinition(def, illnessText));
+    if (knownCatalogIllnessCache.size >= PHRASE_CACHE_LIMIT) knownCatalogIllnessCache.clear();
+    knownCatalogIllnessCache.set(illnessText, known);
+  }
+  return known;
 }
 
 /**
@@ -1268,6 +1557,11 @@ export function matchSpecificIllness(
       if (lower.includes("valve") || lower.includes("lens") || lower.includes("cataract") || lower.includes("heart") || lower.includes("cardiac")) {
         continue;
       }
+    }
+    // "Heat stroke" / "sun stroke" are not strokes, and a TIA ("mini stroke") is not a cerebrovascular ACCIDENT
+    // (it has its own entry, cerebrovascular_other).
+    if (definition.id === "cerebrovascular_accident" && /\b(heat|sun)\s*stroke\b|\bmini stroke\b|\btransient isch/.test(normalizedInput)) {
+      continue;
     }
 
     let matched = false;
@@ -1394,8 +1688,7 @@ export function matchSpecificIllness(
     entries.forEach((entry) => {
       const illnessText = entry.illness?.trim();
       if (!illnessText) return;
-      const isKnownCatalogIllness = MASTER_ILLNESSES.some((def) => dbEntryMatchesCatalogDefinition(def, illnessText));
-      if (isKnownCatalogIllness) return; // already handled via plansApplicable extension above
+      if (isKnownCatalogIllness(illnessText)) return; // already handled via plansApplicable extension above
       if (!matchesPhrase(normalizedInput, illnessText)) return;
       const key = illnessText.toLowerCase();
       if (!customMatches.has(key)) {

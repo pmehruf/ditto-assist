@@ -10,6 +10,7 @@ import { LoggedUser } from "../types/user";
 import { ChangeLogEntry } from "../types/changeLog";
 import { COMMON_SMOKE_TEST_PEDS } from "../constants/commonSmokeTestPeds";
 import { getMatchTierInfo } from "../utils/matchTier";
+import { getPlanShownName } from "../utils/planDisplayLabel";
 import { CustomSelect } from "../components/CustomSelect";
 import { ClippedButton } from "../components/ClippedButton";
 
@@ -393,7 +394,7 @@ export function SmokeTestPage({
                 panelClassName="bg-[#111111] border-[rgba(224,141,75,0.18)] text-[#F2F2F2]"
                 selectedOptionClassName="bg-[rgba(224,141,75,0.10)] text-white border-[#E08D4B]"
                 checkColorClassName="text-[#E08D4B]"
-                options={productionPlans.map((p) => ({ value: p, label: p }))}
+                options={productionPlans.map((p) => ({ value: p, label: getPlanShownName(p) }))}
               />
             </div>
           </div>

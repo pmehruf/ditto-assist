@@ -7,6 +7,7 @@ import React, { useCallback, useEffect, useMemo, useState } from "react";
 import { mappingFetch } from "../utils/mappingFetch";
 import { describeCategoryChain, type ChainTraceLike } from "../utils/categoryChainText";
 import { useCategoryLabels } from "../utils/categoryLabels";
+import { getPlanShownName } from "../utils/planDisplayLabel";
 
 /**
  * Mapping Control > Rules (Phase 3B-ii): the routing pipeline as the engine runs it, with the controls an admin
@@ -230,7 +231,7 @@ export function MappingRulesPanel({ theme, canManage }: { theme: "light" | "dark
           <input className={input} placeholder="Condition, e.g. sleep apnea" value={trace.term} onChange={(e) => setTrace((t) => ({ ...t, term: e.target.value }))} onKeyDown={(e) => e.key === "Enter" && trace.term.trim() && runTrace()} />
           <select className={`${input} md:w-64`} value={trace.plan} onChange={(e) => setTrace((t) => ({ ...t, plan: e.target.value }))}>
             {plans.map((p) => (
-              <option key={p}>{p}</option>
+              <option key={p} value={p}>{getPlanShownName(p)}</option>
             ))}
           </select>
           <button className={btn(true)} disabled={!trace.term.trim() || !trace.plan} onClick={runTrace}>
@@ -364,7 +365,7 @@ export function MappingRulesPanel({ theme, canManage }: { theme: "light" | "dark
                           {r.kind === "primitive" && <span className="text-[10px] px-1.5 py-0.5 rounded bg-stone-500/20">built-in step</span>}
                           {r.kind === "rule" && !r.builtIn && <span className="text-[10px] px-1.5 py-0.5 rounded bg-blue-500/20">custom</span>}
                           {!r.enabled && <span className="text-[10px] px-1.5 py-0.5 rounded bg-amber-500/20 ml-1">disabled</span>}
-                          {r.planScope && <span className="text-[10px] px-1.5 py-0.5 rounded bg-stone-500/20 ml-1">{r.planScope}</span>}
+                          {r.planScope && <span className="text-[10px] px-1.5 py-0.5 rounded bg-stone-500/20 ml-1">{getPlanShownName(r.planScope)}</span>}
                         </div>
                         <div className={`text-xs ${muted}`}>{r.description}</div>
                       </div>
