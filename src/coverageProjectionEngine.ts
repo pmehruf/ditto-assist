@@ -31,16 +31,24 @@
 //   bonusTracks: [{ label, growthPct, capPct, capAbsolute? }]
 //     capPct: null = uncapped. capAbsolute (rupees): an extra absolute ceiling
 //     on top of capPct (used by Activ One Max/NXT's Rs 3 Cr cap).
-//   bonusMode: 'formula' (default) | 'unusedBaseCarryforward' | 'clawbackAccrual' | 'loyaltyBoost'
+//   bonusMode: 'cumulativeCarryForward' (default) | 'formula' | 'unusedBaseCarryforward' | 'clawbackAccrual' | 'loyaltyBoost'
 //     Resolved per-track: a track's own `mode` wins if set, else the plan's
-//     `bonusMode`, else 'formula' -- almost every plan uses ONE mode across
-//     all its tracks (unaffected by this), but Care Ultimate mixes 'formula'
-//     (Loyalty/Infinity Bonus) with 'loyaltyBoost' (its separate Loyalty
-//     Boost track) on the same plan.
-//     'formula': bonusTracks[i] value each year = min(cap, growthPct% x SI x (year-1)),
-//     a pure function of elapsed policy years, unaffected by claims (confirmed:
-//     "irrespective of claims made" language for Plus/Infinite Benefit,
-//     Cumulative Bonus/Super/Booster, Super Credit, Loyalty/Infinity Bonus).
+//     `bonusMode`, else 'cumulativeCarryForward' -- almost every plan uses ONE
+//     mode across all its tracks (unaffected by this), but Care Ultimate mixes
+//     'cumulativeCarryForward' (Loyalty/Infinity Bonus) with 'loyaltyBoost'
+//     (its separate Loyalty Boost track) on the same plan.
+//     'cumulativeCarryForward' (default): a STATEFUL, per-track balance for
+//     bonuses added every renewal irrespective of claims (Plus/Infinite
+//     Benefit, Cumulative Bonus/Super/Booster, Super Credit, Yuva Credit,
+//     Loyalty/Infinity Bonus). A claim never forfeits the bonus -- it only
+//     uses what it draws. At each renewal:
+//       new balance = min(cap, UNUTILISED balance + growthPct% x SI)
+//     Each track keeps its own balance and cap; claims still draw tracks in
+//     bonusTracks order (the claim-settlement hierarchy). With no claims this
+//     equals min(cap, growthPct% x SI x (year-1)).
+//     'formula': legacy pure elapsed-year value min(cap, growthPct% x SI x
+//     (year-1)), which ignores claim draw-downs (the bonus "heals" fully each
+//     renewal). No PLANS entry uses it any more; kept for explicit opt-in.
 //     'unusedBaseCarryforward': bonusTracks[0] accumulates the UNUSED portion of
 //     Base SI at the end of each year (this is how ReAssure 2.0/3.0/Aspire's
 //     Booster+ actually works: "if Base SI is not used during a policy year,
@@ -135,7 +143,7 @@ export interface Multiplier {
 }
 
 export type RestorationType = "annual" | "lifetime" | "always";
-export type BonusMode = "formula" | "unusedBaseCarryforward" | "clawbackAccrual" | "loyaltyBoost";
+export type BonusMode = "cumulativeCarryForward" | "formula" | "unusedBaseCarryforward" | "clawbackAccrual" | "loyaltyBoost";
 export type AddonKey = "none" | "cbs" | "cbb" | "ncbSuper" | "infinityBonus";
 export type RestorationClaimRule = "baseCapped" | "independentBucket";
 export type IllnessScope = "anyIllness" | "differentIllness";
@@ -502,8 +510,9 @@ export const PLANS: PlanDef[] = [
     // first-claim state machine:
     //  - Yuva Credit: +100% of Base SI on every continuous renewal
     //    (irrespective of claims in the prior year), up to a 1000%/10X cap.
-    //    A pure elapsed-year formula track -- claims never affect it, which
-    //    is exactly what bonusMode 'formula' (the default) already gives.
+    //    A 'cumulativeCarryForward' track (the default mode): a claim only
+    //    uses what it draws, and each renewal adds the fresh +100% to the
+    //    unutilised balance, up to the cap.
     //  - Yuva Reload: restores 100% of Base SI, pre-triggered from policy
     //    Year 1 (so even the FIRST admissible claim can draw on it, giving
     //    up to 2X Base SI for that claim -- Base + Reload, since Credit is
@@ -670,11 +679,16 @@ function bonusCap(track: BonusTrack, SI: number): number {
 // except Care Ultimate uses one uniform mode across all of its tracks (their
 // tracks never set `mode`), so this is a no-op generalization for them.
 function trackMode(plan: ResolvedPlan, track: BonusTrack): BonusMode {
-  return track.mode || plan.bonusMode || "formula";
+  return track.mode || plan.bonusMode || "cumulativeCarryForward";
 }
 
 function isStatefulMode(mode: BonusMode): boolean {
-  return mode === "unusedBaseCarryforward" || mode === "clawbackAccrual" || mode === "loyaltyBoost";
+  return (
+    mode === "cumulativeCarryForward" ||
+    mode === "unusedBaseCarryforward" ||
+    mode === "clawbackAccrual" ||
+    mode === "loyaltyBoost"
+  );
 }
 
 // Pure elapsed-year formula value for one track: a function of the policy
@@ -914,6 +928,13 @@ function simulateGeneric(
     const hadClaimThisYear = claims.length > 0;
     persistentBonus = plan.bonusTracks.map((track, i) => {
       const mode = trackMode(plan, track);
+      if (mode === "cumulativeCarryForward") {
+        // Renewal: carry forward only what this year's claims left in the
+        // track (bt[i], already drawn down), then add the fresh annual bonus,
+        // clipped at this track's own cap. Claims never forfeit the rest.
+        const annualBonus = (SI * track.growthPct) / 100;
+        return Math.min(bonusCap(track, SI), bt[i] + annualBonus);
+      }
       if (mode === "unusedBaseCarryforward") {
         // Unused Base SI this year is credited at year end, on top of
         // whatever this year's claims already drew the balance down to
@@ -953,13 +974,19 @@ function simulateGeneric(
         }
         return 0;
       }
-      return persistentBonus[i]; // formula-mode index: unused, left as-is
+      return persistentBonus[i]; // legacy 'formula'-mode index: unused, left as-is
     });
 
     const closing: YearState = {
       base,
       multiplier: mult,
-      bonusTracks: plan.bonusTracks.map((track, i) => (isStatefulMode(trackMode(plan, track)) ? persistentBonus[i] : bt[i])),
+      // 'cumulativeCarryForward' closes the year at its post-claim balance
+      // (bt[i]); the renewal credit stored in persistentBonus[i] only shows up
+      // as NEXT year's opening, exactly like the old elapsed-year display.
+      bonusTracks: plan.bonusTracks.map((track, i) => {
+        const mode = trackMode(plan, track);
+        return isStatefulMode(mode) && mode !== "cumulativeCarryForward" ? persistentBonus[i] : bt[i];
+      }),
       restoration: restoration.triggered ? restoration.remaining : 0,
     };
 

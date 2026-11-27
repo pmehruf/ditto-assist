@@ -120,23 +120,78 @@ describe("coverageProjectionEngine", () => {
     close(r[8].closing.bonusTracks[1], 80 * L, "Care Supreme (CBB) Y9 CBB uncapped: 100% x 8 years = 800%");
   });
 
-  it("Aditya Birla Activ One MAX: bonus is a pure elapsed-year formula, not permanently reduced by a claim", () => {
-    // (5L): Year7 claim(17.5L) draws bonus 25L->12.5L, but Year8 must show
-    // bonus back at its 500% cap (25L), matching the policy doc ("Claim
-    // Impact on Super Credit: None").
+  it("Aditya Birla Activ One MAX: a claim only uses the bonus it draws; the unutilised balance carries forward + fresh annual bonus", () => {
+    // (5L): Year7 claim(17.5L) draws bonus 25L->12.5L. Year8 opening =
+    // unutilised 12.5L + fresh 100% (5L) = 17.5L, NOT a full reset to 25L.
     const p = resolvePlan("ab_max")!;
     const r = simulate(p, 5 * L, 9, { 7: [17.5 * L] });
     close(r[6].opening.bonusTracks[0], 25 * L, "AOM Y7 bonus at cap before claim");
     const c1 = r[6].claims[0];
     close(c1.bonusTracks[0], 12.5 * L, "AOM Y7 claim(17.5L): bonus drawn down to 12.5L for this claim");
-    close(r[7].opening.bonusTracks[0], 25 * L, "AOM Y8 bonus resumes at full 500% cap, unaffected by Y7 claim");
+    close(r[6].closing.bonusTracks[0], 12.5 * L, "AOM Y7 closing bonus = post-claim balance (renewal credit not yet added)");
+    close(r[7].opening.bonusTracks[0], 17.5 * L, "AOM Y8 opening = 12.5L unutilised + 5L fresh annual bonus");
+    close(r[8].opening.bonusTracks[0], 22.5 * L, "AOM Y9 opening = 17.5L + 5L (no claim in Y8)");
     close(r[7].opening.restoration, 5 * L, "AOM Y8 restoration persists (lifetime type, triggered in Y7)");
   });
 
-  it("HDFC Ergo Optima Secure+: Infinite Benefit is unaffected by a Year4 claim", () => {
+  it("HDFC Ergo Optima Secure+: Infinite Benefit carries forward only the unutilised balance after a Year4 claim", () => {
+    // Y4 opening bonus 30L. Claims 17L + 16L use base 10L, secure 10L, then
+    // 13L of bonus -> 17L left. Y5 opening = 17L + fresh 10L = 27L (not 40L).
     const p = resolvePlan("hdfc_secure_plus")!;
     const r = simulate(p, 10 * L, 5, { 4: [17 * L, 16 * L] });
-    close(r[4].opening.bonusTracks[0], 40 * L, "OS+ Y5 bonus = pure formula (year-1)*10L, unaffected by Y4 claims");
+    close(r[3].opening.bonusTracks[0], 30 * L, "OS+ Y4 opening bonus = 30L");
+    close(r[3].closing.bonusTracks[0], 17 * L, "OS+ Y4 closing bonus = 17L after drawing 13L");
+    close(r[4].opening.bonusTracks[0], 27 * L, "OS+ Y5 opening bonus = 17L unutilised + 10L fresh");
+  });
+
+  it("Cumulative bonus carry-forward: fresh bonus is clipped at the cap after a partial draw", () => {
+    // Care Supreme (no add-on), 10L: Cumulative Bonus 50%/yr, cap 100%.
+    // Y3 opening is at the 10L cap. A 12L claim uses base 10L + 2L bonus -> 8L
+    // left. Y4 opening = min(10L cap, 8L + 5L) = 10L.
+    const p = resolvePlan("care_supreme", { addon: "none" })!;
+    const r = simulate(p, 10 * L, 5, { 3: [12 * L] });
+    close(r[2].opening.bonusTracks[0], 10 * L, "Y3 opening at cap");
+    close(r[2].closing.bonusTracks[0], 8 * L, "Y3 closing = 8L after a 2L draw");
+    close(r[3].opening.bonusTracks[0], 10 * L, "Y4 opening = min(cap, 8L + 5L) = 10L");
+  });
+
+  it("Cumulative bonus carry-forward: claim larger than the bonus empties it, fresh bonus restarts next renewal", () => {
+    // Care Supreme (no add-on), 10L, claim 25L in Y3: base 10L + bonus 10L, then
+    // restoration/shortfall. Bonus balance = 0; Y4 opening = 0 + 5L.
+    const p = resolvePlan("care_supreme", { addon: "none" })!;
+    const r = simulate(p, 10 * L, 5, { 3: [25 * L] });
+    close(r[2].closing.bonusTracks[0], 0, "Y3 closing bonus fully utilised");
+    close(r[3].opening.bonusTracks[0], 5 * L, "Y4 opening = 0 unutilised + 5L fresh");
+    close(r[4].opening.bonusTracks[0], 10 * L, "Y5 opening = 5L + 5L, back to the 100% cap");
+  });
+
+  it("Cumulative bonus carry-forward: Care Supreme CB and CBS keep separate balances, caps and draw order", () => {
+    // 10L, default CBS add-on. Y7: CB 10L (cap 100%), CBS 50L (cap 500%).
+    // Claim 30L: base 10L, CB 10L, CBS 10L -> CB 0, CBS 40L.
+    // Y8 opening: CB = min(10L, 0 + 5L) = 5L; CBS = min(50L, 40L + 10L) = 50L.
+    const p = resolvePlan("care_supreme", { addon: "cbs" })!;
+    const r = simulate(p, 10 * L, 8, { 7: [30 * L] });
+    close(r[6].closing.bonusTracks[0], 0, "Y7 closing CB fully used (first in hierarchy)");
+    close(r[6].closing.bonusTracks[1], 40 * L, "Y7 closing CBS = 40L");
+    close(r[7].opening.bonusTracks[0], 5 * L, "Y8 opening CB = 0 + fresh 5L, its own 50% rule");
+    close(r[7].opening.bonusTracks[1], 50 * L, "Y8 opening CBS = min(500% cap, 40L + fresh 10L), its own 100% rule");
+  });
+
+  it("Cumulative bonus carry-forward: no-claim projections are unchanged for these plans", () => {
+    const supreme = simulate(resolvePlan("care_supreme", { addon: "cbs" })!, 10 * L, 7, {});
+    close(supreme[3].opening.bonusTracks[0], 10 * L, "Care Supreme Y4 CB opening (3 x 50% capped at 100%)");
+    close(supreme[3].opening.bonusTracks[1], 30 * L, "Care Supreme Y4 CBS opening = 300%");
+    const yuva = simulate(resolvePlan("ab_yuva")!, 10 * L, 12, {});
+    close(yuva[11].opening.bonusTracks[0], 100 * L, "Activ Yuva Y12 Yuva Credit capped at 1000%");
+  });
+
+  it("Carry-forward change leaves ReAssure 2.0/3.0, Aspire and the NCB plans on their own bonus modes", () => {
+    for (const id of ["nb_reassure2", "nb_reassure3", "nb_aspire"]) {
+      const p = resolvePlan(id)!;
+      expect(p.bonusTracks.every((t) => (t.mode || p.bonusMode) === "unusedBaseCarryforward"), `${id} stays on unusedBaseCarryforward`).toBe(true);
+    }
+    expect(resolvePlan("care_heart")!.bonusMode).toBe("clawbackAccrual");
+    expect(resolvePlan("care_care")!.bonusMode).toBe("clawbackAccrual");
   });
 
   it("Activ One MAX: absolute Rs 3 Cr cap on Super Credit binds on top of 500%", () => {
