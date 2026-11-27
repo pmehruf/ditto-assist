@@ -668,7 +668,7 @@ export function PlanManagementPage({
   // rendered when a DB row already existed, so a built-in-only plan had no
   // way to be removed at all short of a code change to types.ts.
   const handleDelete = (name: string) => {
-    confirmDestructiveAction(`Remove "${name}" from Plan Management permanently — it will no longer appear in Plan Management or be selectable in the Declaration Assistant`, async () => {
+    confirmDestructiveAction(`Remove "${getPlanShownName(name)}" from Plan Management permanently — it will no longer appear in Plan Management or be selectable in the Declaration Assistant`, async () => {
       try {
         const dbRow = dbByName[name];
         const hasExistingDbRow = !!dbRow;
@@ -678,7 +678,7 @@ export function PlanManagementPage({
         let payload: Record<string, unknown> = { removed: true };
         if (!hasExistingDbRow) {
           const hardcoded = hardcodedConfigs[name];
-          if (!hardcoded) throw new Error(`"${name}" isn't a recognized plan.`);
+          if (!hardcoded) throw new Error(`"${getPlanShownName(name)}" isn't a recognized plan.`);
           const tagged = taggedQuestionsFromHardcoded(hardcoded);
           payload = {
             planName: name,
@@ -699,7 +699,7 @@ export function PlanManagementPage({
         const body = await res.json().catch(() => ({}));
         if (!res.ok) throw new Error(body.error || `Failed to remove this plan (HTTP ${res.status}).`);
         setDbPlanConfigs(prev => [...prev.filter((r) => r.planName !== name), { ...body.entry, removed: true } as DbPlanConfigEntry]);
-        logAction("Plan Deleted", `Removed plan "${name}".`, name);
+        logAction("Plan Deleted", `Removed plan "${getPlanShownName(name)}".`, name);
       } catch (err: unknown) {
         console.error("Failed to remove plan:", err);
         await alertUser({ tone: "danger", message: err instanceof Error ? err.message : "Failed to remove this plan." });
@@ -734,7 +734,7 @@ export function PlanManagementPage({
       let payload: Record<string, unknown> = { disabled: nextDisabled, ...disabledNoteField };
       if (!hasExistingDbRow) {
         const hardcoded = hardcodedConfigs[name];
-        if (!hardcoded) throw new Error(`"${name}" isn't a recognized plan.`);
+        if (!hardcoded) throw new Error(`"${getPlanShownName(name)}" isn't a recognized plan.`);
         const tagged = taggedQuestionsFromHardcoded(hardcoded);
         payload = {
           planName: name,
@@ -775,8 +775,8 @@ export function PlanManagementPage({
       logAction(
         nextDisabled ? "Plan Disabled" : "Plan Enabled",
         nextDisabled
-          ? `Disabled "${name}" — advisors can no longer search it until it's re-enabled.`
-          : `Re-enabled "${name}" — advisors can search it again.`,
+          ? `Disabled "${getPlanShownName(name)}" — advisors can no longer search it until it's re-enabled.`
+          : `Re-enabled "${getPlanShownName(name)}" — advisors can search it again.`,
         name
       );
     } catch (err: unknown) {
@@ -1147,7 +1147,7 @@ export function PlanManagementPage({
               }`}
               options={allPlanNames.map((name) => {
                 const count = Object.keys(dbByName[name]?.categoryMap || hardcodedConfigs[name]?.categoryMap || {}).length;
-                return { value: name, label: `${name} (${count} of ${Object.keys(categoryLabels).length} mapped)` };
+                return { value: name, label: `${getPlanShownName(name)} (${count} of ${Object.keys(categoryLabels).length} mapped)` };
               })}
             />
           </div>
