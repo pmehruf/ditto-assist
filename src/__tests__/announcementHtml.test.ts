@@ -4,7 +4,22 @@
  */
 
 import { describe, it, expect } from "vitest";
-import { RATING_REGEX } from "../utils/announcementHtml";
+import { RATING_REGEX, isMutedGreyOnLight } from "../utils/announcementHtml";
+
+describe("isMutedGreyOnLight", () => {
+  it("flags the faded greys pasted into announcements", () => {
+    expect(isMutedGreyOnLight([0x87, 0x85, 0x82])).toBe(true); // #878582
+    expect(isMutedGreyOnLight([0x6b, 0x72, 0x80])).toBe(true); // #6B7280
+  });
+
+  it("keeps dark ink and real colors", () => {
+    expect(isMutedGreyOnLight([0x1e, 0x29, 0x3b])).toBe(false); // #1E293B
+    expect(isMutedGreyOnLight([0x57, 0x53, 0x4e])).toBe(false); // #57534E, about 7.6:1
+    expect(isMutedGreyOnLight([0x00, 0x00, 0x00])).toBe(false);
+    expect(isMutedGreyOnLight([0x07, 0x54, 0xb7])).toBe(false); // blue
+    expect(isMutedGreyOnLight([0xdc, 0x26, 0x26])).toBe(false); // red
+  });
+});
 
 /**
  * RATING_REGEX drives the "rated N" chip-badge auto-detection in announcement
