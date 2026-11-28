@@ -3,7 +3,7 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
-import { Scissors, BedDouble, Pill, FlaskConical, Check, AlertTriangle } from "lucide-react";
+import { Scissors, BedDouble, Pill, FlaskConical, Check, X, AlertTriangle } from "lucide-react";
 
 interface DeclarationGuideSectionProps {
   theme: "light" | "dark";
@@ -49,8 +49,13 @@ interface Branch {
   note?: string;
 }
 
-// Card content — copied verbatim from the user's Declaration Guide copy
-// (2026-10). Every point is listed; nothing is paraphrased.
+// Payment Journey SOP (effective 1 Dec 2026): the Others section is no longer
+// a routine declaration step and must never be used to force NSTP. It is only
+// for details the Main Journey cannot capture.
+const OTHERS_ONLY_IF_NEEDED = "Others section — only if the question can’t capture all details";
+
+// Card content — from the user's Declaration Guide copy (2026-10), with the
+// Others-section options updated for the Payment Journey SOP (2026-11-28).
 const BRANCHES: Branch[] = [
   {
     id: "surgery",
@@ -73,7 +78,7 @@ const BRANCHES: Branch[] = [
       },
     ],
     optionsHeading: "DECLARATION OPTIONS (SURGERY)",
-    options: ["Same PED question", "Surgery question", "Others section"],
+    options: ["Same PED question", "Surgery question", OTHERS_ONLY_IF_NEEDED],
     optionsStyle: "numbered",
   },
   {
@@ -94,7 +99,7 @@ const BRANCHES: Branch[] = [
       },
     ],
     optionsHeading: "DECLARATION OPTIONS (HOSPITALIZATION)",
-    options: ["Same PED question", "Hospitalization question", "Others section"],
+    options: ["Same PED question", "Hospitalization question", OTHERS_ONLY_IF_NEEDED],
     optionsStyle: "numbered",
   },
   {
@@ -110,7 +115,7 @@ const BRANCHES: Branch[] = [
       },
     ],
     optionsHeading: "DECLARATION OPTIONS (MEDICATION)",
-    options: ["Same PED question", "Regular medicines question", "Others section"],
+    options: ["Same PED question", "Regular medicines question", OTHERS_ONLY_IF_NEEDED],
     optionsStyle: "numbered",
     note: "Medicine names are not mandatory — declaration like “Medication for hypertension is ongoing.” is enough.",
   },
@@ -121,7 +126,7 @@ const BRANCHES: Branch[] = [
     accent: { dark: "#AEA2D2", light: "#65588F" },
     cases: [{ label: "Mandatory with or without — Findings, diagnosis, or report" }],
     optionsHeading: "DECLARATION OPTIONS (INVESTIGATIVE TESTS)",
-    options: ["P0. Investigative tests question", "P1. Others section"],
+    options: ["P0. Investigative tests question", `P1. ${OTHERS_ONLY_IF_NEEDED}`],
     optionsStyle: "bulleted",
     methodHeading: "DECLARATION METHOD (INVESTIGATIVE TESTS)",
     method: [
@@ -303,21 +308,41 @@ export function DeclarationGuideSection({ theme }: DeclarationGuideSectionProps)
         })}
       </div>
 
-      {/* Advisory strip — rules that apply regardless of branch, kept
-          visually secondary below the cards: first message left, second
-          right. */}
-      <div className="mt-1.5 flex flex-col sm:flex-row sm:items-start sm:justify-between gap-x-6 gap-y-1 px-1">
-        <div className="flex items-start gap-1.5 min-w-0">
-          <Check className="w-3.5 h-3.5 shrink-0 mt-px text-emerald-500" />
-          <span className="text-[11px] leading-snug" style={t.muted}>
-            Others is optional if the main journey question already covers all relevant details.
+      {/* Others-section rule (Payment Journey SOP, effective 1 Dec 2026):
+          Main Journey first; Others only when it cannot capture the details. */}
+      <div
+        className={`mt-2 rounded-xl border px-4 py-2.5 ${theme === "dark" ? "bg-white/[0.03] border-white/10" : "bg-white border-stone-200 shadow-xs"}`}
+      >
+        <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-1">
+          <p className="text-xs font-black" style={t.primary}>
+            Main Journey first. Others only when necessary. No forced NSTP triggering.
+          </p>
+          <span className="text-[11px] font-semibold" style={t.muted}>
+            Effective 1 Dec 2026
           </span>
         </div>
-        <div className="flex items-start gap-1.5 min-w-0">
-          <AlertTriangle className="w-3.5 h-3.5 shrink-0 mt-px text-amber-500" />
-          <span className="text-[11px] leading-snug" style={t.muted}>
-            Avoid saying reports or details are unavailable.
-          </span>
+        <div className="mt-2 grid grid-cols-1 md:grid-cols-3 gap-x-6 gap-y-2">
+          <div className="flex items-start gap-1.5 min-w-0">
+            <Check className="w-3.5 h-3.5 shrink-0 mt-px text-emerald-500" />
+            <p className="text-[11px] leading-snug" style={t.muted}>
+              <span className="font-bold" style={t.secondary}>Use Others only when: </span>
+              the PED isn’t covered by any Main Journey question · the PED question has no space or field for all required details · a lifestyle habit has no Main Journey question.
+            </p>
+          </div>
+          <div className="flex items-start gap-1.5 min-w-0">
+            <X className="w-3.5 h-3.5 shrink-0 mt-px text-rose-500" />
+            <p className="text-[11px] leading-snug" style={t.muted}>
+              <span className="font-bold" style={t.secondary}>Don’t use Others: </span>
+              when the Main Journey can capture the full declaration · to repeat what’s already declared · to add “Medical details available” / “Medical reports available” just to trigger NSTP.
+            </p>
+          </div>
+          <div className="flex items-start gap-1.5 min-w-0">
+            <AlertTriangle className="w-3.5 h-3.5 shrink-0 mt-px text-amber-500" />
+            <p className="text-[11px] leading-snug" style={t.muted}>
+              <span className="font-bold" style={t.secondary}>QA: </span>
+              repeating, unnecessary use, or forcing NSTP via Others is a QA error — rated 3. Also, avoid saying reports or details are unavailable.
+            </p>
+          </div>
         </div>
       </div>
     </div>
