@@ -5,6 +5,7 @@
 
 import { useEffect, useState } from "react";
 import { Star, ArrowUpRight, TrendingUp, TrendingDown, Clock } from "lucide-react";
+import { qaMonthDates } from "../utils/qaCycle";
 
 interface QaPerformancePeekProps {
   theme: "light" | "dark";
@@ -12,9 +13,6 @@ interface QaPerformancePeekProps {
   onOpenQaDashboard: () => void;
 }
 
-function pad(n: number): string {
-  return String(n).padStart(2, "0");
-}
 /** Relative-time formatter for the "Last updated" label — same style as the
  * one Recent Searches uses elsewhere on the Workspace, so "3h ago" reads
  * consistently across the page. */
@@ -30,27 +28,15 @@ function formatRelativeTime(d: Date): string {
   if (diffDay < 7) return `${diffDay}d ago`;
   return d.toLocaleDateString("en-IN", { day: "numeric", month: "short" });
 }
-function fmtDate(d: Date): string {
-  return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
-}
 /** Same three-param contract every other QA endpoint call in this app uses
- * (checkedFrom/checkedTo/tillDate). `monthsAgo` picks the calendar month —
- * 0 = the current month (fixed to its 1st/last day regardless of what day
- * it is today; it only rolls over when the month itself changes), 1 = the
- * previous month, for the trend comparison. tillDate is always 2 days
- * before the period's own start date, which — because month lengths vary —
- * always lands exactly on the second-last day of the PRIOR month (e.g.
- * period starting 1 Aug -> tillDate 30 Jul; period starting 1 Jul -> 29 Jun,
- * June's second-last day). Native Date arithmetic handles the month-length
- * differences automatically, so there's no special-casing per month here. */
+ * (checkedFrom/checkedTo/tillDate). `monthsAgo` picks the QA month - 0 = the
+ * current calendar month, 1 = the previous one, for the trend comparison. The
+ * dates come from the shared QA cycle rules in utils/qaCycle.ts, so they match
+ * the Quality dashboard's Month selector exactly. */
 function monthRange(monthsAgo: number): { checkedFrom: string; checkedTo: string; tillDate: string } {
   const now = new Date();
-  const start = new Date(now.getFullYear(), now.getMonth() - monthsAgo, 1);
-  // Day 0 of the following month = the last day of the target month.
-  const end = new Date(start.getFullYear(), start.getMonth() + 1, 0);
-  const till = new Date(start);
-  till.setDate(till.getDate() - 2);
-  return { checkedFrom: fmtDate(start), checkedTo: fmtDate(end), tillDate: fmtDate(till) };
+  const target = new Date(now.getFullYear(), now.getMonth() - monthsAgo, 1);
+  return qaMonthDates(target.getFullYear(), target.getMonth());
 }
 
 function avgOf(a: number | null, b: number | null): number | null {
