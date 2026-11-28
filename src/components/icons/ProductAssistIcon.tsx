@@ -14,7 +14,7 @@ interface ProductAssistIconProps {
 /**
  * "Product Assist" nav item icon — lucide's `Bot`, kept as the same concept/
  * glyph, just with a nudged `strokeWidth`. Measured against its actual
- * sidebar neighbors (Sparkles, FileSpreadsheet, ClipboardCheck — rendered
+ * sidebar neighbors (Sparkles, ChartColumnIncreasing, ClipboardCheck — rendered
  * ink coverage ~0.30-0.32 of their bounding box at lucide's default
  * strokeWidth=2), Bot's own linework renders noticeably thinner at the same
  * strokeWidth (~0.25) purely because its shapes (a wide rounded rect body +

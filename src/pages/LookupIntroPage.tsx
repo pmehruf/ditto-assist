@@ -6,7 +6,7 @@
 import { useState, type ReactNode } from "react";
 import {
   Sparkles,
-  FileSpreadsheet,
+  ChartColumnIncreasing,
   ClipboardCheck,
   Briefcase,
   Newspaper,
@@ -290,7 +290,7 @@ function LookupIntroPageContent({
       featureId: "coverage_projection",
       title: "Cover Projection Assist",
       tag: "Base, bonus & restoration cover",
-      icon: <FileSpreadsheet className="w-[18px] h-[18px]" />,
+      icon: <ChartColumnIncreasing className="w-[18px] h-[18px]" />,
       hex: "#22C55E",
       onOpen: () => setActiveTab("coverage_projection"),
     },

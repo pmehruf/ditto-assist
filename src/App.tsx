@@ -30,7 +30,7 @@ import {
   ChevronDown,
   LayoutDashboard,
   FileText,
-  FileSpreadsheet,
+  ChartColumnIncreasing,
   ListChecks,
   HelpCircle,
   CreditCard,
@@ -2818,7 +2818,7 @@ export default function App() {
 
             {/* Platform USP tiles — the 4 flagship tools, each keyed to the
                 exact same icon/name its own sidebar nav item uses (Sparkles/
-                ProductAssistIcon/FileSpreadsheet/ClipboardCheck — see
+                ProductAssistIcon/ChartColumnIncreasing/ClipboardCheck — see
                 navPage("lookup"|"product_assist"|"coverage_projection"|
                 "specific_illness_check", ...) below) so a returning advisor
                 recognizes each tile as "the tool I already use," not a
@@ -2846,7 +2846,7 @@ export default function App() {
                   hex: "#8B5CF6",
                 },
                 {
-                  icon: <FileSpreadsheet className="w-5.5 h-5.5" />,
+                  icon: <ChartColumnIncreasing className="w-5.5 h-5.5" />,
                   value: "Cover Projection Assist",
                   label: "Coverage & premium projections",
                   hex: "#22C55E",
@@ -3414,7 +3414,7 @@ export default function App() {
             // the tab from ordinary General users had it not been fixed too.
             navPage("product_assist", "Product Assist", ProductAssistIcon, "Viewer"),
             navPage("porting_assist", "Porting Assist", Route, "Viewer"),
-            navPage("coverage_projection", "Cover Projection Assist", FileSpreadsheet, "Viewer"),
+            navPage("coverage_projection", "Cover Projection Assist", ChartColumnIncreasing, "Viewer"),
             navPage("specific_illness_check", "Specific Illness Assist", ClipboardCheck, "Viewer"),
             // Product Playbook (2026-10) — read-only copy of the Playbook sheet; all tiers (product_playbook).
             navPage("product_playbook", "Product Playbook", BookOpen, "Viewer"),
