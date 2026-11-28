@@ -5,6 +5,7 @@
 
 import { useEffect, useState } from "react";
 import { Star, ArrowUpRight, Users } from "lucide-react";
+import { qaMonthDates } from "../utils/qaCycle";
 
 interface QaScoreWidgetProps {
   theme: "light" | "dark";
@@ -12,23 +13,11 @@ interface QaScoreWidgetProps {
   onOpenQaDashboard: () => void;
 }
 
-function pad(n: number): string {
-  return String(n).padStart(2, "0");
-}
-function fmtDate(d: Date): string {
-  return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
-}
 /** Same "current calendar month" default QaDashboardPage.tsx uses, so
  * "this month" means the same thing here as it does on the full dashboard. */
 function computeDefaultDates(): { checkedFrom: string; checkedTo: string; tillDate: string } {
   const d = new Date();
-  const y = d.getFullYear();
-  const m = d.getMonth();
-  return {
-    checkedFrom: `${y}-${pad(m + 1)}-01`,
-    checkedTo: fmtDate(new Date(y, m + 1, 0)),
-    tillDate: fmtDate(new Date(y, m, -1)),
-  };
+  return qaMonthDates(d.getFullYear(), d.getMonth());
 }
 
 function scoreColor(score: number | null): string {

@@ -40,6 +40,7 @@ import {
   type BatchMetric,
 } from "./qaDataEngine.js";
 import { resolveQaCallerRole } from "./qaRoles.js";
+import { qaMonthDates, qaPartialMonthDates, qaPeriodDates } from "../../utils/qaCycle.js";
 import { getDb } from "../db/client.js";
 import { createRepositories } from "../db/repositories/index.js";
 
@@ -49,65 +50,42 @@ function isError(x: unknown): x is ErrorResult {
 }
 
 // ==================== MONTH / DATE-FILTER GENERATION ====================
-// Mirrors QaDashboardPage.tsx's computeDefaultDates() exactly (Start = 1st
-// of month, End = last day of month, Till = 2nd-to-last day of the PREVIOUS
-// month), generalized from "the current month" to an arbitrary (year,
-// month) pair so it can be applied across every month in the selected
-// period. Same formula, same shape — just parameterized.
+// The Start/End/Till rules (calendar months up to Oct 2026, the short 1-25
+// Nov 2026 transition month, then the 26th-25th QA cycle from Dec 2026) live
+// in src/utils/qaCycle.ts, shared with the Quality dashboard UI so both always
+// agree on a month's period. These wrappers keep this file's signatures.
 
 function pad(n: number): string {
   return String(n).padStart(2, "0");
 }
-function fmtDate(d: Date): string {
-  return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
-}
 
 /** monthIndex0 is 0-11 (January = 0), matching JS Date's own convention. */
 export function monthDateFilters(year: number, monthIndex0: number): DateFilters {
-  return {
-    checkedFrom: `${year}-${pad(monthIndex0 + 1)}-01`,
-    checkedTo: fmtDate(new Date(year, monthIndex0 + 1, 0)),
-    tillDate: fmtDate(new Date(year, monthIndex0, -1)),
-  };
+  return qaMonthDates(year, monthIndex0);
 }
 
 /** Same as monthDateFilters, but checkedTo is clamped to the given
- * day-of-month instead of the month's last day — "as of the Nth day of
- * this month" (Team Tracker Home Page's Current Month Period Change,
- * comparing a month-to-date score against prior months' scores as of that
- * same day-of-month). `day` is clamped to the month's own last day, so
- * asking for day 31 of a 28/29/30-day month still returns that month's
- * full range rather than an invalid date. tillDate keeps the exact same
- * "2nd-to-last day of the PREVIOUS month" convention as monthDateFilters —
- * that cutoff is about mistake-eligibility, not the checked-date window
- * being clamped here, so it does not scale with `day`. */
+ * day-of-month instead of the month's End - "as of the Nth day of this
+ * month" (Team Tracker Home Page's Current Month Period Change, comparing a
+ * month-to-date score against prior months' scores as of that same
+ * day-of-month). `day` is clamped to the month's own last day and never goes
+ * past the month's End (the 25th in the new cycle). Start and Till are the
+ * month's own - the Till cutoff is about mistake-eligibility, not the
+ * checked-date window being clamped here, so it does not scale with `day`. */
 export function partialMonthDateFilters(year: number, monthIndex0: number, day: number): DateFilters {
-  const lastDay = new Date(year, monthIndex0 + 1, 0).getDate();
-  const clampedDay = Math.min(Math.max(day, 1), lastDay);
-  return {
-    checkedFrom: `${year}-${pad(monthIndex0 + 1)}-01`,
-    checkedTo: `${year}-${pad(monthIndex0 + 1)}-${pad(clampedDay)}`,
-    tillDate: fmtDate(new Date(year, monthIndex0, -1)),
-  };
+  return qaPartialMonthDates(year, monthIndex0, day);
 }
 
-/** Same Start/End/Till formula as monthDateFilters, generalized from one
- * calendar month to an arbitrary [fromYm, toYm] range: checkedFrom = 1st of
- * fromYm, checkedTo = last day of toYm, tillDate = 2nd-to-last day of the
- * month BEFORE fromYm (identical "day -1 of the start month" trick
- * monthDateFilters uses, just anchored on the whole period's own start
- * instead of each individual month's). Backs getTeamTrackerPeriodSummary —
- * a single getAdvisorsBatchMetrics call over the *actual* date range,
- * instead of averaging each month's own already-rounded average (see that
+/** Same Start/End/Till rules as monthDateFilters, generalized to an
+ * arbitrary [fromYm, toYm] range: Start and Till come from fromYm's own
+ * period, End from toYm's own period. Backs getTeamTrackerPeriodSummary - a
+ * single getAdvisorsBatchMetrics call over the *actual* date range, instead
+ * of averaging each month's own already-rounded average (see that
  * function's header comment). */
 export function periodDateFilters(fromYm: string, toYm: string): DateFilters {
   const [fy, fm] = fromYm.split("-").map(Number);
   const [ty, tm] = toYm.split("-").map(Number);
-  return {
-    checkedFrom: `${fy}-${pad(fm)}-01`,
-    checkedTo: fmtDate(new Date(ty, tm, 0)),
-    tillDate: fmtDate(new Date(fy, fm - 1, -1)),
-  };
+  return qaPeriodDates(fy, fm - 1, ty, tm - 1);
 }
 
 const MONTH_NAMES = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
