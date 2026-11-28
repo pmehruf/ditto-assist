@@ -340,7 +340,7 @@ export function LookupPage({
                             autoComplete="off"
                             style={{
                               borderRadius: "12px",
-                              fontFamily: "system-ui",
+                              fontFamily: "var(--font-sans)",
                             }}
                             className={`w-full pl-3 pr-8 py-2 bg-transparent border-0 outline-none font-bold text-xs ${
                               theme === "dark"

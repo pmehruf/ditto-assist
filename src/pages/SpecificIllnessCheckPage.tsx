@@ -241,7 +241,7 @@ export function SpecificIllnessCheckPage({ theme, dynamicSuggestions, dbPlanConf
                   }}
                   placeholder="e.g. piles, BPH, slipped disc..."
                   autoComplete="off"
-                  style={{ borderRadius: "12px", fontFamily: "system-ui" }}
+                  style={{ borderRadius: "12px", fontFamily: "var(--font-sans)" }}
                   className={`w-full pl-3 pr-8 py-2 bg-transparent border-0 outline-none font-bold text-xs ${
                     dark ? "text-[#eff6ff] placeholder:text-slate-400 placeholder:font-medium" : "text-stone-850 placeholder:text-stone-400 placeholder:font-medium"
                   }`}

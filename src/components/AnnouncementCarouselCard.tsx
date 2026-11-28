@@ -257,7 +257,7 @@ export function AnnouncementCarouselCard({
           {/* Announcement Title */}
           <span
             style={{
-              fontFamily: "system-ui",
+              fontFamily: "var(--font-sans)",
               // Always the light-card value now — this card's background is
               // light in both themes (see the background block above).
               color: annType === "General Announcement" ? "#134E4A" : "#0f2942",
@@ -314,7 +314,7 @@ export function AnnouncementCarouselCard({
                   className="text-[12.5px] font-medium leading-relaxed text-stone-850"
                   style={{
                     maxWidth: "100%",
-                    fontFamily: "system-ui",
+                    fontFamily: "var(--font-sans)",
                     marginRight: "0px",
                     // Always the light-card value now — see the background block above.
                     color: annType === "General Announcement" ? "#1E293B" : "#0f2942",

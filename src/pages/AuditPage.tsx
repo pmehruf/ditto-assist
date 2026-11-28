@@ -654,7 +654,7 @@ export function AuditPage({
                       fill: theme === 'dark' ? '#E4E4E7' : '#3F3F46',
                       fontSize: 10,
                       fontWeight: 'bold',
-                      fontFamily: 'Inter, system-ui, sans-serif'
+                      fontFamily: 'var(--font-sans)'
                     }}
                   >
                     {auditChartData.map((entry, index) => (
