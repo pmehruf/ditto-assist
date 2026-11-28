@@ -10,6 +10,7 @@ import { CustomSelect } from "../components/CustomSelect";
 import { ClippedButton } from "../components/ClippedButton";
 import { DateInputDMY } from "../components/DateInputDMY";
 import { downloadCSV } from "../utils/csvExport";
+import { qaMonthDates } from "../utils/qaCycle";
 
 /**
  * QA Dashboard — native React port of the standalone Apps Script "Advisor
@@ -183,8 +184,8 @@ function cellFlagBorderClass(header: string, value: unknown): string {
   return "border-l-4 border-l-transparent";
 }
 
-// ── Default date filters — Start/End = current calendar month, Till Date =
-// start of current month minus 2 days. Restored from localStorage after
+// ── Default date filters — the current month's QA cycle dates (see
+// utils/qaCycle.ts). Restored from localStorage after
 // the first visit (see loadStoredDates), matching the original tool. ──────
 function pad(n: number): string {
   return String(n).padStart(2, "0");
@@ -192,15 +193,11 @@ function pad(n: number): string {
 function fmtDate(d: Date): string {
   return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
 }
-/** monthIndex0 is 0-11 (January = 0) — same Start/End/Till formula
- * computeDefaultDates() always used for "the current month", generalized to
- * any (year, month) pair for the Control section's Month selector below. */
+/** monthIndex0 is 0-11 (January = 0). Start/End/Till come from the shared QA
+ * cycle rules in utils/qaCycle.ts (calendar months to Oct 2026, 1-25 Nov
+ * 2026, then 26th-25th cycles from Dec 2026). */
 function monthDateFilters(year: number, monthIndex0: number): DateFilters {
-  return {
-    checkedFrom: `${year}-${pad(monthIndex0 + 1)}-01`,
-    checkedTo: fmtDate(new Date(year, monthIndex0 + 1, 0)),
-    tillDate: fmtDate(new Date(year, monthIndex0, -1)),
-  };
+  return qaMonthDates(year, monthIndex0);
 }
 function computeDefaultDates(): DateFilters {
   const d = new Date();
