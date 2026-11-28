@@ -169,6 +169,18 @@ function contrastRatio(a: [number, number, number], b: [number, number, number])
   return (lighter + 0.05) / (darker + 0.05);
 }
 
+/** True for a neutral grey that reads as faded body copy on a white card:
+ * low saturation (channels within 24 of each other) and under 7:1 contrast
+ * (WCAG AAA). Pasted "muted" greys such as #878582 (about 3.7:1) clear the
+ * sanitizer's 2.5:1 invisibility guard but are hard to read. A neutral grey
+ * carries no meaning of its own, so the caller drops it and the text
+ * inherits the card's ink (#1E293B). Chromatic colors (blue, red, ...) never
+ * match. Light theme only. */
+export function isMutedGreyOnLight(rgb: [number, number, number]): boolean {
+  const spread = Math.max(...rgb) - Math.min(...rgb);
+  return spread <= 24 && contrastRatio(rgb, [255, 255, 255]) < 7;
+}
+
 /** Maps an arbitrary CSS color to one of the 4 named palette colors when it
  * is (near-)identical to EITHER theme's hex for that name — the stored
  * notion of "blue" is theme-independent; only the on-screen hex varies. */
@@ -366,6 +378,10 @@ export function sanitizeAnnouncementHtml(html: string, theme: "light" | "dark"):
       const rgb = normalizeToRgbTuple(raw);
       const bg: [number, number, number] = theme === "light" ? [255, 255, 255] : [10, 10, 12];
       if (rgb && contrastRatio(rgb, bg) < 2.5) {
+        return under;
+      }
+      // Light theme: also drop pasted muted greys — see isMutedGreyOnLight.
+      if (rgb && theme === "light" && isMutedGreyOnLight(rgb)) {
         return under;
       }
       const span = doc.createElement("span");

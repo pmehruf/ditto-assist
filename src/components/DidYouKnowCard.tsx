@@ -195,7 +195,7 @@ export function DidYouKnowCard({ theme }: { theme: "light" | "dark" }) {
                 <p className={`text-[12px] font-bold leading-snug ${theme === "dark" ? "text-white" : "text-stone-900"}`}>
                   {item.question}
                 </p>
-                <p className={`text-[11.5px] leading-relaxed whitespace-pre-wrap ${theme === "dark" ? "text-stone-300" : "text-stone-600"}`}>
+                <p className={`text-[11.5px] leading-relaxed whitespace-pre-wrap ${theme === "dark" ? "text-stone-300" : "text-stone-850"}`}>
                   {item.answer}
                 </p>
               </motion.div>
