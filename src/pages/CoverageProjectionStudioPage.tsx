@@ -1811,7 +1811,7 @@ export function CoverageProjectionStudioPage({ theme }: CoverageProjectionStudio
                 backgroundSize: "104% 104%",
                 backgroundPosition: "center",
                 borderRadius: 16,
-                padding: "28px 24px 22px",
+                padding: "28px 24px 12px",
                 // Fixed width so the branded card always reads as a compact
                 // illustration document, not a table stretched edge-to-edge
                 // across whatever the page's content width happens to be
@@ -1933,7 +1933,10 @@ export function CoverageProjectionStudioPage({ theme }: CoverageProjectionStudio
                   justifyContent: "space-between",
                   gap: 12,
                   flexWrap: "wrap",
-                  padding: "20px 6px 4px",
+                  // Trimmed (2026-11): less space above the footer and a
+                  // slightly smaller logo so the frame below the card stays
+                  // slim; same stacked logo-over-tagline layout as before.
+                  padding: "12px 6px 0",
                 }}
               >
                 <span style={{ color: "rgba(255,255,255,0.85)", fontSize: 13 }}>Learn more at joinditto.in</span>
@@ -1941,7 +1944,7 @@ export function CoverageProjectionStudioPage({ theme }: CoverageProjectionStudio
                   <img
                     src={DITTO_LOGO_DATA_URI}
                     alt="ditto"
-                    style={{ height: 24, width: "auto", display: "block" }}
+                    style={{ height: 20, width: "auto", display: "block" }}
                   />
                   <span style={{ fontSize: 11, color: "rgba(255,255,255,0.7)", fontWeight: 600 }}>
                     Financial safety is your right!
