@@ -446,6 +446,12 @@ function runLimiter(limiter: express.RequestHandler, req: express.Request, res: 
 
 app.post("/api/match", requireAuth, matchLimiter, async (req, res) => {
   try {
+    // Declaration Assist is a governed feature ("lookup"). The sidebar and
+    // the Home dashboard tile already hide it from anyone whose access
+    // resolves to None (e.g. a Group Access cohort that doesn't tick it), but
+    // the search itself must be refused here too, or a signed-in user could
+    // still call this route directly.
+    if (!(await requireFeatureAccess(req, res, "lookup", "Viewer", "Running a Declaration Assist search"))) return;
     const { planName, ped } = req.body;
 
     if (!planName || !ped) {
