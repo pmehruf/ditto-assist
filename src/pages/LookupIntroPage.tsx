@@ -351,11 +351,13 @@ function LookupIntroPageContent({
     onOpen: onOpenExternalResources,
   };
 
-  // Every advisor sees Declaration Assistant (it's the app's default tab,
-  // never gated); everything else follows the exact same permission check
-  // the sidebar uses, so Quick Actions never offers a tool this advisor
-  // couldn't otherwise reach.
-  const visibleAdvisory = ADVISORY_WORKSPACE.filter((mod) => mod.id === "lookup" || hasAccess(mod.featureId, "Viewer"));
+  // Every tile, Declaration Assist included, follows the exact same
+  // permission check the sidebar uses, so Workspace Tools never offers a
+  // tool this advisor couldn't otherwise reach. (Declaration Assist used to
+  // be shown unconditionally as "the default tab", which leaked it to
+  // members of a Group Access group that doesn't tick it — the sidebar hid
+  // it but this tile still opened it.)
+  const visibleAdvisory = ADVISORY_WORKSPACE.filter((mod) => hasAccess(mod.featureId, "Viewer"));
   const visibleQuality = [...QUALITY_REFERENCES.filter((mod) => hasAccess(mod.featureId, "Viewer")), OTHER_RESOURCES_TILE];
 
   /** Shared tile renderer for the Workspace Tools grid (icon box size,
