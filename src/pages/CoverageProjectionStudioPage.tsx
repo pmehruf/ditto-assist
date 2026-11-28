@@ -270,6 +270,11 @@ const BRAND = {
   green: "#1a8f5c",
   border: "#e1e5eb",
   frame: "#0d1c3f",
+  // Branded illustration frame: deep navy at the top right fading to Ditto
+  // teal at the bottom left (same look as the HealthReturns explainer
+  // graphics). `frame` above stays the solid fallback colour (used as the
+  // image export's canvas background behind the rounded corners).
+  frameGradient: "linear-gradient(200deg, #0b1b3a 0%, #0d2747 38%, #0f4a5c 68%, #13897f 88%, #17a58c 100%)",
   yearRowBg: "#f8f9fb",
   claimRowBg: "#fffdf5",
   theadBg: "#f0f2f6",
@@ -774,7 +779,7 @@ export function CoverageProjectionStudioPage({ theme }: CoverageProjectionStudio
     };
 
     try {
-      const canvas = await html2canvas(target, { backgroundColor: "#0d1c3f", scale: 3 });
+      const canvas = await html2canvas(target, { backgroundColor: BRAND.frame, scale: 3 });
       restoreLogo();
       return await new Promise<Blob | null>((resolve) => canvas.toBlob((blob) => resolve(blob), "image/png"));
     } catch {
@@ -1794,7 +1799,7 @@ export function CoverageProjectionStudioPage({ theme }: CoverageProjectionStudio
                   <div
                     ref={captureAreaRef}
                     style={{
-                background: BRAND.frame,
+                background: BRAND.frameGradient,
                 borderRadius: 16,
                 padding: "28px 24px 22px",
                 // Fixed width so the branded card always reads as a compact
