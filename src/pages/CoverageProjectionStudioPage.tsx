@@ -1799,7 +1799,17 @@ export function CoverageProjectionStudioPage({ theme }: CoverageProjectionStudio
                   <div
                     ref={captureAreaRef}
                     style={{
-                background: BRAND.frameGradient,
+                // Longhands, not the `background` shorthand: html2canvas (the
+                // Copy Table / Download export) paints a gradient as a tiled
+                // image, and on a frame whose width isn't a whole pixel the
+                // next tile's first column showed as a thin teal line down
+                // the right edge. No repeat + slightly oversized, centred
+                // gradient means the frame's own edges always crop it.
+                backgroundColor: BRAND.frame,
+                backgroundImage: BRAND.frameGradient,
+                backgroundRepeat: "no-repeat",
+                backgroundSize: "104% 104%",
+                backgroundPosition: "center",
                 borderRadius: 16,
                 padding: "28px 24px 22px",
                 // Fixed width so the branded card always reads as a compact
