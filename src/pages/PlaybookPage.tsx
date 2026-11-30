@@ -14,7 +14,7 @@
  */
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { AlertTriangle, BookOpen, X } from "lucide-react";
+import { BookOpen, X } from "lucide-react";
 import { CheckPlaybook, PlaybookGrid, Runs, type GridCell, type PlaybookGridData } from "../components/PlaybookGrid";
 import { CustomSelect } from "../components/CustomSelect";
 import { PlaybookSearch } from "../components/PlaybookSearch";
@@ -28,9 +28,8 @@ interface Meta {
   snapshotId: number | null;
   /** When the copy shown was read from the sheet. */
   playbookAsOf: string | null;
-  /** When the sheet was last found to match the copy shown ("Last synced"); `stale` is based on it. */
+  /** When the sheet was last found to match the copy shown ("Last synced"). */
   lastSyncedAt: string | null;
-  stale: boolean | null;
   plans: { planKey: string; insurer: string; displayName: string; header: string }[];
   features: { featureKey: string; subKey: string; label: string; subLabel: string | null }[];
 }
@@ -70,11 +69,12 @@ async function get<T>(url: string): Promise<T> {
 
 /**
  * Lets the server run the Playbook's daily automatic update if one is due (it decides; usually nothing happens).
- * The update runs inside this request, so nothing here waits for it or shows its outcome. `keepalive` lets the
+ * The update runs inside this request; the page stays usable meanwhile and never shows its outcome. Resolves once
+ * the request has finished (successfully or not), so the page can refresh "Last synced". `keepalive` lets the
  * request finish even if the page is closed meanwhile.
  */
-function requestAutoUpdate() {
-  fetch("/api/playbook-mirror/auto-update", { method: "POST", keepalive: true }).catch(() => {});
+function requestAutoUpdate(): Promise<void> {
+  return fetch("/api/playbook-mirror/auto-update", { method: "POST", keepalive: true }).then(() => {}, () => {});
 }
 
 export function PlaybookPage({ theme }: Props) {
@@ -99,8 +99,13 @@ export function PlaybookPage({ theme }: Props) {
   // Load once when the page opens (async fetch; state is set after the request resolves).
   // eslint-disable-next-line react-hooks/set-state-in-effect
   useEffect(() => { void loadMeta(); }, [loadMeta]);
-  // Once per opening of the page, in the background.
-  useEffect(() => { requestAutoUpdate(); }, []);
+  // Once per opening of the page, in the background. When it finishes, "Last synced" is refreshed: the first visit
+  // after a quiet day otherwise kept showing the time from before this check.
+  useEffect(() => {
+    let open = true;
+    void requestAutoUpdate().then(() => { if (open) void loadMeta(); });
+    return () => { open = false; };
+  }, [loadMeta]);
 
   // Categories (one chip per feature, sub-rows belong to it).
   const categories = useMemo(() => {
@@ -226,11 +231,6 @@ export function PlaybookPage({ theme }: Props) {
         </div>
       </div>
 
-      {meta?.stale && (
-        <div className="flex items-center gap-2 rounded-lg border border-amber-300 bg-amber-50 dark:bg-amber-900/30 p-2.5 text-xs text-amber-900 dark:text-amber-200">
-          <AlertTriangle className="w-4 h-4 shrink-0" /> This copy is more than a day old. It may not include the latest changes to the sheet.
-        </div>
-      )}
       {error && <div className="rounded-lg border border-red-300 bg-red-50 dark:bg-red-900/30 p-3 text-xs text-red-800 dark:text-red-200">{error}</div>}
       {meta && !meta.published && <div className="rounded-lg border border-line p-3 text-xs text-content">The Playbook isn't available yet.</div>}
 

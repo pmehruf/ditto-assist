@@ -109,6 +109,16 @@ export function PlaybookMirrorAdminPage({ theme, hasAccess }: Props) {
   // Load once when the page opens (async fetch; state is set after the request resolves).
   // eslint-disable-next-line react-hooks/set-state-in-effect
   useEffect(() => { void load(); }, [load]);
+  // Opening this page also runs the daily automatic check if it's due (as the Product Playbook page does), then
+  // refreshes. Until that check has finished, "not updated in 24 hours" isn't shown: it would usually clear itself.
+  const [autoChecked, setAutoChecked] = useState(false);
+  useEffect(() => {
+    let open = true;
+    void fetch("/api/playbook-mirror/auto-update", { method: "POST" })
+      .catch(() => {})
+      .then(async () => { if (open) { await load(); setAutoChecked(true); } });
+    return () => { open = false; };
+  }, [load]);
 
   const run = async (fn: () => Promise<{ tone: "good" | "warn"; text: string }>) => {
     setBusy(true);
@@ -240,7 +250,7 @@ export function PlaybookMirrorAdminPage({ theme, hasAccess }: Props) {
             : { text: `The latest update was held back because the copy didn't match the sheet exactly.${sinceText} Try "Update now" again. If it keeps happening, tell the tech team.` }
       );
     }
-    if (data.stale) attention.push({ text: "The Playbook hasn't been updated in the last 24 hours. Click \"Update now\" to bring it up to date." });
+    if (data.stale && autoChecked) attention.push({ text: "The Playbook hasn't been updated in the last 24 hours. Click \"Update now\" to bring it up to date." });
   }
   const healthy = data && attention.length === 0;
 
