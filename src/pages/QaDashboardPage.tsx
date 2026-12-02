@@ -10,7 +10,7 @@ import { CustomSelect } from "../components/CustomSelect";
 import { ClippedButton } from "../components/ClippedButton";
 import { DateInputDMY } from "../components/DateInputDMY";
 import { downloadCSV } from "../utils/csvExport";
-import { qaMonthDates } from "../utils/qaCycle";
+import { qaMonthDates, qaMonthOf } from "../utils/qaCycle";
 
 /**
  * QA Dashboard — native React port of the standalone Apps Script "Advisor
@@ -200,8 +200,8 @@ function monthDateFilters(year: number, monthIndex0: number): DateFilters {
   return qaMonthDates(year, monthIndex0);
 }
 function computeDefaultDates(): DateFilters {
-  const d = new Date();
-  return monthDateFilters(d.getFullYear(), d.getMonth());
+  const { year, monthIndex0 } = qaMonthOf();
+  return monthDateFilters(year, monthIndex0);
 }
 const DATES_STORAGE_KEY = "qa_dashboard_date_filters";
 function loadStoredDates(): DateFilters | null {
@@ -229,9 +229,11 @@ function parseMonthKey(key: string): { year: number; monthIndex0: number } | nul
   if (!m) return null;
   return { year: Number(m[1]), monthIndex0: Number(m[2]) - 1 };
 }
+// "Current" = the QA month today falls in (see qaMonthOf), not the calendar
+// month — from the 26th onwards that is already next month's cycle.
 function currentMonthKey(): string {
-  const d = new Date();
-  return monthKeyOf(d.getFullYear(), d.getMonth());
+  const { year, monthIndex0 } = qaMonthOf();
+  return monthKeyOf(year, monthIndex0);
 }
 // Last 24 months (newest first) plus "Custom" — 24 is comfortably past any
 // range this dashboard's own date filters are meant to cover day-to-day,
@@ -239,9 +241,9 @@ function currentMonthKey(): string {
 const MONTH_SELECT_COUNT = 24;
 function recentMonthOptions(count: number): { value: string; label: string }[] {
   const out: { value: string; label: string }[] = [];
-  const now = new Date();
-  let y = now.getFullYear();
-  let m = now.getMonth();
+  const current = qaMonthOf();
+  let y = current.year;
+  let m = current.monthIndex0;
   for (let i = 0; i < count; i++) {
     out.push({ value: monthKeyOf(y, m), label: new Date(y, m, 1).toLocaleDateString(undefined, { month: "short", year: "numeric" }) });
     m--;

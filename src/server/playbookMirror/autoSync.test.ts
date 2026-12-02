@@ -172,7 +172,9 @@ describe("where the automatic update runs", () => {
   it("the Playbook page asks for it in the background, without waiting for it or showing its outcome", () => {
     const page = read("../../pages/PlaybookPage.tsx");
     expect(page.match(/\/api\/playbook-mirror\/auto-update/g)).toHaveLength(1);
-    expect(page).toMatch(/fetch\("\/api\/playbook-mirror\/auto-update", \{ method: "POST"[^}]*\}\)\.catch\(\(\) => \{\}\)/);
+    // Errors are swallowed (the page never shows the outcome); the success
+    // branch only lets the page refresh "Last synced" once the request ends.
+    expect(page).toMatch(/fetch\("\/api\/playbook-mirror\/auto-update", \{ method: "POST"[^}]*\}\)\.then\(\(\) => \{\}, \(\) => \{\}\)/);
     expect(page).not.toMatch(/await fetch\("\/api\/playbook-mirror\/auto-update"/);
   });
 });

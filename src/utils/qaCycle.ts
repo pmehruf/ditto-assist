@@ -55,6 +55,23 @@ function legacyTillDate(year: number, monthIndex0: number): string {
   return fmtDate(new Date(year, monthIndex0, -1));
 }
 
+/** The QA month a given day falls in — "which month's scores is today part
+ * of". Up to and including the 1-25 Nov 2026 transition month this is just
+ * the calendar month. From 26 Nov 2026 onwards, the 26th-31st of a month
+ * belong to the NEXT QA month (e.g. 27 Dec 2026 -> Jan 2027), because that
+ * is when the new 26th-25th cycle starts. Defaults to today. */
+export function qaMonthOf(date: Date = new Date()): { year: number; monthIndex0: number } {
+  const year = date.getFullYear();
+  const monthIndex0 = date.getMonth();
+  if (date.getDate() > QA_CYCLE_END_DAY) {
+    const next = new Date(year, monthIndex0 + 1, 1);
+    if (isNewCycle(next.getFullYear(), next.getMonth())) {
+      return { year: next.getFullYear(), monthIndex0: next.getMonth() };
+    }
+  }
+  return { year, monthIndex0 };
+}
+
 /** Start / End / Till Date for the given QA month. */
 export function qaMonthDates(year: number, monthIndex0: number): QaCycleDates {
   if (isNewCycle(year, monthIndex0)) {
