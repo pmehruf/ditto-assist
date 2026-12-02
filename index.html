@@ -4,8 +4,12 @@
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <title>Ditto Assist</title>
-    <link rel="icon" type="image/svg+xml" href="/assets/favicon.svg" />
-    <link rel="icon" type="image/png" href="/assets/favicon-180.png" />
+    <!-- Sized PNGs rather than favicon.svg: the SVG only wraps an embedded
+         PNG, so the browser would just downscale it. Dedicated 16/32 px
+         files keep the DA shield crisp in the tab. -->
+    <link rel="icon" type="image/png" sizes="32x32" href="/assets/favicon-32.png" />
+    <link rel="icon" type="image/png" sizes="16x16" href="/assets/favicon-16.png" />
+    <link rel="icon" type="image/png" sizes="180x180" href="/assets/favicon-180.png" />
     <link rel="apple-touch-icon" href="/assets/favicon-180.png" />
     <!-- Without this, Chrome/Edge's "Install app" / pin-to-taskbar flow has
          no maskable icon to draw from, so it falls back to synthesizing one
