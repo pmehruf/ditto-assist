@@ -5,7 +5,7 @@
 
 import { useEffect, useState } from "react";
 import { Star, ArrowUpRight, TrendingUp, TrendingDown, Clock } from "lucide-react";
-import { qaMonthDates } from "../utils/qaCycle";
+import { qaMonthDates, qaMonthOf } from "../utils/qaCycle";
 
 interface QaPerformancePeekProps {
   theme: "light" | "dark";
@@ -30,12 +30,13 @@ function formatRelativeTime(d: Date): string {
 }
 /** Same three-param contract every other QA endpoint call in this app uses
  * (checkedFrom/checkedTo/tillDate). `monthsAgo` picks the QA month - 0 = the
- * current calendar month, 1 = the previous one, for the trend comparison. The
- * dates come from the shared QA cycle rules in utils/qaCycle.ts, so they match
- * the Quality dashboard's Month selector exactly. */
+ * QA month today falls in (qaMonthOf: the 26th onwards counts towards next
+ * month in the 26th-25th cycle), 1 = the one before, for the trend
+ * comparison. The dates come from the shared QA cycle rules in
+ * utils/qaCycle.ts, so they match the Quality dashboard's Month selector. */
 function monthRange(monthsAgo: number): { checkedFrom: string; checkedTo: string; tillDate: string } {
-  const now = new Date();
-  const target = new Date(now.getFullYear(), now.getMonth() - monthsAgo, 1);
+  const current = qaMonthOf();
+  const target = new Date(current.year, current.monthIndex0 - monthsAgo, 1);
   return qaMonthDates(target.getFullYear(), target.getMonth());
 }
 

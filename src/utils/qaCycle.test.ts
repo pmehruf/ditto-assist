@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { qaMonthDates, qaPartialMonthDates, qaPeriodDates } from "./qaCycle";
+import { qaMonthDates, qaMonthOf, qaPartialMonthDates, qaPeriodDates } from "./qaCycle";
 
 describe("qaMonthDates", () => {
   it("keeps the legacy calendar-month rule before Nov 2026", () => {
@@ -40,5 +40,20 @@ describe("qaPeriodDates", () => {
   it("takes Start/Till from the first month and End from the last", () => {
     expect(qaPeriodDates(2026, 9, 2026, 11)).toEqual({ checkedFrom: "2026-10-01", checkedTo: "2026-12-25", tillDate: "2026-09-29" });
     expect(qaPeriodDates(2026, 11, 2027, 1)).toEqual({ checkedFrom: "2026-11-26", checkedTo: "2027-02-25", tillDate: "2026-11-24" });
+  });
+});
+
+describe("qaMonthOf", () => {
+  it("uses the calendar month up to the Nov 2026 transition month", () => {
+    expect(qaMonthOf(new Date(2026, 9, 28))).toEqual({ year: 2026, monthIndex0: 9 });
+    expect(qaMonthOf(new Date(2026, 10, 25))).toEqual({ year: 2026, monthIndex0: 10 });
+  });
+
+  it("moves the 26th onwards into the next QA month from 26 Nov 2026", () => {
+    expect(qaMonthOf(new Date(2026, 10, 26))).toEqual({ year: 2026, monthIndex0: 11 });
+    expect(qaMonthOf(new Date(2026, 11, 2))).toEqual({ year: 2026, monthIndex0: 11 });
+    expect(qaMonthOf(new Date(2026, 11, 25))).toEqual({ year: 2026, monthIndex0: 11 });
+    expect(qaMonthOf(new Date(2026, 11, 27))).toEqual({ year: 2027, monthIndex0: 0 });
+    expect(qaMonthOf(new Date(2027, 1, 26))).toEqual({ year: 2027, monthIndex0: 2 });
   });
 });
