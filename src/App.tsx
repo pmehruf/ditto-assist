@@ -3824,10 +3824,15 @@ export default function App() {
                 <img> (shows the broken-image icon) even though the file
                 itself decodes to a perfectly valid image. The plain PNG
                 sidesteps that entirely. */}
+            {/* 44px (w-11 h-11) = the height of the text block beside it:
+                "Ditto Assist" (16px line) + the tagline wrapped onto two
+                10px leading-snug lines (2 x 13.75px) = 43.5px. Fixed rather
+                than stretched, because a stretched logo changes the text
+                column's width, which changes how the tagline wraps. */}
             <img
               src="/assets/favicon-180.png"
               alt=""
-              className="w-8 h-8 rounded-md shrink-0 object-contain"
+              className="w-11 h-11 shrink-0 object-contain"
             />
             <div className="flex flex-col min-w-0">
               {/* Explicit "text-white" (not the var(--sidebar-bg)-adjacent hex
