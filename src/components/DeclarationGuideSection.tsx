@@ -33,7 +33,7 @@ interface Category {
   /** The matching generic ("umbrella") question, e.g. "Surgery question". */
   umbrella: string;
   /** Optional one-line special note across the bottom of the card. */
-  note?: { label: string; text: ReactNode };
+  note?: { label: string; text: ReactNode; important?: boolean };
 }
 
 // Declaration Guide content — the user's restructured guide (3 Dec 2026),
@@ -41,7 +41,10 @@ interface Category {
 // Declare and Where to Declare side by side, a one-line special note where
 // relevant, and one common Other-section bar. Nothing from the previous
 // guide is kept.
-const UMBRELLA_RULE = "Use only if there is no applicable PED question in the main journey, or the PED question doesn’t have enough space.";
+const UMBRELLA_RULES = [
+  "If there is no applicable PED question in the main journey.",
+  "If the PED question doesn’t have space for the relevant details.",
+];
 
 const CATEGORIES: Category[] = [
   {
@@ -82,7 +85,7 @@ const CATEGORIES: Category[] = [
       label: "Format for ongoing medication",
       text: (
         <>
-          “Medication ongoing for #condition” <span className="opacity-75">— e.g. Medication ongoing for Hypertension</span>
+          e.g. — Medication ongoing for Hypertension
         </>
       ),
     },
@@ -92,7 +95,7 @@ const CATEGORIES: Category[] = [
       label: "Pre-Diabetes",
       text: (
         <>
-          Declare the PED details first. Mention the HbA1c level only if already available (no need to ask for it), in the PED question if space allows. If it doesn’t fit, use the <span className="font-bold">Other</span> section, not the Medication question.
+          Mention the HbA1c level, if available. The Diabetes question generally doesn’t cover Pre-Diabetes, so use the <span className="font-bold">Investigative Tests question</span> if available; otherwise use the <span className="font-bold">Others section</span> directly.
         </>
       ),
     },
@@ -114,9 +117,10 @@ const CATEGORIES: Category[] = [
     umbrella: "Investigative Tests question",
     note: {
       label: "Test name",
+      important: true,
       text: (
         <>
-          Mention the test name for all conditions, if available. There is no separate list of seven conditions. If the name isn’t available, mention that medical/investigative tests were conducted. Don’t force customers for it.
+          Mention the test name regardless of the type or severity, if available. If the name isn’t available, mention that medical/investigative tests were conducted.
         </>
       ),
     },
@@ -174,8 +178,7 @@ export function DeclarationGuideSection({ theme }: DeclarationGuideSectionProps)
 
   return (
     <div className="w-full mt-2 flex-1 min-h-0 flex flex-col gap-3">
-      {/* Header row: title, hairline rule, then the declaration order shared
-          by all four categories. */}
+      {/* Header row: title + hairline rule. */}
       <div className="flex flex-col gap-2">
         <div className="flex items-center gap-3">
           <div className="flex items-center gap-2 shrink-0">
@@ -186,18 +189,6 @@ export function DeclarationGuideSection({ theme }: DeclarationGuideSectionProps)
           </div>
           <div aria-hidden="true" className={`flex-1 min-w-[24px] border-t ${theme === "dark" ? "border-white/[0.08]" : "border-stone-300/70"}`} />
         </div>
-        <p className="flex flex-wrap items-center gap-x-2 gap-y-1 text-xs" style={t.body}>
-          <span className="font-bold" style={t.primary}>Order for all categories:</span>
-          <StepCircle tone={PRIORITY_TONE.p1} theme={theme}>1</StepCircle>
-          <span>PED question</span>
-          <span style={t.muted}>→</span>
-          <StepCircle tone={PRIORITY_TONE.p2} theme={theme}>2</StepCircle>
-          <span>Umbrella question <span style={t.muted}>(secondary, not the default)</span></span>
-          <span style={t.muted}>→</span>
-          <span className="font-semibold" style={{ color: other }}>Other</span>
-          <span style={t.muted}>(last resort)</span>
-          <span className="sm:ml-2" style={t.muted}>· Don’t repeat what’s already declared.</span>
-        </p>
       </div>
 
       {/* FOUR CATEGORY CARDS — 2 × 2 */}
@@ -252,19 +243,37 @@ export function DeclarationGuideSection({ theme }: DeclarationGuideSectionProps)
                       <StepCircle tone={PRIORITY_TONE.p2} theme={theme}>2</StepCircle>
                       <div className="min-w-0">
                         <p className="text-xs font-bold" style={t.primary}>{c.umbrella} <span className="font-semibold" style={t.muted}>(Umbrella)</span></p>
-                        <p className="text-xs leading-snug" style={t.body}>{UMBRELLA_RULE}</p>
+                        <p className="text-xs leading-snug" style={t.body}>Use only:</p>
+                        <ul className="list-disc pl-4 text-xs leading-snug space-y-0.5" style={t.body}>
+                          {UMBRELLA_RULES.map((u) => <li key={u}>{u}</li>)}
+                        </ul>
                       </div>
                     </div>
                   </div>
                 </div>
               </div>
 
-              {c.note && (
+              {c.note && !c.note.important && (
                 <div className={`rounded-lg border px-3 py-2 flex items-start gap-2 ${inset}`}>
                   <Info className="w-3.5 h-3.5 shrink-0 mt-px" style={{ color: accent }} />
                   <p className="text-xs leading-snug" style={t.body}>
                     <span className="font-black" style={t.primary}>Special note — </span>
                     <span className="font-black" style={{ color: accent }}>{c.note.label}: </span>
+                    {c.note.text}
+                  </p>
+                </div>
+              )}
+              {/* "Important" note: slightly raised severity — amber border,
+                  tint and warning icon instead of the neutral info style. */}
+              {c.note?.important && (
+                <div
+                  className="rounded-lg border-l-4 border px-3 py-2 flex items-start gap-2"
+                  style={{ borderColor: withAlpha(other, theme === "dark" ? 0.5 : 0.55), borderLeftColor: other, backgroundColor: withAlpha(other, theme === "dark" ? 0.1 : 0.08) }}
+                >
+                  <AlertTriangle className="w-3.5 h-3.5 shrink-0 mt-px" style={{ color: other }} />
+                  <p className="text-xs leading-snug" style={t.secondary}>
+                    <span className="font-black uppercase tracking-wide" style={{ color: other }}>Important — </span>
+                    <span className="font-black" style={t.primary}>{c.note.label}: </span>
                     {c.note.text}
                   </p>
                 </div>
@@ -276,17 +285,16 @@ export function DeclarationGuideSection({ theme }: DeclarationGuideSectionProps)
 
       {/* COMMON REMINDER — Other section (applies to all four categories). */}
       <section
-        aria-label="Other section reminder"
+        aria-label="Others section reminder"
         className="rounded-xl border-2 px-4 py-2.5 flex flex-col md:flex-row md:items-center gap-x-4 gap-y-1.5"
         style={{ borderColor: withAlpha(other, theme === "dark" ? 0.55 : 0.6), backgroundColor: withAlpha(other, theme === "dark" ? 0.07 : 0.06) }}
       >
         <div className="flex items-center gap-2 shrink-0 md:pr-4 md:border-r" style={{ borderColor: withAlpha(other, 0.4) }}>
           <AlertTriangle className="w-4 h-4 shrink-0" style={{ color: other }} />
-          <p className="text-xs font-black" style={{ color: other }}>Other section — use only when required</p>
+          <p className="text-xs font-black" style={{ color: other }}>Others section — use only when required</p>
         </div>
         <p className="text-xs leading-snug" style={t.body}>
-          Use Other only when the relevant PED question doesn’t exist or lacks space, <span className="font-bold" style={t.primary}>and</span> the matching umbrella question (surgery / hospitalisation / medication / investigative tests) has no suitable option or space.
-          <span style={t.muted}> Exception: Pre-Diabetes HbA1c that doesn’t fit in the PED question goes to Other, not the Medication question.</span>
+          Use the “Others” section only when the main PED question or the umbrella question (surgery / hospitalisation / medication / investigative tests) doesn’t apply to the PED or can’t cover all the relevant details listed under “What to declare”.
         </p>
       </section>
     </div>
