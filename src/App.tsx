@@ -286,9 +286,13 @@ try {
 
 // Direct page links, e.g. https://<app>/?page=product_assist (works for every page).
 const DIRECT_PAGE_IDS = ["lookup", "audit", "profile_access", "master_advisors", "active_questions", "my_activity", "qa_announcement_log", "flagged_responses", "plan_scope", "ped_suggestions", "smoke_test", "advisory_zone", "announcement_archive", "coverage_projection", "specific_illness_check", "product_assist", "porting_assist", "qa_dashboard", "team_tracker", "qip_exception", "owner_controls", "knowledge_base", "connections", "product_assist_quota", "product_playbook", "product_playbook_admin"] as const;
+// Declaration Assist runs on the "lookup" tab (the Dashboard shares that tab), so its link
+// uses its own name, ?page=declaration_assist, and opens the lookup tab with the Dashboard closed.
+const DECLARATION_ASSIST_PAGE_ID = "declaration_assist";
 // A page switched off in constants/featureFlags.ts (e.g. Porting Assist) ignores its direct link.
 const isDirectPageEnabled = (id: string) =>
-  (DIRECT_PAGE_IDS as readonly string[]).includes(id) && (id !== "porting_assist" || PORTING_ASSIST_ENABLED);
+  id === DECLARATION_ASSIST_PAGE_ID ||
+  ((DIRECT_PAGE_IDS as readonly string[]).includes(id) && (id !== "porting_assist" || PORTING_ASSIST_ENABLED));
 // Remembered in sessionStorage so the link survives the Google login redirect.
 const PENDING_PAGE_KEY = "pendingDirectPage";
 try {
@@ -1820,7 +1824,7 @@ export default function App() {
       const pending = window.sessionStorage.getItem(PENDING_PAGE_KEY);
       if (pending && isDirectPageEnabled(pending)) {
         window.sessionStorage.removeItem(PENDING_PAGE_KEY);
-        setActiveTab(pending as typeof activeTab);
+        setActiveTab((pending === DECLARATION_ASSIST_PAGE_ID ? "lookup" : pending) as typeof activeTab);
         setShowIntro(false);
       }
     } catch (_) { /* ignore */ }
@@ -1832,11 +1836,12 @@ export default function App() {
     try {
       if (window.sessionStorage.getItem(PENDING_PAGE_KEY)) return; // a direct link is still being applied
       const url = new URL(window.location.href);
-      if (activeTab === "lookup") url.searchParams.delete("page");
-      else url.searchParams.set("page", activeTab);
+      // The Dashboard (lookup tab with the intro open) is the home page and has no ?page=.
+      if (activeTab === "lookup" && showIntro) url.searchParams.delete("page");
+      else url.searchParams.set("page", activeTab === "lookup" ? DECLARATION_ASSIST_PAGE_ID : activeTab);
       window.history.replaceState(null, "", url.pathname + url.search + url.hash);
     } catch (_) { /* ignore */ }
-  }, [currentUser, activeTab]);
+  }, [currentUser, activeTab, showIntro]);
 
   // Authentication State
   const [loginError, setLoginError] = useState<string | null>(null);
