@@ -3,16 +3,12 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
-import { Scissors, BedDouble, Pill, FlaskConical, Check, X, AlertTriangle } from "lucide-react";
+import type { ReactNode } from "react";
+import { Scissors, BedDouble, Pill, FlaskConical, Info, AlertTriangle } from "lucide-react";
 
 interface DeclarationGuideSectionProps {
   theme: "light" | "dark";
 }
-
-/** A main category inside a card (e.g. "Cured / one-time") — rendered as
- * the card's prominent sub-heading, with its examples and its single
- * requirement row (badge + question) beneath it. */
-type Badge = "MANDATORY" | "OPTIONAL" | "ONLY";
 
 /** A matte colour as used on dark vs light surfaces. */
 interface Tone {
@@ -20,145 +16,136 @@ interface Tone {
   light: string;
 }
 
-interface BranchCase {
-  label: string;
-  /** Shown exactly as written, e.g. "(cataract, kidney stones)". */
-  example?: string;
-  requirements?: { badge: Badge; text: string }[];
-}
-
-interface Branch {
+interface Category {
   id: string;
-  /** Card title, e.g. "PED × Surgery". */
+  /** Card title — the type of extra medical information being declared. */
   title: string;
   icon: typeof Scissors;
-  /** Matte accent for this branch's card (surgery=mustard yellow,
-   * hospitalization=steel blue, medication=sage, investigative
-   * tests=lavender) — one tone per theme: a softer, lighter tint on dark
-   * surfaces and a deeper one on light surfaces so the main-category text
-   * stays readable. Deliberately low-saturation for long-term viewing. */
+  /** Matte accent per card (surgery = mustard, hospitalisation = steel blue,
+   * medication = sage, investigative tests = lavender): a lighter tint on
+   * dark surfaces and a deeper one on light surfaces. */
   accent: Tone;
-  cases: BranchCase[];
-  optionsHeading: string;
-  options: string[];
-  /** "numbered" = 1. 2. 3. list; "bulleted" = bullets whose text already
-   * carries its own marker (e.g. "P0. …"). */
-  optionsStyle: "numbered" | "bulleted";
-  method?: string[];
-  methodHeading?: string;
-  note?: string;
+  whatToDeclare: ReactNode[];
+  /** Optional boxed example under What to Declare. */
+  example?: { label: string; text: ReactNode };
+  /** What goes into the PED question (Priority 1). */
+  pedQuestion: ReactNode;
+  /** The matching generic ("umbrella") question, e.g. "Surgery question". */
+  umbrella: string;
+  /** Optional one-line special note across the bottom of the card. */
+  note?: { label: string; text: ReactNode; important?: boolean };
 }
 
-// Payment Journey SOP (effective 1 Dec 2026): the Others section is no longer
-// a routine declaration step and must never be used to force NSTP. It is only
-// for details the Main Journey cannot capture.
-const OTHERS_ONLY_IF_NEEDED = "Others section — only if the question can’t capture all details";
+// Declaration Guide content — the user's restructured guide (3 Dec 2026),
+// laid out after the user's mock: a 2 × 2 grid of cards, each with What to
+// Declare and Where to Declare side by side, a one-line special note where
+// relevant, and one common Other-section bar. Nothing from the previous
+// guide is kept.
+const UMBRELLA_RULES = [
+  "If there is no applicable PED question in the main journey.",
+  "If the PED question doesn’t have space for the relevant details.",
+];
 
-// Card content — from the user's Declaration Guide copy (2026-10), with the
-// Others-section options updated for the Payment Journey SOP (2026-11-28).
-const BRANCHES: Branch[] = [
+const CATEGORIES: Category[] = [
   {
     id: "surgery",
-    title: "PED × Surgery",
+    title: "Surgery",
     icon: Scissors,
     accent: { dark: "#D2B76A", light: "#8F7425" },
-    cases: [
-      {
-        label: "Cured / one-time",
-        example: "(cataract, kidney stones)",
-        requirements: [
-          { badge: "MANDATORY", text: "Surgery question" },
-          { badge: "OPTIONAL", text: "PED Question" },
-        ],
-      },
-      {
-        label: "Active / ongoing",
-        example: "(CAD + angioplasty)",
-        requirements: [{ badge: "MANDATORY", text: "PED question" }],
-      },
+    whatToDeclare: [
+      "Relevant PED details",
+      <>Surgery-related information <span className="opacity-75">(e.g. procedure performed, when it was done — if available)</span></>,
     ],
-    optionsHeading: "DECLARATION OPTIONS (SURGERY)",
-    options: ["Same PED question", "Surgery question", OTHERS_ONLY_IF_NEEDED],
-    optionsStyle: "numbered",
+    pedQuestion: "Declare the PED and surgery details here, if space allows.",
+    umbrella: "Surgery question",
   },
   {
-    id: "hospitalization",
-    title: "PED × Hospitalization",
+    id: "hospitalisation",
+    title: "Hospitalisation",
     icon: BedDouble,
     accent: { dark: "#86AFCB", light: "#3F6A88" },
-    cases: [
-      {
-        label: "Non-active / one-time",
-        example: "(dengue, COVID)",
-        requirements: [{ badge: "ONLY", text: "Hospitalization question" }],
-      },
-      {
-        label: "Active / ongoing",
-        example: "(Spondylitis, arthritis)",
-        requirements: [{ badge: "MANDATORY", text: "PED question" }],
-      },
+    whatToDeclare: [
+      "Relevant PED details",
+      <>Hospitalisation information <span className="opacity-75">(e.g. reason for admission, when, duration — if available)</span></>,
     ],
-    optionsHeading: "DECLARATION OPTIONS (HOSPITALIZATION)",
-    options: ["Same PED question", "Hospitalization question", OTHERS_ONLY_IF_NEEDED],
-    optionsStyle: "numbered",
+    pedQuestion: "Declare the PED and hospitalisation details here, if space allows.",
+    umbrella: "Hospitalisation question",
   },
   {
     id: "medication",
-    title: "PED × Medication",
+    title: "Medication",
     icon: Pill,
     accent: { dark: "#8DBCA3", light: "#3F7559" },
-    cases: [
-      {
-        label: "Regular Medications",
-        example: "e.g. diabetes, hypothyroid",
-        requirements: [{ badge: "MANDATORY", text: "PED question" }],
-      },
+    whatToDeclare: [
+      "Relevant PED details",
+      "Whether medication is ongoing or discontinued",
+      <span className="opacity-75">Medicine name is not required</span>,
     ],
-    optionsHeading: "DECLARATION OPTIONS (MEDICATION)",
-    options: ["Same PED question", "Regular medicines question", OTHERS_ONLY_IF_NEEDED],
-    optionsStyle: "numbered",
-    note: "Medicine names are not mandatory — declaration like “Medication for hypertension is ongoing.” is enough.",
+    example: {
+      label: "Format for ongoing medication",
+      text: (
+        <>
+          e.g. — Medication ongoing for Hypertension
+        </>
+      ),
+    },
+    pedQuestion: "Declare the PED and medication continuity (ongoing or discontinued) here, if space allows.",
+    umbrella: "Medication question",
+    note: {
+      label: "Pre-Diabetes",
+      text: (
+        <>
+          Mention the HbA1c level, if available. The Diabetes question generally doesn’t cover Pre-Diabetes, so use the <span className="font-bold">Investigative Tests question</span> if available; otherwise use the <span className="font-bold">Others section</span> directly.
+        </>
+      ),
+    },
   },
   {
     id: "investigative-tests",
-    title: "PED × Investigative Tests",
+    title: "Investigative Tests",
     icon: FlaskConical,
     accent: { dark: "#AEA2D2", light: "#65588F" },
-    cases: [{ label: "Mandatory with or without — Findings, diagnosis, or report" }],
-    optionsHeading: "DECLARATION OPTIONS (INVESTIGATIVE TESTS)",
-    options: ["P0. Investigative tests question", `P1. ${OTHERS_ONLY_IF_NEEDED}`],
-    optionsStyle: "bulleted",
-    methodHeading: "DECLARATION METHOD (INVESTIGATIVE TESTS)",
-    method: [
-      "General tests: “Medical tests were done.”",
-      "7 critical tests — name exactly: angiography, TMT / stress test, ECG, MRI, endoscopy, colonoscopy, USG",
+    whatToDeclare: [
+      "Relevant PED details",
+      <>Investigative tests conducted <span className="opacity-75">(test name, if available)</span></>,
     ],
+    example: {
+      label: "Example",
+      text: "Heart attack + chest X-ray → mention the chest X-ray in the PED question, if space allows.",
+    },
+    pedQuestion: "Declare the PED and test details (including test name, if available) here, if space allows.",
+    umbrella: "Investigative Tests question",
+    note: {
+      label: "Test name",
+      important: true,
+      text: (
+        <>
+          Mention the test name regardless of the type or severity, if available. If the name isn’t available, mention that medical/investigative tests were conducted.
+        </>
+      ),
+    },
   },
 ];
 
-/** Card text hierarchy: primary = card title and main categories,
- * secondary = requirement text, muted = examples and notes, label =
- * DECLARATION OPTIONS/METHOD headings, body = option/method lists. Colors
- * come straight from the theme tokens (inline style) because index.css
- * remaps many stock text-stone-* classes per theme, which flattens a
- * class-based hierarchy. Light --text-muted is near-black, so light muted
- * uses its own soft slate. */
+/** Card text hierarchy. Colours come straight from the theme tokens (inline
+ * style) because index.css remaps many stock text-stone-* classes per theme.
+ * Light --text-muted is near-black, so light muted uses its own soft slate. */
 function cardText(theme: "light" | "dark") {
   return {
     primary: { color: "var(--text-primary)" },
     secondary: { color: "var(--text-secondary)" },
     muted: { color: theme === "dark" ? "var(--text-muted)" : "#6B7686" },
-    body: { color: "var(--text-secondary)", opacity: 0.88 },
+    body: { color: "var(--text-secondary)", opacity: 0.9 },
   };
 }
 
-/** Matte badge colours (text; the background is the same tone at low
- * alpha) — muted rose/teal/steel instead of the stock saturated ones. */
-const BADGE_TONE: Record<Badge, Tone> = {
-  MANDATORY: { dark: "#D99A9A", light: "#A34F4F" },
-  OPTIONAL: { dark: "#8CC2BA", light: "#3D7A72" },
-  ONLY: { dark: "#93B4D4", light: "#41698E" },
-};
+/** Priority circle colours: 1 teal (primary choice), 2 steel (umbrella),
+ * Other amber (last resort). */
+const PRIORITY_TONE = {
+  p1: { dark: "#8CC2BA", light: "#2F6F67" },
+  p2: { dark: "#93B4D4", light: "#41698E" },
+  other: { dark: "#D8B57A", light: "#8A5A12" },
+} satisfies Record<string, Tone>;
 
 /** `#rrggbb` → rgba() at the given alpha. */
 function withAlpha(hex: string, alpha: number): string {
@@ -166,185 +153,150 @@ function withAlpha(hex: string, alpha: number): string {
   return `rgba(${(n >> 16) & 255}, ${(n >> 8) & 255}, ${n & 255}, ${alpha})`;
 }
 
-/** A main category, written like the DECLARATION OPTIONS labels (bold,
- * uppercase, tracked) in the card's accent colour, with its requirement
- * rows (badge + question) beneath it. Same 12px size as the rest of the
- * card content — only the card title is larger. */
-function CaseBlock({ branchCase, accent, theme }: { branchCase: BranchCase; accent: string; theme: "light" | "dark" }) {
-  const t = cardText(theme);
+function StepCircle({ tone, theme, children }: { tone: Tone; theme: "light" | "dark"; children: ReactNode }) {
   return (
-    <div>
-      <p className="text-xs font-extrabold uppercase tracking-wide leading-snug" style={{ color: accent }}>
-        {branchCase.label}
-        {branchCase.example && <span className="ml-1.5 font-semibold opacity-75">{branchCase.example}</span>}
-      </p>
-      {branchCase.requirements?.map((r) => (
-        <div key={r.badge + r.text} className="mt-2 [@media(max-height:799px)]:mt-1 flex items-center gap-2.5 flex-wrap">
-          <span
-            className="shrink-0 text-xs font-black uppercase tracking-wide px-2 py-0.5 rounded"
-            style={{ color: BADGE_TONE[r.badge][theme], backgroundColor: withAlpha(BADGE_TONE[r.badge][theme], theme === "dark" ? 0.14 : 0.1) }}
-          >
-            {r.badge}
-          </span>
-          <span className="text-xs font-semibold" style={t.secondary}>
-            {r.text}
-          </span>
-        </div>
-      ))}
-    </div>
+    <span
+      className="shrink-0 w-5 h-5 rounded-full flex items-center justify-center text-[11px] font-black"
+      style={{ color: tone[theme], backgroundColor: withAlpha(tone[theme], theme === "dark" ? 0.16 : 0.12) }}
+    >
+      {children}
+    </span>
   );
 }
 
 /**
- * "Declaration Guide" section — full-width, one static card per branch,
- * every point always visible (no expand/collapse). Sits below the Mapping
- * Engine's input row.
+ * "Declaration Guide" section, shown below the Mapping Engine's input row.
+ * Layout: a one-line declaration order shared by all categories, four
+ * category cards in a 2 × 2 grid (What to Declare | Where to Declare), and
+ * one common Other-section bar. Every point is always visible.
  */
 export function DeclarationGuideSection({ theme }: DeclarationGuideSectionProps) {
   const t = cardText(theme);
-  const labelClass = `block text-xs font-bold tracking-wide mb-2 ${theme === "dark" ? "text-[#A7BBD3]" : "text-stone-500"}`;
   const divider = theme === "dark" ? "border-white/[0.08]" : "border-stone-200";
+  const inset = theme === "dark" ? "bg-white/[0.04] border-white/[0.06]" : "bg-[#F4F7FA] border-stone-200";
+  const other = PRIORITY_TONE.other[theme];
 
   return (
-    // mt-2: a little extra separation from the workspace row above.
-    // Spacing inside the cards is roomier on taller screens; on short
-    // screens (under 800px tall) it falls back to the compact values so the
-    // page still fits without scrolling — text sizes never change.
-    // flex-1 + the cards grid's flex-1: fills the page's bottom half, with
-    // the four cards stretching to the available height.
-    <div className="w-full mt-2 flex-1 min-h-0 flex flex-col">
-      {/* Header row doubles as the divider between the Mapping Engine's
-          working row and the cards (title + hairline rule). */}
-      <div className="flex items-center gap-3 mb-3 [@media(max-height:799px)]:mb-2.5">
-        <div className="flex items-center gap-2 shrink-0">
-          <span
-            className="w-6 h-0.5 flex-shrink-0"
-            style={{ backgroundColor: "var(--accent)" }}
-          />
-          <h3
-            className={`text-xs font-black uppercase tracking-widest ${
-              theme === "dark" ? "text-stone-200" : "text-stone-850"
-            }`}
-          >
-            Declaration Guide
-          </h3>
+    <div className="w-full mt-2 flex-1 min-h-0 flex flex-col gap-3">
+      {/* Header row: title + hairline rule. */}
+      <div className="flex flex-col gap-2">
+        <div className="flex items-center gap-3">
+          <div className="flex items-center gap-2 shrink-0">
+            <span className="w-6 h-0.5 flex-shrink-0" style={{ backgroundColor: "var(--accent)" }} />
+            <h3 className={`text-xs font-black uppercase tracking-widest ${theme === "dark" ? "text-stone-200" : "text-stone-850"}`}>
+              Declaration Guide
+            </h3>
+          </div>
+          <div aria-hidden="true" className={`flex-1 min-w-[24px] border-t ${theme === "dark" ? "border-white/[0.08]" : "border-stone-300/70"}`} />
         </div>
-        <div
-          aria-hidden="true"
-          className={`flex-1 min-w-[24px] border-t ${theme === "dark" ? "border-white/[0.08]" : "border-stone-300/70"}`}
-        />
       </div>
 
-      <div className="flex-1 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 items-stretch">
-        {BRANCHES.map((branch) => {
-          const Icon = branch.icon;
-          const accent = branch.accent[theme];
-          const ListTag = branch.optionsStyle === "numbered" ? "ol" : "ul";
+      {/* FOUR CATEGORY CARDS — 2 × 2 */}
+      <div className="flex-1 grid grid-cols-1 xl:grid-cols-2 gap-4 items-stretch">
+        {CATEGORIES.map((c) => {
+          const Icon = c.icon;
+          const accent = c.accent[theme];
+          const sectionLabel = "block text-[11px] font-extrabold uppercase tracking-wider mb-2";
           return (
-            <div
-              key={branch.id}
-              className={`rounded-2xl border px-5 pt-4 pb-3 flex flex-col gap-2.5 [@media(max-height:799px)]:pt-3.5 [@media(max-height:799px)]:pb-2.5 [@media(max-height:799px)]:gap-2 ${
-                theme === "dark" ? "bg-white/[0.03]" : "bg-white shadow-xs"
-              }`}
-              style={{
-                borderColor: theme === "dark" ? "rgba(255,255,255,0.1)" : "#e7e5e4",
-                borderTopWidth: "3px",
-                borderTopColor: accent,
-              }}
+            <section
+              key={c.id}
+              aria-label={c.title}
+              className={`rounded-2xl border px-5 pt-3.5 pb-4 flex flex-col gap-3 ${theme === "dark" ? "bg-white/[0.03]" : "bg-white shadow-xs"}`}
+              style={{ borderColor: theme === "dark" ? "rgba(255,255,255,0.1)" : "#e7e5e4", borderTopWidth: "3px", borderTopColor: accent }}
             >
-              <div className="flex items-center gap-3 mb-0.5">
-                <div
-                  className="w-8 h-8 rounded-lg flex items-center justify-center shrink-0"
-                  style={{ backgroundColor: withAlpha(accent, theme === "dark" ? 0.14 : 0.1) }}
-                >
+              <div className={`flex items-center gap-3 pb-2.5 border-b ${divider}`}>
+                <div className="w-8 h-8 rounded-lg flex items-center justify-center shrink-0" style={{ backgroundColor: withAlpha(accent, theme === "dark" ? 0.14 : 0.1) }}>
                   <Icon className="w-4 h-4" style={{ color: accent }} />
                 </div>
-                <h4 className="min-w-0 text-sm font-black leading-snug" style={t.primary}>
-                  {branch.title}
-                </h4>
+                <h4 className="min-w-0 text-sm font-black leading-snug" style={t.primary}>{c.title}</h4>
               </div>
 
-              <div className="flex flex-col gap-3 [@media(max-height:799px)]:gap-2">
-                {branch.cases.map((c) => (
-                  <div key={c.label}><CaseBlock branchCase={c} accent={accent} theme={theme} /></div>
-                ))}
+              <div className="flex-1 grid grid-cols-1 sm:grid-cols-[minmax(0,0.85fr)_minmax(0,1.15fr)] gap-x-5 gap-y-3">
+                {/* What to declare */}
+                <div className="flex flex-col gap-2.5">
+                  <div>
+                    <span className={sectionLabel} style={{ color: accent }}>What to declare</span>
+                    <ul className="list-disc pl-4 text-xs leading-snug space-y-1" style={t.body}>
+                      {c.whatToDeclare.map((w, i) => <li key={i}>{w}</li>)}
+                    </ul>
+                  </div>
+                  {c.example && (
+                    <div className="rounded-lg border-l-[3px] px-3 py-1.5" style={{ borderLeftColor: accent, backgroundColor: withAlpha(accent, theme === "dark" ? 0.08 : 0.06) }}>
+                      <span className="block text-[10px] font-extrabold uppercase tracking-wider" style={{ color: accent }}>{c.example.label}</span>
+                      <p className="text-xs leading-snug italic" style={t.secondary}>{c.example.text}</p>
+                    </div>
+                  )}
+                </div>
+
+                {/* Where to declare */}
+                <div className={`sm:pl-5 sm:border-l ${divider}`}>
+                  <span className={sectionLabel} style={{ color: accent }}>Where to declare</span>
+                  <div className="flex flex-col gap-2.5">
+                    <div className="flex items-start gap-2.5">
+                      <StepCircle tone={PRIORITY_TONE.p1} theme={theme}>1</StepCircle>
+                      <div className="min-w-0">
+                        <p className="text-xs font-bold" style={t.primary}>PED question <span className="font-semibold" style={t.muted}>(Primary)</span></p>
+                        <p className="text-xs leading-snug" style={t.body}>{c.pedQuestion}</p>
+                      </div>
+                    </div>
+                    <div className="flex items-start gap-2.5">
+                      <StepCircle tone={PRIORITY_TONE.p2} theme={theme}>2</StepCircle>
+                      <div className="min-w-0">
+                        <p className="text-xs font-bold" style={t.primary}>{c.umbrella} <span className="font-semibold" style={t.muted}>(Umbrella)</span></p>
+                        <p className="text-xs leading-snug" style={t.body}>Use only:</p>
+                        <ul className="list-disc pl-4 text-xs leading-snug space-y-0.5" style={t.body}>
+                          {UMBRELLA_RULES.map((u) => <li key={u}>{u}</li>)}
+                        </ul>
+                      </div>
+                    </div>
+                  </div>
+                </div>
               </div>
 
-              <div className={`pt-3 [@media(max-height:799px)]:pt-2 border-t ${divider}`}>
-                <span className={labelClass}>{branch.optionsHeading}</span>
-                <ListTag
-                  className={`${branch.optionsStyle === "numbered" ? "list-decimal" : "list-disc"} pl-4 text-xs font-medium space-y-[3px] [@media(max-height:799px)]:space-y-0.5`}
-                  style={t.body}
-                >
-                  {branch.options.map((o) => (
-                    <li key={o}>{o}</li>
-                  ))}
-                </ListTag>
-              </div>
-
-              {branch.method && (
-                <div className={`pt-3 [@media(max-height:799px)]:pt-2 border-t ${divider}`}>
-                  <span className={labelClass}>{branch.methodHeading}</span>
-                  <ul className="list-disc pl-4 text-xs font-medium space-y-[3px] [@media(max-height:799px)]:space-y-0.5" style={t.body}>
-                    {branch.method.map((m) => (
-                      <li key={m}>{m}</li>
-                    ))}
-                  </ul>
+              {c.note && !c.note.important && (
+                <div className={`rounded-lg border px-3 py-2 flex items-start gap-2 ${inset}`}>
+                  <Info className="w-3.5 h-3.5 shrink-0 mt-px" style={{ color: accent }} />
+                  <p className="text-xs leading-snug" style={t.body}>
+                    <span className="font-black" style={t.primary}>Special note — </span>
+                    <span className="font-black" style={{ color: accent }}>{c.note.label}: </span>
+                    {c.note.text}
+                  </p>
                 </div>
               )}
-
-              {branch.note && (
-                <p
-                  className={`text-xs leading-snug border rounded-lg px-3 py-2 ${
-                    theme === "dark" ? "bg-white/5 border-white/5" : "bg-[#F1F6FB] border-stone-200"
-                  }`}
-                  style={t.muted}
+              {/* "Important" note: slightly raised severity — amber border,
+                  tint and warning icon instead of the neutral info style. */}
+              {c.note?.important && (
+                <div
+                  className="rounded-lg border-l-4 border px-3 py-2 flex items-start gap-2"
+                  style={{ borderColor: withAlpha(other, theme === "dark" ? 0.5 : 0.55), borderLeftColor: other, backgroundColor: withAlpha(other, theme === "dark" ? 0.1 : 0.08) }}
                 >
-                  {branch.note}
-                </p>
+                  <AlertTriangle className="w-3.5 h-3.5 shrink-0 mt-px" style={{ color: other }} />
+                  <p className="text-xs leading-snug" style={t.secondary}>
+                    <span className="font-black uppercase tracking-wide" style={{ color: other }}>Important — </span>
+                    <span className="font-black" style={t.primary}>{c.note.label}: </span>
+                    {c.note.text}
+                  </p>
+                </div>
               )}
-            </div>
+            </section>
           );
         })}
       </div>
 
-      {/* Others-section rule (Payment Journey SOP, effective 1 Dec 2026):
-          Main Journey first; Others only when it cannot capture the details. */}
-      <div
-        className={`mt-2 rounded-xl border px-4 py-2.5 ${theme === "dark" ? "bg-white/[0.03] border-white/10" : "bg-white border-stone-200 shadow-xs"}`}
+      {/* COMMON REMINDER — Other section (applies to all four categories). */}
+      <section
+        aria-label="Others section reminder"
+        className="rounded-xl border-2 px-4 py-2.5 flex flex-col md:flex-row md:items-center gap-x-4 gap-y-1.5"
+        style={{ borderColor: withAlpha(other, theme === "dark" ? 0.55 : 0.6), backgroundColor: withAlpha(other, theme === "dark" ? 0.07 : 0.06) }}
       >
-        <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-1">
-          <p className="text-xs font-black" style={t.primary}>
-            Main Journey first. Others only when necessary. No forced NSTP triggering.
-          </p>
-          <span className="text-[11px] font-semibold" style={t.muted}>
-            Effective 1 Dec 2026
-          </span>
+        <div className="flex items-center gap-2 shrink-0 md:pr-4 md:border-r" style={{ borderColor: withAlpha(other, 0.4) }}>
+          <AlertTriangle className="w-4 h-4 shrink-0" style={{ color: other }} />
+          <p className="text-xs font-black" style={{ color: other }}>Others section — use only when required</p>
         </div>
-        <div className="mt-2 grid grid-cols-1 md:grid-cols-3 gap-x-6 gap-y-2">
-          <div className="flex items-start gap-1.5 min-w-0">
-            <Check className="w-3.5 h-3.5 shrink-0 mt-px text-emerald-500" />
-            <p className="text-[11px] leading-snug" style={t.muted}>
-              <span className="font-bold" style={t.secondary}>Use Others only when: </span>
-              the PED isn’t covered by any Main Journey question · the PED question has no space or field for all required details · a lifestyle habit has no Main Journey question.
-            </p>
-          </div>
-          <div className="flex items-start gap-1.5 min-w-0">
-            <X className="w-3.5 h-3.5 shrink-0 mt-px text-rose-500" />
-            <p className="text-[11px] leading-snug" style={t.muted}>
-              <span className="font-bold" style={t.secondary}>Don’t use Others: </span>
-              when the Main Journey can capture the full declaration · to repeat what’s already declared · to add “Medical details available” / “Medical reports available” just to trigger NSTP.
-            </p>
-          </div>
-          <div className="flex items-start gap-1.5 min-w-0">
-            <AlertTriangle className="w-3.5 h-3.5 shrink-0 mt-px text-amber-500" />
-            <p className="text-[11px] leading-snug" style={t.muted}>
-              <span className="font-bold" style={t.secondary}>QA: </span>
-              repeating, unnecessary use, or forcing NSTP via Others is a QA error — rated 3. Also, avoid saying reports or details are unavailable.
-            </p>
-          </div>
-        </div>
-      </div>
+        <p className="text-xs leading-snug" style={t.body}>
+          Use the “Others” section only when the main PED question or the umbrella question (surgery / hospitalisation / medication / investigative tests) doesn’t apply to the PED or can’t cover all the relevant details listed under “What to declare”.
+        </p>
+      </section>
     </div>
   );
 }
