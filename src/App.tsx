@@ -77,6 +77,7 @@ import {
 
 import { SCRIPT_DICTIONARY } from "./constants/scriptDictionary";
 import { DEFAULT_FEATURE_PERMISSIONS } from "./constants/featurePermissions";
+import { PORTING_ASSIST_ENABLED } from "./constants/featureFlags";
 import { resolveAccess, levelAllows } from "./accessRuleEvaluator";
 import { AuditLogEntry, ReportedIssue, QAAnnouncement, ExternalResource } from "./types/announcements";
 import { LoggedUser, UserProfile } from "./types/user";
@@ -285,12 +286,15 @@ try {
 
 // Direct page links, e.g. https://<app>/?page=product_assist (works for every page).
 const DIRECT_PAGE_IDS = ["lookup", "audit", "profile_access", "master_advisors", "active_questions", "my_activity", "qa_announcement_log", "flagged_responses", "plan_scope", "ped_suggestions", "smoke_test", "advisory_zone", "announcement_archive", "coverage_projection", "specific_illness_check", "product_assist", "porting_assist", "qa_dashboard", "team_tracker", "qip_exception", "owner_controls", "knowledge_base", "connections", "product_assist_quota", "product_playbook", "product_playbook_admin"] as const;
+// A page switched off in constants/featureFlags.ts (e.g. Porting Assist) ignores its direct link.
+const isDirectPageEnabled = (id: string) =>
+  (DIRECT_PAGE_IDS as readonly string[]).includes(id) && (id !== "porting_assist" || PORTING_ASSIST_ENABLED);
 // Remembered in sessionStorage so the link survives the Google login redirect.
 const PENDING_PAGE_KEY = "pendingDirectPage";
 try {
   if (typeof window !== "undefined") {
     const directPage = new URLSearchParams(window.location.search).get("page");
-    if (directPage && (DIRECT_PAGE_IDS as readonly string[]).includes(directPage)) {
+    if (directPage && isDirectPageEnabled(directPage)) {
       window.sessionStorage.setItem(PENDING_PAGE_KEY, directPage);
       window.history.replaceState(null, "", window.location.pathname + window.location.hash);
     }
@@ -1814,7 +1818,7 @@ export default function App() {
     if (!currentUser) return;
     try {
       const pending = window.sessionStorage.getItem(PENDING_PAGE_KEY);
-      if (pending && (DIRECT_PAGE_IDS as readonly string[]).includes(pending)) {
+      if (pending && isDirectPageEnabled(pending)) {
         window.sessionStorage.removeItem(PENDING_PAGE_KEY);
         setActiveTab(pending as typeof activeTab);
         setShowIntro(false);
@@ -3416,7 +3420,8 @@ export default function App() {
             // its own — see featurePermissions.ts), this would have hidden
             // the tab from ordinary General users had it not been fixed too.
             navPage("product_assist", "Product Assist", ProductAssistIcon, "Viewer"),
-            navPage("porting_assist", "Porting Assist", Route, "Viewer"),
+            // Hidden while on hold — switch in constants/featureFlags.ts.
+            navPage("porting_assist", "Porting Assist", Route, "Viewer", { visibleOverride: PORTING_ASSIST_ENABLED }),
             navPage("coverage_projection", "Cover Projection Assist", ChartColumnIncreasing, "Viewer"),
             navPage("specific_illness_check", "Specific Illness Assist", ClipboardCheck, "Viewer"),
             // Product Playbook (2026-10) — read-only copy of the Playbook sheet; all tiers (product_playbook).
@@ -5054,7 +5059,7 @@ export default function App() {
               driven (see portingAssistEngine.ts) — no server data of its
               own, no AI calls. Visible to every tier (see
               featurePermissions.ts). */}
-          {activeTab === "porting_assist" && (
+          {activeTab === "porting_assist" && PORTING_ASSIST_ENABLED && (
             <motion.div
               key="porting_assist"
               initial={{ opacity: 0, y: 15 }}
