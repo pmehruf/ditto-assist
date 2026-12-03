@@ -2747,9 +2747,12 @@ export default function App() {
 
           {/* Logo & Brand Header */}
           <div className="z-10 flex items-center gap-3">
-            <div className="w-10 h-10 rounded-xl bg-gradient-to-tr from-blue-600 to-indigo-600 flex items-center justify-center p-1.5 shadow-lg shadow-blue-500/15">
-              <Sparkles className="w-5 h-5 text-white animate-spin" style={{ animationDuration: "15s" }} />
-            </div>
+            {/* DA app logo — same file as the sidebar logo and favicon. */}
+            <img
+              src="/assets/favicon-180.png"
+              alt="Ditto Assist"
+              className="w-10 h-10 shrink-0 object-contain"
+            />
             <div>
               <div className="flex items-center gap-1.5">
                 <DittoWordmark className="text-lg" isWhite={isDark} />
