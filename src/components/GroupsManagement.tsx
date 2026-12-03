@@ -23,6 +23,7 @@ import {
 import { RelationshipGroup, UserRelationship, Department, OrgTeam, AppRole, GroupToolAccessEntry } from "../types/permissions";
 import { UserProfile } from "../types/user";
 import { ADVISOR_ZONE_FEATURES, ADMIN_ZONE_FEATURES, RESTRICT_ONLY_FEATURES, DEFAULT_FEATURE_PERMISSIONS } from "../constants/featurePermissions";
+import { withoutSwitchedOff } from "../constants/featureFlags";
 import { ClippedButton } from "./ClippedButton";
 import { CustomSelect } from "./CustomSelect";
 import { isOwnerValidForPool } from "./groupOwnerValidation";
@@ -33,8 +34,8 @@ type Tier = "General" | "Admin" | "Platform Admin" | "Developer";
 type Level = "Viewer" | "Editor";
 const TIER_ABBREV: Record<Tier, string> = { General: "GEN", Admin: "ADM", "Platform Admin": "PA", Developer: "DEV" };
 
-const ADVISOR_ZONE_TOOLS = DEFAULT_FEATURE_PERMISSIONS.filter((p) => ADVISOR_ZONE_FEATURES.has(p.id));
-const ADMIN_ZONE_TOOLS = DEFAULT_FEATURE_PERMISSIONS.filter((p) => ADMIN_ZONE_FEATURES.has(p.id));
+const ADVISOR_ZONE_TOOLS = withoutSwitchedOff(DEFAULT_FEATURE_PERMISSIONS).filter((p) => ADVISOR_ZONE_FEATURES.has(p.id));
+const ADMIN_ZONE_TOOLS = withoutSwitchedOff(DEFAULT_FEATURE_PERMISSIONS).filter((p) => ADMIN_ZONE_FEATURES.has(p.id));
 const ALL_CONFIGURABLE_IDS = [...ADVISOR_ZONE_TOOLS, ...ADMIN_ZONE_TOOLS].map((p) => p.id);
 // RESTRICT_ONLY_TOOLS — 2026-09g, at the user's explicit request ("No check
 // box control for access control center. What if the group is not supposed
@@ -45,7 +46,7 @@ const ALL_CONFIGURABLE_IDS = [...ADVISOR_ZONE_TOOLS, ...ADMIN_ZONE_TOOLS].map((p
 // (see isFeatureGroupRestrictableForTier()'s doc comment in
 // featurePermissions.ts), so lumping them into the same raise-oriented
 // Select All would be misleading.
-const RESTRICT_ONLY_TOOLS = DEFAULT_FEATURE_PERMISSIONS.filter((p) => RESTRICT_ONLY_FEATURES.has(p.id));
+const RESTRICT_ONLY_TOOLS = withoutSwitchedOff(DEFAULT_FEATURE_PERMISSIONS).filter((p) => RESTRICT_ONLY_FEATURES.has(p.id));
 
 interface GroupsManagementProps {
   theme: "light" | "dark";

@@ -6,6 +6,7 @@
 import { useEffect, useState, type CSSProperties } from "react";
 import { Eye, EyeOff, RefreshCw, AlertTriangle } from "lucide-react";
 import { DEFAULT_FEATURE_PERMISSIONS } from "../constants/featurePermissions";
+import { withoutSwitchedOff } from "../constants/featureFlags";
 
 /**
  * Pages that can be hidden.
@@ -16,7 +17,7 @@ import { DEFAULT_FEATURE_PERMISSIONS } from "../constants/featurePermissions";
  *  - clear_activity  — an action permission, not a navigable page.
  */
 const NON_HIDEABLE = new Set(["owner_controls", "clear_activity"]);
-const HIDEABLE_PAGES = DEFAULT_FEATURE_PERMISSIONS.filter((f) => !NON_HIDEABLE.has(f.id));
+const HIDEABLE_PAGES = withoutSwitchedOff(DEFAULT_FEATURE_PERMISSIONS).filter((f) => !NON_HIDEABLE.has(f.id));
 
 interface OwnerControlsPageProps {
   theme: "light" | "dark";

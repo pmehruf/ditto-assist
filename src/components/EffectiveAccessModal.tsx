@@ -8,6 +8,7 @@ import { X, ShieldQuestion, RefreshCw, KeyRound } from "lucide-react";
 import { UserProfile } from "../types/user";
 import { Department, FeatureAccessOverride, OrgTeam, AppRole, CustomAccessGrant, AccessRule } from "../types/permissions";
 import { DEFAULT_FEATURE_PERMISSIONS } from "../constants/featurePermissions";
+import { isFeatureSwitchedOff, withoutSwitchedOff } from "../constants/featureFlags";
 import { resolveAccess, type AccessLevel } from "../accessRuleEvaluator";
 import { ClippedButton } from "./ClippedButton";
 
@@ -125,6 +126,8 @@ export function EffectiveAccessModal({ theme, user, departments, orgTeams, roles
   }, [user.email]);
 
   const myActiveGrants = grants.filter((g) => g.active && g.userEmail === user.email);
+  // Display only — myActiveGrants above still feeds the access calculation.
+  const shownActiveGrants = myActiveGrants.filter((g) => !isFeatureSwitchedOff(g.targetId));
 
   const departmentName = departments.find((d) => d.id === user.departmentId)?.name || "Unassigned";
   const teamName = orgTeams.find((t) => t.id === user.orgTeamId)?.name || "Unassigned";
@@ -186,18 +189,18 @@ export function EffectiveAccessModal({ theme, user, departments, orgTeams, roles
           <div className={`rounded-lg border px-2.5 py-2 ${dark ? "border-stone-800 bg-white/[0.02]" : "border-stone-200 bg-surface-solid"}`}>
             <p className={`text-[9px] font-black uppercase tracking-wider ${dark ? "text-stone-500" : "text-stone-400"}`}>Custom Grants</p>
             <p className={`text-xs font-bold mt-0.5 ${dark ? "text-white" : "text-stone-900"}`}>
-              {grantsLoading ? <RefreshCw className="w-3 h-3 animate-spin inline" /> : myActiveGrants.length}
+              {grantsLoading ? <RefreshCw className="w-3 h-3 animate-spin inline" /> : shownActiveGrants.length}
             </p>
           </div>
         </div>
 
-        {myActiveGrants.length > 0 && (
+        {shownActiveGrants.length > 0 && (
           <div className="mb-4">
             <p className={`text-[10px] font-black uppercase tracking-wider mb-2 flex items-center gap-1.5 ${dark ? "text-stone-500" : "text-stone-400"}`}>
               <KeyRound className="w-3 h-3" /> Active Custom Grants
             </p>
             <div className="flex flex-col gap-1.5">
-              {myActiveGrants.map((g) => (
+              {shownActiveGrants.map((g) => (
                 <div key={g.id} className={`text-[10.5px] px-2.5 py-1.5 rounded-lg border ${dark ? "border-stone-800 bg-white/[0.02] text-stone-300" : "border-stone-200 bg-surface-solid text-stone-700"}`}>
                   <span className="font-bold">{g.level ?? "None"}</span> access to <span className="font-mono">{DEFAULT_FEATURE_PERMISSIONS.find((p) => p.id === g.targetId)?.name || g.targetId}</span>
                   {g.note && <span className={dark ? "text-stone-500" : "text-stone-400"}> — {g.note}</span>}
@@ -213,7 +216,7 @@ export function EffectiveAccessModal({ theme, user, departments, orgTeams, roles
         <div className={`rounded-xl border vp-table-wrap ${dark ? "border-stone-850" : "border-stone-200"}`}>
           <table className="w-full border-collapse">
             <tbody>
-              {DEFAULT_FEATURE_PERMISSIONS.map((perm, idx) => {
+              {withoutSwitchedOff(DEFAULT_FEATURE_PERMISSIONS).map((perm, idx) => {
                 // Same evaluator App.tsx's hasAccess() and server.ts's
                 // requireFeatureAccess() call (see accessRuleEvaluator.ts) —
                 // this is a read-only re-derivation for THIS user (not the

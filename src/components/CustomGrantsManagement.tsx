@@ -8,6 +8,7 @@ import { Plus, ShieldCheck, AlertTriangle, KeyRound, Undo2, RefreshCw, Search } 
 import { CustomAccessGrant } from "../types/permissions";
 import { UserProfile } from "../types/user";
 import { DEFAULT_FEATURE_PERMISSIONS } from "../constants/featurePermissions";
+import { isFeatureSwitchedOff, withoutSwitchedOff } from "../constants/featureFlags";
 import { ClippedButton } from "./ClippedButton";
 import { CustomSelect } from "./CustomSelect";
 import { useDialog } from "../hooks/useDialog";
@@ -146,8 +147,9 @@ export function CustomGrantsManagement({ theme, effectiveTier, usersList, logAct
     dark ? "bg-[#060a12] border-stone-850 text-white focus:border-sky-500" : "bg-white border-stone-200 text-stone-900 focus:border-sky-400"
   }`;
 
-  const activeGrants = grants.filter((g) => g.active);
-  const revokedGrants = grants.filter((g) => !g.active);
+  // Grants for a switched-off feature stay stored but are not listed.
+  const activeGrants = grants.filter((g) => g.active && !isFeatureSwitchedOff(g.targetId));
+  const revokedGrants = grants.filter((g) => !g.active && !isFeatureSwitchedOff(g.targetId));
 
   const [grantSearch, setGrantSearch] = useState("");
   const [grantFeatureFilter, setGrantFeatureFilter] = useState("");
@@ -218,7 +220,7 @@ export function CustomGrantsManagement({ theme, effectiveTier, usersList, logAct
                   triggerClassName={selectTriggerClass}
                   options={[
                     { value: "", label: "Select..." },
-                    ...DEFAULT_FEATURE_PERMISSIONS.map((p) => ({ value: p.id, label: p.name })),
+                    ...withoutSwitchedOff(DEFAULT_FEATURE_PERMISSIONS).map((p) => ({ value: p.id, label: p.name })),
                   ]}
                 />
               </label>
@@ -285,7 +287,7 @@ export function CustomGrantsManagement({ theme, effectiveTier, usersList, logAct
                   value={grantFeatureFilter}
                   onChange={setGrantFeatureFilter}
                   triggerClassName={selectTriggerClass}
-                  options={[{ value: "", label: "All features" }, ...DEFAULT_FEATURE_PERMISSIONS.map((p) => ({ value: p.id, label: p.name }))]}
+                  options={[{ value: "", label: "All features" }, ...withoutSwitchedOff(DEFAULT_FEATURE_PERMISSIONS).map((p) => ({ value: p.id, label: p.name }))]}
                 />
               </div>
             </div>

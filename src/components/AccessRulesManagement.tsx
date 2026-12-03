@@ -7,6 +7,7 @@ import { useEffect, useMemo, useState } from "react";
 import { Plus, ShieldCheck, AlertTriangle, Workflow, Power, Pencil, Save, X, RefreshCw, Search } from "lucide-react";
 import { AccessRule, Department, OrgTeam, AppRole } from "../types/permissions";
 import { DEFAULT_FEATURE_PERMISSIONS } from "../constants/featurePermissions";
+import { isFeatureSwitchedOff, withoutSwitchedOff } from "../constants/featureFlags";
 import { ADVISOR_TAG_OPTIONS } from "./AdvisorTagCheckboxes";
 import { ClippedButton } from "./ClippedButton";
 import { CustomSelect } from "./CustomSelect";
@@ -207,8 +208,9 @@ export function AccessRulesManagement({ theme, effectiveTier, departments, orgTe
     dark ? "bg-[#060a12] border-stone-850 text-white focus:border-sky-500" : "bg-white border-stone-200 text-stone-900 focus:border-sky-400"
   }`;
 
-  const activeRules = rules.filter((r) => r.active);
-  const inactiveRules = rules.filter((r) => !r.active);
+  // Rules for a switched-off feature stay stored but are not listed.
+  const activeRules = rules.filter((r) => r.active && !isFeatureSwitchedOff(r.resourceKey));
+  const inactiveRules = rules.filter((r) => !r.active && !isFeatureSwitchedOff(r.resourceKey));
 
   const [search, setSearch] = useState("");
   const [resourceFilter, setResourceFilter] = useState("");
@@ -314,7 +316,7 @@ export function AccessRulesManagement({ theme, effectiveTier, departments, orgTe
                   value={form.resourceKey}
                   onChange={(v) => setForm({ ...form, resourceKey: v })}
                   triggerClassName={selectTriggerClass}
-                  options={[{ value: "", label: "Select..." }, ...DEFAULT_FEATURE_PERMISSIONS.map((p) => ({ value: p.id, label: p.name }))]}
+                  options={[{ value: "", label: "Select..." }, ...withoutSwitchedOff(DEFAULT_FEATURE_PERMISSIONS).map((p) => ({ value: p.id, label: p.name }))]}
                 />
               </label>
               <label className="flex flex-col gap-1 text-[10.5px] font-bold text-content-muted">
@@ -374,7 +376,7 @@ export function AccessRulesManagement({ theme, effectiveTier, departments, orgTe
                   value={resourceFilter}
                   onChange={setResourceFilter}
                   triggerClassName={selectTriggerClass}
-                  options={[{ value: "", label: "All resources" }, ...DEFAULT_FEATURE_PERMISSIONS.map((p) => ({ value: p.id, label: p.name }))]}
+                  options={[{ value: "", label: "All resources" }, ...withoutSwitchedOff(DEFAULT_FEATURE_PERMISSIONS).map((p) => ({ value: p.id, label: p.name }))]}
                 />
               </div>
             </div>
@@ -404,7 +406,7 @@ export function AccessRulesManagement({ theme, effectiveTier, departments, orgTe
                                 value={editForm.resourceKey}
                                 onChange={(v) => setEditForm({ ...editForm, resourceKey: v })}
                                 triggerClassName={selectTriggerClass}
-                                options={DEFAULT_FEATURE_PERMISSIONS.map((p) => ({ value: p.id, label: p.name }))}
+                                options={withoutSwitchedOff(DEFAULT_FEATURE_PERMISSIONS).map((p) => ({ value: p.id, label: p.name }))}
                               />
                               <CustomSelect
                                 theme={theme}
