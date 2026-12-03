@@ -6,6 +6,7 @@
 import { useMemo, useState } from "react";
 import { Save, RefreshCw, AlertTriangle, ShieldCheck, Lock, RotateCcw, Search, Pencil, X } from "lucide-react";
 import { DEFAULT_FEATURE_PERMISSIONS, DEVELOPER_ONLY_FEATURES } from "../constants/featurePermissions";
+import { withoutSwitchedOff } from "../constants/featureFlags";
 import { FeatureAccessOverride } from "../types/permissions";
 import { ClippedButton } from "./ClippedButton";
 import { CustomSelect } from "./CustomSelect";
@@ -206,7 +207,7 @@ export function FeatureAccessManagement({ theme, effectiveTier, overrides, onCha
 
   const visiblePermissions = useMemo(() => {
     const q = featureSearch.trim().toLowerCase();
-    return DEFAULT_FEATURE_PERMISSIONS.filter((perm) => {
+    return withoutSwitchedOff(DEFAULT_FEATURE_PERMISSIONS).filter((perm) => {
       if (overriddenOnly && !overrideById.get(perm.id)) return false;
       if (q && !perm.name.toLowerCase().includes(q) && !perm.description.toLowerCase().includes(q)) return false;
       return true;
@@ -220,7 +221,7 @@ export function FeatureAccessManagement({ theme, effectiveTier, overrides, onCha
         <div className="flex items-center gap-2">
           <span className="text-[11px] font-bold flex items-center gap-1.5 whitespace-nowrap text-emerald-500">
             <ShieldCheck className="w-3.5 h-3.5 shrink-0" />
-            {DEFAULT_FEATURE_PERMISSIONS.length} governed features
+            {withoutSwitchedOff(DEFAULT_FEATURE_PERMISSIONS).length} governed features
           </span>
         </div>
 
