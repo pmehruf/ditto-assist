@@ -1094,13 +1094,6 @@ function cellStatus(c: Column, item: WaitingItemResult | null, result: PortingRe
 function itemTitle(item: WaitingItemResult): string {
   return item.kind === "specific_general" ? "Specific diseases" : item.name;
 }
-/** One line with the new plan's waiting periods, shown once above the tables. */
-function waitingSummary(result: PortingResult): string {
-  const parts = [`Initial ${result.initialWaitingDays} days`, `Specific diseases ${yearsText(result.specificGeneral.waitingYears)}`];
-  for (const ill of result.specificNamed) parts.push(`${ill.name} ${yearsText(ill.waitingYears)}`);
-  if (result.peds.length) parts.push(`PEDs ${yearsText(result.peds[0].waitingYears)}`);
-  return parts.join(" · ");
-}
 /** "Declared" column: the calendar year a PED was declared, or "New" when disclosed at porting. */
 function declaredLabel(item: WaitingItemResult | null, yearName: (y: number) => string): string {
   if (!item || item.kind !== "ped") return "";
@@ -1154,8 +1147,56 @@ function MemberResult({
   const allItems: WaitingItemResult[] = [result.specificGeneral, ...result.specificNamed, ...result.peds];
   const items = rows ? allItems.filter((i) => rows.includes(i.key)) : allItems;
   const showInitial = !rows || rows.includes(INITIAL_ROW);
-  const columns = buildColumns(result, items, yearName);
-  const hasPedRows = items.some((i) => i.kind === "ped");
+  const generalRows: (WaitingItemResult | null)[] = [...(showInitial ? [null] : []), ...items.filter((i) => i.kind !== "ped")];
+  const pedItems = items.filter((i) => i.kind === "ped");
+  /** General waiting periods (initial, specific diseases, illnesses) or the PED table, which adds a Declared column. */
+  const renderTable = (rowsIn: (WaitingItemResult | null)[], peds: boolean) => {
+    const cols = buildColumns(result, rowsIn.filter((r): r is WaitingItemResult => r !== null), yearName);
+    return (
+      <div className="overflow-x-auto">
+        <table className="w-full min-w-[480px]">
+          <thead>
+            <tr className={`border-b ${divider}`}>
+              <th className={thCls}>{peds ? "Medical condition" : "Waiting period"}</th>
+              {peds && <th className={thCls}>Declared</th>}
+              {cols.map((c) => (
+                <th key={c.key} className={thCls}>
+                  {c.title}
+                  <span className="normal-case tracking-normal font-bold"> · {formatInr(c.amount)}</span>
+                </th>
+              ))}
+            </tr>
+          </thead>
+          <tbody>
+            {rowsIn.map((item) => (
+              <tr key={item ? item.key : INITIAL_ROW} className={`border-b ${divider}`}>
+                <td className={tdCls}>
+                  <div className="font-bold">{item ? itemTitle(item) : "Initial waiting period"}</div>
+                  {!peds && <div className={`text-[11px] ${textMuted}`}>{item ? `${yearsText(item.waitingYears)} wait` : `${result.initialWaitingDays} days`}</div>}
+                  {item?.override && (
+                    <div className={`text-[11px] ${dark ? "text-blue-300" : "text-blue-700"}`}>
+                      Insurer recognises {yearsText(item.override.creditYears)} – {item.override.reason}
+                    </div>
+                  )}
+                  {item?.longerByYears && <div className={`text-[11px] font-bold ${dark ? "text-amber-300" : "text-amber-700"}`}>{yearsText(item.longerByYears)} longer than the current plan</div>}
+                </td>
+                {peds && <td className={`${tdCls} font-bold`}>{declaredLabel(item, yearName)}</td>}
+                {cols.map((c) => {
+                  const st = cellStatus(c, item, result);
+                  return (
+                    <td key={c.key} className={tdCls}>
+                      {chip(st.tone, st.text)}
+                      {cellNote(st) && <div className={`text-[11px] mt-0.5 ${textMuted}`}>{cellNote(st)}</div>}
+                    </td>
+                  );
+                })}
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+    );
+  };
   const flaggedPed = items.find((i) => i.kind === "ped" && i.longerByYears);
   const flagged = [...items.filter((i) => i.kind !== "ped" && i.longerByYears), ...(flaggedPed ? [flaggedPed] : [])];
   const baseParts = result.portions.filter((p) => p.kind === "base");
@@ -1277,66 +1318,17 @@ function MemberResult({
             <p className={`text-[12px] mb-2 ${textMuted}`}>
               Time already served on your existing cover is recognised. {result.enhancedAmount > 0 ? "Waiting periods on the enhanced cover start fresh, subject to the new plan's terms." : ""}
             </p>
-            <p className={`text-[12px] mb-2 font-bold ${textMain}`}>{waitingSummary(result)}</p>
           </>
         )}
-        <div className="overflow-x-auto">
-          <table className="w-full min-w-[480px]">
-            <thead>
-              <tr className={`border-b ${divider}`}>
-                <th className={thCls}>Waiting period</th>
-                {hasPedRows && <th className={thCls}>Declared</th>}
-                {columns.map((c) => (
-                  <th key={c.key} className={thCls}>
-                    {c.title}
-                    <span className="normal-case tracking-normal font-bold"> · {formatInr(c.amount)}</span>
-                  </th>
-                ))}
-              </tr>
-            </thead>
-            <tbody>
-              {showInitial && (
-              <tr className={`border-b ${divider}`}>
-                <td className={tdCls}>
-                  <div className="font-bold">Initial waiting period</div>
-                </td>
-                {hasPedRows && <td className={tdCls} />}
-                {columns.map((c) => {
-                  const s = cellStatus(c, null, result);
-                  return (
-                    <td key={c.key} className={tdCls}>
-                      {chip(s.tone, s.text)}
-                    </td>
-                  );
-                })}
-              </tr>
-              )}
-              {items.map((item) => (
-                <tr key={item.key} className={`border-b ${divider}`}>
-                  <td className={tdCls}>
-                    <div className="font-bold">{itemTitle(item)}</div>
-                    {item.override && (
-                      <div className={`text-[11px] ${dark ? "text-blue-300" : "text-blue-700"}`}>
-                        Insurer recognises {yearsText(item.override.creditYears)} – {item.override.reason}
-                      </div>
-                    )}
-                    {item.longerByYears && <div className={`text-[11px] font-bold ${dark ? "text-amber-300" : "text-amber-700"}`}>{yearsText(item.longerByYears)} longer than the current plan</div>}
-                  </td>
-                  {hasPedRows && <td className={`${tdCls} font-bold`}>{declaredLabel(item, yearName)}</td>}
-                  {columns.map((c) => {
-                    const s = cellStatus(c, item, result);
-                    return (
-                      <td key={c.key} className={tdCls}>
-                        {chip(s.tone, s.text)}
-                        {cellNote(s) && <div className={`text-[11px] mt-0.5 ${textMuted}`}>{cellNote(s)}</div>}
-                      </td>
-                    );
-                  })}
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
+        {generalRows.length > 0 && renderTable(generalRows, false)}
+        {pedItems.length > 0 && (
+          <div className={generalRows.length ? "mt-4" : ""}>
+            <h5 className={`text-[13px] font-extrabold mb-1 ${textMain}`}>
+              Pre-existing diseases <span className={`font-bold ${textMuted}`}>· waiting period {yearsText(pedItems[0].waitingYears)}</span>
+            </h5>
+            {renderTable(pedItems, true)}
+          </div>
+        )}
         {flagged.length > 0 && (
           <p className={`mt-2 text-[12px] flex gap-1.5 ${dark ? "text-amber-300" : "text-amber-800"}`}>
             <AlertTriangle className="w-3.5 h-3.5 flex-shrink-0 mt-0.5" />
@@ -1432,7 +1424,6 @@ function ResultView({
               Time already served on existing cover is recognised, member by member.{" "}
               {outcomes[0].result.enhancedAmount > 0 ? "Waiting periods on the enhanced cover start fresh, subject to the new plan's terms." : ""}
             </p>
-            <p className={`text-[12px] mt-1 font-bold ${textMain}`}>{waitingSummary(outcomes.find((o) => o.result.peds.length)?.result ?? outcomes[0].result)}</p>
           </div>
           {common.length > 0 && (
             <MemberResult
@@ -1509,7 +1500,8 @@ const IMG = {
   navy: "#0f2a4a",
   // Cover Projection Assist's image-frame colours, teal on the left behind the
   // title and navy on the right so the blue dot on the logo stays visible.
-  headerGradient: "linear-gradient(285deg, #0b1b3a 0%, #0d2747 30%, #0f4a5c 60%, #13897f 85%, #17a58c 100%)",
+  headerBg: "#0b1b3a",
+  headerRule: "#17a58c",
   ink: "#0f172a",
   muted: "#64748b",
   line: "#e2e8f0",
@@ -1624,13 +1616,47 @@ function PortingImage({
     const { result } = o;
     const allItems: WaitingItemResult[] = [result.specificGeneral, ...result.specificNamed, ...result.peds];
     const items = show.rows ? allItems.filter((i) => show.rows!.includes(i.key)) : allItems;
-    const tableRows: (WaitingItemResult | null)[] = [...(!show.rows || show.rows.includes(INITIAL_ROW) ? [null] : []), ...items];
     const columns = buildColumns(result, items, yearName);
     const base = result.portions.filter((p) => p.kind === "base");
     const baseTotal = base.reduce((s, p) => s + p.amount, 0);
     const bonus = result.portions.find((p) => p.kind === "bonus")?.amount ?? 0;
-    const hasPedRows = items.some((i) => i.kind === "ped");
-    const gridCols = `minmax(0,1.25fr) ${hasPedRows ? "minmax(0,0.55fr) " : ""}${columns.map(() => "minmax(0,1fr)").join(" ")}`;
+    const generalRows: (WaitingItemResult | null)[] = [...(!show.rows || show.rows.includes(INITIAL_ROW) ? [null] : []), ...items.filter((i) => i.kind !== "ped")];
+    const pedItems = items.filter((i) => i.kind === "ped");
+    const headCell = { padding: "8px 12px", fontSize: 11, fontWeight: 800, color: IMG.muted, letterSpacing: 0.4 } as const;
+    const renderTable = (rowsIn: (WaitingItemResult | null)[], peds: boolean) => {
+      const gridCols = `minmax(0,1.25fr) ${peds ? "minmax(0,0.55fr) " : ""}${columns.map(() => "minmax(0,1fr)").join(" ")}`;
+      return (
+        <div style={{ border: `1px solid ${IMG.line}`, borderRadius: 10, overflow: "hidden" }}>
+          <div style={{ display: "grid", gridTemplateColumns: gridCols, background: IMG.soft, borderBottom: `1px solid ${IMG.line}` }}>
+            <div style={headCell}>{peds ? "MEDICAL CONDITION" : "WAITING PERIOD"}</div>
+            {peds && <div style={headCell}>DECLARED</div>}
+            {columns.map((c) => (
+              <div key={c.key} style={headCell}>
+                {c.title.toUpperCase()} <span style={{ color: IMG.ink, letterSpacing: 0 }}>· {formatInr(c.amount)}</span>
+              </div>
+            ))}
+          </div>
+          {rowsIn.map((item, idx) => (
+            <div key={item ? item.key : "initial"} style={{ display: "grid", gridTemplateColumns: gridCols, borderTop: idx > 0 ? `1px solid ${IMG.line}` : undefined }}>
+              <div style={{ padding: "9px 12px" }}>
+                <div style={{ fontSize: 13, fontWeight: 800, color: IMG.ink }}>{item ? itemTitle(item) : "Initial waiting period"}</div>
+                {!peds && <div style={{ fontSize: 11, color: IMG.muted, marginTop: 2 }}>{item ? `${yearsText(item.waitingYears)} wait` : `${result.initialWaitingDays} days`}</div>}
+              </div>
+              {peds && <div style={{ padding: "9px 12px", fontSize: 13, fontWeight: 700, color: IMG.ink }}>{declaredLabel(item, yearName)}</div>}
+              {columns.map((c) => {
+                const s = cellStatus(c, item, result);
+                return (
+                  <div key={c.key} style={{ padding: "9px 12px" }}>
+                    {pill(s.tone, s.text)}
+                    {cellNote(s) && <div style={{ fontSize: 11, color: IMG.muted, marginTop: 3 }}>{cellNote(s)}</div>}
+                  </div>
+                );
+              })}
+            </div>
+          ))}
+        </div>
+      );
+    };
     const figure = (label: string, value: string, colour: string, note?: string) => (
       <div style={{ flex: 1, background: IMG.soft, borderRadius: 10, padding: "10px 12px", borderTop: `3px solid ${colour}` }}>
         <div style={{ fontSize: 11.5, color: IMG.muted, fontWeight: 700 }}>{label}</div>
@@ -1703,56 +1729,20 @@ function PortingImage({
         </>
         )}
 
-        {show.waiting && tableRows.length > 0 && (
-        <div style={{ marginTop: show.cover ? 16 : 0, border: `1px solid ${IMG.line}`, borderRadius: 10, overflow: "hidden" }}>
-          <div style={{ display: "grid", gridTemplateColumns: gridCols, background: IMG.soft, borderBottom: `1px solid ${IMG.line}` }}>
-            <div style={{ padding: "8px 12px", fontSize: 11, fontWeight: 800, color: IMG.muted, letterSpacing: 0.4 }}>WAITING PERIOD</div>
-            {hasPedRows && <div style={{ padding: "8px 12px", fontSize: 11, fontWeight: 800, color: IMG.muted, letterSpacing: 0.4 }}>DECLARED</div>}
-            {columns.map((c) => (
-              <div key={c.key} style={{ padding: "8px 12px", fontSize: 11, fontWeight: 800, color: IMG.muted, letterSpacing: 0.4 }}>
-                {c.title.toUpperCase()} <span style={{ color: IMG.ink, letterSpacing: 0 }}>· {formatInr(c.amount)}</span>
-              </div>
-            ))}
-          </div>
-          {tableRows.map((item, idx) => (
-            <div key={item ? item.key : "initial"} style={{ display: "grid", gridTemplateColumns: gridCols, borderTop: idx > 0 ? `1px solid ${IMG.line}` : undefined }}>
-              <div style={{ padding: "9px 12px" }}>
-                <div style={{ fontSize: 13, fontWeight: 800, color: IMG.ink }}>{item ? itemTitle(item) : "Initial waiting period"}</div>
-              </div>
-              {hasPedRows && <div style={{ padding: "9px 12px", fontSize: 13, fontWeight: 700, color: IMG.ink }}>{declaredLabel(item, yearName)}</div>}
-              {columns.map((c) => {
-                const s = cellStatus(c, item, result);
-                return (
-                  <div key={c.key} style={{ padding: "9px 12px" }}>
-                    {pill(s.tone, s.text)}
-                    {cellNote(s) && <div style={{ fontSize: 11, color: IMG.muted, marginTop: 3 }}>{cellNote(s)}</div>}
-                  </div>
-                );
-              })}
+        {show.waiting && generalRows.length > 0 && (
+          <div style={{ marginTop: show.cover ? 16 : 0 }}>{renderTable(generalRows, false)}</div>
+        )}
+        {show.waiting && pedItems.length > 0 && (
+          <div style={{ marginTop: show.cover || generalRows.length > 0 ? 16 : 0 }}>
+            <div style={{ fontSize: 13.5, fontWeight: 800, color: IMG.ink, marginBottom: 8 }}>
+              Pre-existing diseases <span style={{ fontWeight: 600, color: IMG.muted }}>· waiting period {yearsText(pedItems[0].waitingYears)}</span>
             </div>
-          ))}
-        </div>
+            {renderTable(pedItems, true)}
+          </div>
         )}
       </div>
     );
   };
-
-  // The new plan's waiting periods, shown once above the tables.
-  const summarySource = outcomes.find((o) => o.result.peds.length)?.result ?? outcomes[0].result;
-  const waitingStrip = (
-    <div style={{ padding: "16px 26px 18px", borderTop: `1px solid ${IMG.line}` }}>
-      <div style={{ fontSize: 11, fontWeight: 800, letterSpacing: 1, color: IMG.muted }}>WAITING PERIODS UNDER {(portingPlanName || "the new plan").toUpperCase()}</div>
-      <div style={{ display: "flex", flexWrap: "wrap", gap: 8, marginTop: 8 }}>
-        {waitingSummary(summarySource)
-          .split(" · ")
-          .map((part) => (
-            <span key={part} style={{ display: "inline-block", background: IMG.soft, border: `1px solid ${IMG.line}`, borderRadius: 8, padding: "5px 10px", fontSize: 12.5, fontWeight: 700, color: IMG.ink }}>
-              <span data-h2c-lift="4">{part}</span>
-            </span>
-          ))}
-      </div>
-    </div>
-  );
 
   return (
     <div className="space-y-2">
@@ -1767,7 +1757,7 @@ function PortingImage({
       </div>
       <div className="overflow-x-auto">
         <div ref={ref} style={{ width: 760, background: "#ffffff", borderRadius: 16, overflow: "hidden", fontFamily: "Manrope, sans-serif", border: `1px solid ${IMG.line}` }}>
-          <div style={{ backgroundColor: IMG.navy, backgroundImage: IMG.headerGradient, padding: "20px 26px 18px", display: "flex", justifyContent: "space-between", alignItems: "flex-start", gap: 16 }}>
+          <div style={{ backgroundColor: IMG.headerBg, borderBottom: `3px solid ${IMG.headerRule}`, padding: "20px 26px 18px", display: "flex", justifyContent: "space-between", alignItems: "flex-start", gap: 16 }}>
             <div>
               <div style={{ fontSize: 11, fontWeight: 800, letterSpacing: 1.2, color: "rgba(255,255,255,0.85)" }}>PORTING SUMMARY</div>
               <div style={{ fontSize: 22, fontWeight: 800, color: "#ffffff", marginTop: 4, lineHeight: 1.25 }}>
@@ -1782,7 +1772,6 @@ function PortingImage({
           {many ? (
             <>
               {memberSection(outcomes[0], { cover: true, waiting: false, header: false, years: outcomes.every((o) => o.result.completedYears === outcomes[0].result.completedYears) })}
-              {waitingStrip}
               {common.length > 0 && memberSection(outcomes[0], { cover: false, waiting: true, header: true, years: true, rows: common, heading: { label: "All members", note: "the same for everyone on this policy" } })}
               {outcomes.map((o) => {
                 const own = rowKeysOf(o.result).filter((k) => !common.includes(k));
@@ -1791,9 +1780,7 @@ function PortingImage({
             </>
           ) : (
             <>
-              {memberSection(outcomes[0], { cover: true, waiting: false, header: false, years: true })}
-              {waitingStrip}
-              {memberSection(outcomes[0], { cover: false, waiting: true, header: false, years: true })}
+              {memberSection(outcomes[0], { cover: true, waiting: true, header: false, years: true })}
             </>
           )}
           <div style={{ background: IMG.soft, borderTop: `1px solid ${IMG.line}`, padding: "10px 26px", fontSize: 11, color: IMG.muted }}>
