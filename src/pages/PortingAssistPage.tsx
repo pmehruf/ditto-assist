@@ -63,6 +63,8 @@ interface SiChangeRow {
   year: string;
   amount: string;
 }
+const RELATION_SUGGESTIONS = ["Self", "Spouse", "Son", "Daughter", "Father", "Mother"];
+
 interface PedRow {
   id: string;
   name: string;
@@ -404,6 +406,30 @@ export function PortingAssistPage({ theme }: PortingAssistPageProps) {
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3 items-start">
           <Field dark={dark} label="Member name">
             <input className={inputCls} value={m.name} onChange={(e) => updateMember(m.id, { name: e.target.value })} placeholder={idx === 0 ? "e.g., Self" : "e.g., Spouse"} />
+            <div className="flex flex-wrap gap-1 mt-1.5">
+              {RELATION_SUGGESTIONS.map((r) => {
+                const on = m.name.trim().toLowerCase() === r.toLowerCase();
+                return (
+                  <button
+                    key={r}
+                    type="button"
+                    onClick={() => updateMember(m.id, { name: r })}
+                    aria-pressed={on}
+                    className={`px-2 py-0.5 rounded-full border text-[11px] font-semibold cursor-pointer transition-colors ${
+                      on
+                        ? dark
+                          ? "bg-[#00D3F3]/15 border-[#00D3F3]/40 text-[#7fe9fa]"
+                          : "bg-[#1d4ed8] border-[#1d4ed8] text-[#ffffff]"
+                        : dark
+                          ? "border-white/[0.12] text-stone-300 hover:bg-white/[0.06]"
+                          : "border-stone-300 text-stone-600 hover:bg-stone-100"
+                    }`}
+                  >
+                    {r}
+                  </button>
+                );
+              })}
+            </div>
           </Field>
           <Field dark={dark} label="Covered under this policy">
             <div className="flex flex-wrap items-center gap-2">
