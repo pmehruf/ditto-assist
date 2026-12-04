@@ -495,7 +495,7 @@ export function buildCustomerExplanation(result: PortingResult, opts: { newPlanN
   lines.push(`Porting summary${opts.newPlanName?.trim() ? ` – ${opts.newPlanName.trim()}` : ""}`);
   lines.push("");
   lines.push(
-    `By the porting renewal you will have ${yearsText(result.completedYears)} of continuous cover${result.joinedInPolicyYear > 1 ? " under your current policy" : ""}, which counts towards your waiting periods.`,
+    `By the porting renewal you will have served ${yearsText(result.completedYears)}${result.joinedInPolicyYear > 1 ? " under your current policy" : ""}, and this time counts towards your waiting periods.`,
   );
   const bonusPart = result.accruedBonus > 0 ? ` (${formatInr(result.currentBaseSumInsured)} sum insured + ${formatInr(result.accruedBonus)} accrued bonus)` : "";
   lines.push(`Cover that keeps the waiting time already served: up to ${formatInr(result.eligibleAmount)}${bonusPart}.`);

@@ -123,9 +123,9 @@ const copyMemberDetails = (from: MemberForm, to: MemberForm): MemberForm => ({
 });
 const memberLabel = (m: MemberForm, i: number) => m.name.trim() || `Member ${i + 1}`;
 
-const COLOURS = { existing: "#2563eb", bonus: "#0d9488", enhanced: "#d99a3a" };
+const COLOURS = { existing: "#2563eb", bonus: "#0d9488", enhanced: "#e89d24" };
 /** Thin slate wash over the sum-insured bar so the colours read matte rather than glossy. */
-const BAR_MATTE = "linear-gradient(rgba(30,41,59,0.10), rgba(30,41,59,0.10))";
+const BAR_MATTE = "linear-gradient(rgba(30,41,59,0.05), rgba(30,41,59,0.05))";
 
 // ─── Small layout helpers (outside the page so inputs keep focus) ───────────
 
@@ -1232,7 +1232,7 @@ function MemberResult({
         <div className="flex flex-wrap items-baseline gap-2">
           <h3 className={`text-[14px] font-extrabold ${textMain}`}>{heading ? heading.label : outcome.label}</h3>
           <span className={`text-[12px] ${textMuted}`}>
-            {heading ? heading.note : `${outcome.coveredNote} · ${yearsText(result.completedYears)} by the porting renewal`}
+            {heading ? heading.note : `${outcome.coveredNote} · will have served ${yearsText(result.completedYears)} by the renewal`}
           </span>
         </div>
       )}
@@ -1461,7 +1461,7 @@ function ResultView({
                   <p className={`text-[13px] ${textMain}`}>
                     <b>{o.label}</b>{" "}
                     <span className={textMuted}>
-                      {o.coveredNote} · {yearsText(o.result.completedYears)} by the porting renewal · no pre-existing diseases, waiting periods as above
+                      {o.coveredNote} · will have served {yearsText(o.result.completedYears)} by the renewal · no pre-existing diseases, waiting periods as above
                     </span>
                   </p>
                 )}
@@ -1692,7 +1692,7 @@ function PortingImage({
           <div style={{ display: "flex", alignItems: "baseline", gap: 8, marginBottom: 12 }}>
             <span style={{ fontSize: 16, fontWeight: 800, color: IMG.ink }}>{show.heading ? show.heading.label : o.label}</span>
             <span style={{ fontSize: 12, color: IMG.muted }}>
-              {show.heading ? show.heading.note : `${o.coveredNote} · ${yearsText(result.completedYears)} of cover by the porting renewal`}
+              {show.heading ? show.heading.note : `${o.coveredNote} · will have served ${yearsText(result.completedYears)} by the renewal`}
               {show.emptyNote ? ` · ${show.emptyNote}` : ""}
             </span>
           </div>
