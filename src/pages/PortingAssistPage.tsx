@@ -997,9 +997,11 @@ interface Column {
 }
 
 /** Merges neighbouring portions whose waiting periods all come out the same, so the table only splits where the outcome differs. */
-function buildColumns(result: PortingResult, items: WaitingItemResult[], yearName: (y: number) => string): Column[] {
+function buildColumns(result: PortingResult, items: WaitingItemResult[], yearName: (y: number) => string, sigOverride?: (portionKey: string) => string): Column[] {
   const signature = (key: string) =>
-    [result.initialRows.find((r) => r.portionKey === key)?.status, ...items.map((i) => i.rows.find((r) => r.portionKey === key)?.remainingYears)].join("|");
+    sigOverride
+      ? sigOverride(key)
+      : [result.initialRows.find((r) => r.portionKey === key)?.status, ...items.map((i) => i.rows.find((r) => r.portionKey === key)?.remainingYears)].join("|");
   const cols: (Column & { sig: string; first: CoverPortion })[] = [];
   for (const p of result.portions) {
     const sig = signature(p.key);
@@ -1074,7 +1076,43 @@ function commonRowKeys(outcomes: MemberOutcome[], yearName: (y: number) => strin
   });
 }
 
-const rowKeysOf = (r: PortingResult): string[] => [INITIAL_ROW, r.specificGeneral.key, ...r.specificNamed.map((i) => i.key), ...r.peds.map((i) => i.key)];
+/** The general (non-PED) waiting period behind a row key: null for the initial waiting period. */
+const generalItemOf = (r: PortingResult, key: string): WaitingItemResult | null =>
+  key === INITIAL_ROW ? null : ([r.specificGeneral, ...r.specificNamed].find((i) => i.key === key) ?? null);
+
+/** General rows (initial, specific diseases, illnesses) whose outcome differs between members. */
+const differingGeneralKeys = (outcomes: MemberOutcome[], common: string[]): string[] => {
+  const r = outcomes[0].result;
+  return [INITIAL_ROW, r.specificGeneral.key, ...r.specificNamed.map((i) => i.key)].filter((k) => !common.includes(k));
+};
+
+/**
+ * Columns for one general waiting period shown member by member in a single
+ * table. Portions merge where every member's outcome matches. Returns null
+ * when the members' cover splits differ (possible with Advanced SI changes
+ * and different join years); those rows then stay in per-member tables.
+ */
+function memberColumns(outcomes: MemberOutcome[], key: string, yearName: (y: number) => string): Column[] | null {
+  const shape = (r: PortingResult) => r.portions.map((p) => `${p.key}:${p.amount}:${p.kind}`).join(",");
+  const first = outcomes[0].result;
+  if (!outcomes.every((o) => shape(o.result) === shape(first))) return null;
+  const sig = (portionKey: string) =>
+    outcomes
+      .map((o) => {
+        const p = o.result.portions.find((x) => x.key === portionKey)!;
+        const st = cellStatus({ key: portionKey, title: "", amount: p.amount, enhanced: p.kind === "enhanced", portionKeys: [portionKey] }, generalItemOf(o.result, key), o.result);
+        return `${st.tone}:${st.text}`;
+      })
+      .join("|");
+  return buildColumns(first, [], yearName, sig);
+}
+
+/** Title for a general waiting period shown member by member, e.g. "Specific diseases" + "waiting period 2 years". */
+function generalTitle(r: PortingResult, key: string): { name: string; detail: string } {
+  const item = generalItemOf(r, key);
+  return item ? { name: itemTitle(item), detail: `waiting period ${yearsText(item.waitingYears)}` } : { name: "Initial waiting period", detail: `${r.initialWaitingDays} days` };
+}
+
 
 type Tone = "done" | "left" | "fresh" | "neutral";
 /** Status of one waiting period on one column of the table (shared by the result card and the image). */
@@ -1122,6 +1160,7 @@ function MemberResult({
   rows,
   heading,
   pedTitle = true,
+  byMember,
   dark,
   divider,
   textMain,
@@ -1140,6 +1179,8 @@ function MemberResult({
   heading?: { label: string; note: string };
   /** Show the "Pre-existing diseases · waiting period" title (off when a shared title sits above all members). */
   pedTitle?: boolean;
+  /** Show one general waiting period for every member in a single titled table, instead of this member's own tables. */
+  byMember?: { key: string; outcomes: MemberOutcome[]; columns: Column[] };
   dark: boolean;
   divider: string;
   textMain: string;
@@ -1225,6 +1266,47 @@ function MemberResult({
       </div>
     </div>
   );
+
+  if (byMember) {
+    const t = generalTitle(result, byMember.key);
+    return (
+      <div>
+        <h5 className={`text-[13px] font-extrabold mb-1 ${textMain}`}>
+          {t.name} <span className={`font-bold ${textMuted}`}>· {t.detail}</span>
+        </h5>
+        <div className="overflow-x-auto">
+          <table className="w-full min-w-[480px]">
+            <thead>
+              <tr className={`border-b ${divider}`}>
+                <th className={thCls}>Member</th>
+                {byMember.columns.map((c) => (
+                  <th key={c.key} className={thCls}>
+                    {c.title}
+                    <span className="normal-case tracking-normal font-bold"> · {formatInr(c.amount)}</span>
+                  </th>
+                ))}
+              </tr>
+            </thead>
+            <tbody>
+              {byMember.outcomes.map((o) => (
+                <tr key={o.id} className={`border-b ${divider}`}>
+                  <td className={`${tdCls} font-bold`}>{o.label}</td>
+                  {byMember.columns.map((c) => {
+                    const st = cellStatus(c, generalItemOf(o.result, byMember.key), o.result);
+                    return (
+                      <td key={c.key} className={tdCls}>
+                        {chip(st.tone, st.text)}
+                      </td>
+                    );
+                  })}
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      </div>
+    );
+  }
 
   return (
     <div className="space-y-4">
@@ -1381,6 +1463,10 @@ function ResultView({
   const common = commonRowKeys(outcomes, yearName);
   /** First PED across members: its waiting period goes in one shared title above the member tables. */
   const pedSource = outcomes.length > 1 ? outcomes.flatMap((o) => o.result.peds)[0] : undefined;
+  /** General rows that differ between members: one table per row with a line per member, or per-member tables when the cover splits differ. */
+  const differing = outcomes.length > 1 ? differingGeneralKeys(outcomes, common).map((key) => ({ key, columns: memberColumns(outcomes, key, yearName) })) : [];
+  const byMemberKeys = differing.filter((d): d is { key: string; columns: Column[] } => d.columns !== null);
+  const splitKeys = differing.filter((d) => d.columns === null).map((d) => d.key);
   const sameYears = outcomes.every((o) => o.result.completedYears === outcomes[0].result.completedYears);
   const explanation = buildCombinedExplanation(outcomes, { newPlanName: portingPlanName, existingPlanName: currentPlanName });
 
@@ -1446,13 +1532,34 @@ function ResultView({
               yearName={yearName}
             />
           )}
+          {byMemberKeys.map(({ key, columns }) => (
+            <div key={key}>
+            <MemberResult
+              outcome={outcomes[0]}
+              showHeader={false}
+              part="waiting"
+              byMember={{ key, outcomes, columns }}
+              dark={dark}
+              divider={divider}
+              textMain={textMain}
+              textMuted={textMuted}
+              yearName={yearName}
+            />
+            </div>
+          ))}
+          {splitKeys.length > 0 &&
+            outcomes.map((o) => (
+              <div key={o.id}>
+                <MemberResult outcome={o} showHeader part="waiting" rows={splitKeys} dark={dark} divider={divider} textMain={textMain} textMuted={textMuted} yearName={yearName} />
+              </div>
+            ))}
           {pedSource && (
             <h3 className={`text-[13px] font-extrabold ${textMain}`}>
               Pre-existing diseases <span className={`font-bold ${textMuted}`}>· waiting period {yearsText(pedSource.waitingYears)}</span>
             </h3>
           )}
           {outcomes.map((o) => {
-            const own = rowKeysOf(o.result).filter((k) => !common.includes(k));
+            const own = o.result.peds.map((i) => i.key);
             return (
               <div key={o.id}>
                 {own.length ? (
@@ -1461,7 +1568,7 @@ function ResultView({
                   <p className={`text-[13px] ${textMain}`}>
                     <b>{o.label}</b>{" "}
                     <span className={textMuted}>
-                      {o.coveredNote} · will have served {yearsText(o.result.completedYears)} by the renewal · no pre-existing diseases, waiting periods as above
+                      {o.coveredNote} · will have served {yearsText(o.result.completedYears)} by the renewal · no pre-existing diseases
                     </span>
                   </p>
                 )}
@@ -1551,6 +1658,10 @@ function PortingImage({
   const common = commonRowKeys(outcomes, yearName);
   /** First PED across members: its waiting period goes in one shared title above the member tables. */
   const pedSource = outcomes.length > 1 ? outcomes.flatMap((o) => o.result.peds)[0] : undefined;
+  /** General rows that differ between members: one table per row with a line per member, or per-member tables when the cover splits differ. */
+  const differing = outcomes.length > 1 ? differingGeneralKeys(outcomes, common).map((key) => ({ key, columns: memberColumns(outcomes, key, yearName) })) : [];
+  const byMemberKeys = differing.filter((d): d is { key: string; columns: Column[] } => d.columns !== null);
+  const splitKeys = differing.filter((d) => d.columns === null).map((d) => d.key);
 
   // Same capture path (and web-font guard) as Cover Projection Assist's image export.
   const capture = async (): Promise<Blob | null> => {
@@ -1760,6 +1871,43 @@ function PortingImage({
     );
   };
 
+  /** One general waiting period that differs between members: a titled table with a row per member. */
+  const byMemberTable = (key: string, columns: Column[], first: boolean) => {
+    const t = generalTitle(outcomes[0].result, key);
+    const head = { padding: "8px 12px", fontSize: 11, fontWeight: 800, color: IMG.muted, letterSpacing: 0.4 } as const;
+    const gridCols = `minmax(0,1.25fr) ${columns.map(() => "minmax(0,1fr)").join(" ")}`;
+    return (
+      <div key={key} style={{ marginTop: first ? 0 : 16 }}>
+        <div style={{ fontSize: 16, fontWeight: 800, color: IMG.ink, marginBottom: 10 }}>
+          {t.name} <span style={{ fontSize: 13, fontWeight: 600, color: IMG.muted }}>· {t.detail}</span>
+        </div>
+        <div style={{ border: `1px solid ${IMG.line}`, borderRadius: 10, overflow: "hidden" }}>
+          <div style={{ display: "grid", gridTemplateColumns: gridCols, background: IMG.soft, borderBottom: `1px solid ${IMG.line}` }}>
+            <div style={head}>MEMBER</div>
+            {columns.map((c) => (
+              <div key={c.key} style={head}>
+                {c.title.toUpperCase()} <span style={{ color: IMG.ink, letterSpacing: 0 }}>· {formatInr(c.amount)}</span>
+              </div>
+            ))}
+          </div>
+          {outcomes.map((o, idx) => (
+            <div key={o.id} style={{ display: "grid", gridTemplateColumns: gridCols, borderTop: idx > 0 ? `1px solid ${IMG.line}` : undefined }}>
+              <div style={{ padding: "9px 12px", fontSize: 13, fontWeight: 800, color: IMG.ink }}>{o.label}</div>
+              {columns.map((c) => {
+                const st = cellStatus(c, generalItemOf(o.result, key), o.result);
+                return (
+                  <div key={c.key} style={{ padding: "9px 12px" }}>
+                    {pill(st.tone, st.text)}
+                  </div>
+                );
+              })}
+            </div>
+          ))}
+        </div>
+      </div>
+    );
+  };
+
   return (
     <div className="space-y-2">
       <div className="flex flex-wrap items-center gap-2">
@@ -1789,14 +1937,20 @@ function PortingImage({
             <>
               {memberSection(outcomes[0], { cover: true, waiting: false, header: false, years: outcomes.every((o) => o.result.completedYears === outcomes[0].result.completedYears) })}
               {common.length > 0 && memberSection(outcomes[0], { cover: false, waiting: true, header: true, years: true, rows: common, heading: { label: "All members", note: "the same for everyone on this policy" } })}
+              {byMemberKeys.length > 0 && (
+                <div style={{ padding: "16px 26px 18px", borderTop: `1px solid ${IMG.line}` }}>
+                  {byMemberKeys.map(({ key, columns }, i) => byMemberTable(key, columns, i === 0))}
+                </div>
+              )}
+              {splitKeys.length > 0 && outcomes.map((o) => memberSection(o, { cover: false, waiting: true, header: true, years: true, rows: splitKeys }))}
               {pedSource && (
                 <div style={{ padding: "16px 26px 4px", borderTop: `1px solid ${IMG.line}`, fontSize: 16, fontWeight: 800, color: IMG.ink }}>
                   Pre-existing diseases <span style={{ fontSize: 13, fontWeight: 600, color: IMG.muted }}>· waiting period {yearsText(pedSource.waitingYears)}</span>
                 </div>
               )}
               {outcomes.map((o) => {
-                const own = rowKeysOf(o.result).filter((k) => !common.includes(k));
-                return memberSection(o, { cover: false, waiting: own.length > 0, header: true, years: true, rows: own, grouped: !!pedSource, emptyNote: own.length ? undefined : "no pre-existing diseases, waiting periods as above" });
+                const own = o.result.peds.map((i) => i.key);
+                return memberSection(o, { cover: false, waiting: own.length > 0, header: true, years: true, rows: own, grouped: !!pedSource, emptyNote: own.length ? undefined : "no pre-existing diseases" });
               })}
             </>
           ) : (
