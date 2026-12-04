@@ -311,6 +311,98 @@ function loadHtml2Canvas(): Promise<void> {
   return html2canvasLoadPromise;
 }
 
+// ---------------------------------------------------------------------------
+// Web-font guard for the image export (root cause of the "extra spacing
+// between letters" in copied/downloaded images).
+//
+// html2canvas works in two halves:
+//   1. it copies the page into a hidden <iframe> and MEASURES where every
+//      word / letter sits using that copy's layout;
+//   2. it then PAINTS each word at those measured positions onto a canvas
+//      that belongs to the main page.
+// The hidden copy has to re-load the stylesheets and the web font (Manrope)
+// by itself, and html2canvas starts measuring without waiting for that. When
+// the font isn't in yet, the copy is laid out in the fallback font (wider),
+// while the canvas paints with the main page's Manrope (narrower) — so every
+// word / letter lands in a slot that is too wide: spaced-out capitals, gaps
+// before "%", "," and ".in". Whether it happens depends on timing and the
+// browser's cache, which is why it came and went.
+//
+// Fix: (a) make sure the main page has every export font loaded, then
+// (b) before html2canvas measures, wait until text in the hidden copy
+// measures EXACTLY the same width as on the main page, i.e. the copy really
+// is using the same font. If that doesn't happen within a few seconds the
+// export is refused with a "try again" message instead of a broken image.
+// ---------------------------------------------------------------------------
+const EXPORT_FONT_TIMEOUT_MS = 8000;
+
+class ExportFontsNotReadyError extends Error {}
+
+type FontSpecs = { specs: string[]; sample: string };
+
+function collectFontSpecs(root: HTMLElement): FontSpecs {
+  const view = root.ownerDocument.defaultView ?? window;
+  const specs = new Set<string>();
+  const nodes = [root, ...Array.from(root.querySelectorAll<HTMLElement>("*"))];
+  for (const node of nodes) {
+    const cs = view.getComputedStyle(node);
+    // Size doesn't matter for which font file is used — a fixed size keeps the set small.
+    specs.add(`${cs.fontStyle} ${cs.fontWeight} 16px ${cs.fontFamily}`);
+  }
+  // Every character the export shows, plus the alphabet, so each font subset is covered.
+  const sample = `${root.textContent || ""} ABCDEFGHIJKLMNOPQRSTUVWXYZ abcdefghijklmnopqrstuvwxyz 0123456789`;
+  return { specs: Array.from(specs), sample };
+}
+
+function measureText(doc: Document, spec: string, text: string): number {
+  const span = doc.createElement("span");
+  span.textContent = text;
+  span.style.cssText = "position:absolute;left:-99999px;top:0;visibility:hidden;white-space:pre;letter-spacing:normal;";
+  span.style.font = spec;
+  doc.body.appendChild(span);
+  const width = span.getBoundingClientRect().width;
+  span.remove();
+  return width;
+}
+
+function delay(ms: number) {
+  return new Promise((resolve) => setTimeout(resolve, ms));
+}
+
+// (a) Main page: load every font the export uses (the canvas paints with these).
+async function ensureMainFontsReady({ specs, sample }: FontSpecs): Promise<boolean> {
+  const fonts = document.fonts;
+  if (!fonts) return true;
+  const loadAll = Promise.all(specs.map((spec) => fonts.load(spec, sample).catch(() => []))).then(() => fonts.ready);
+  await Promise.race([loadAll, delay(EXPORT_FONT_TIMEOUT_MS)]);
+  return specs.every((spec) => {
+    try {
+      return fonts.check(spec, sample);
+    } catch {
+      return true; // unparseable spec — nothing we can wait for
+    }
+  });
+}
+
+// (b) Hidden copy: wait until its text measures the same as the main page's.
+async function waitForCloneFontsToMatch(cloneDoc: Document, { specs, sample }: FontSpecs): Promise<boolean> {
+  const expected = specs.map((spec) => measureText(document, spec, sample));
+  const deadline = Date.now() + EXPORT_FONT_TIMEOUT_MS;
+  for (;;) {
+    // Ask the copy to start loading the fonts (a no-op once they're in).
+    if (cloneDoc.fonts) {
+      await Promise.race([
+        Promise.all(specs.map((spec) => cloneDoc.fonts.load(spec, sample).catch(() => []))).then(() => cloneDoc.fonts.ready),
+        delay(500),
+      ]);
+    }
+    const matches = specs.every((spec, i) => Math.abs(measureText(cloneDoc, spec, sample) - expected[i]) < 0.5);
+    if (matches) return true;
+    if (Date.now() > deadline) return false;
+    await delay(100);
+  }
+}
+
 // html2canvas cannot reliably rasterize <img> elements whose src is an
 // inline SVG data URI (a general html2canvas limitation affecting every
 // insurer logo). We pre-rasterize the SVG to a PNG data URI using the
@@ -746,7 +838,10 @@ export function CoverageProjectionStudioPage({ theme }: CoverageProjectionStudio
   // Shared by both the "Copy Table" and "Download" buttons below.
   async function captureTableImage(): Promise<Blob | null> {
     const target = captureAreaRef.current;
-    if (!target) return null;
+    if (!target) {
+      showCopyStatus("Could not generate the image.", true);
+      return null;
+    }
 
     try {
       await loadHtml2Canvas();
@@ -779,11 +874,29 @@ export function CoverageProjectionStudioPage({ theme }: CoverageProjectionStudio
     };
 
     try {
-      const canvas = await html2canvas(target, { backgroundColor: BRAND.frame, scale: 3 });
+      // The canvas paints with the main page's fonts — make sure they're in.
+      const fontSpecs = collectFontSpecs(target);
+      if (!(await ensureMainFontsReady(fontSpecs))) throw new ExportFontsNotReadyError();
+      const canvas = await html2canvas(target, {
+        backgroundColor: BRAND.frame,
+        scale: 3,
+        // Positions are measured in html2canvas's hidden copy of the page —
+        // wait until that copy has the same fonts, or the spacing breaks.
+        onclone: async (cloneDoc: Document) => {
+          if (!(await waitForCloneFontsToMatch(cloneDoc, fontSpecs))) throw new ExportFontsNotReadyError();
+        },
+      });
       restoreLogo();
-      return await new Promise<Blob | null>((resolve) => canvas.toBlob((blob) => resolve(blob), "image/png"));
-    } catch {
+      const blob = await new Promise<Blob | null>((resolve) => canvas.toBlob((b) => resolve(b), "image/png"));
+      if (!blob) showCopyStatus("Could not generate the image.", true);
+      return blob;
+    } catch (err) {
       restoreLogo();
+      if (err instanceof ExportFontsNotReadyError) {
+        showCopyStatus("The font is still loading — please try again in a moment.", true);
+      } else {
+        showCopyStatus("Could not generate the image.", true);
+      }
       return null;
     }
   }
@@ -791,10 +904,8 @@ export function CoverageProjectionStudioPage({ theme }: CoverageProjectionStudio
   async function copyTableAsImage() {
     showCopyStatus("Generating image…", false);
     const blob = await captureTableImage();
-    if (!blob) {
-      showCopyStatus("Could not generate the image.", true);
-      return;
-    }
+    // captureTableImage() has already shown the reason when it returns null.
+    if (!blob) return;
     if (navigator.clipboard && window.ClipboardItem) {
       navigator.clipboard
         .write([new window.ClipboardItem({ "image/png": blob })])
@@ -812,10 +923,8 @@ export function CoverageProjectionStudioPage({ theme }: CoverageProjectionStudio
   async function downloadTableAsImage() {
     showCopyStatus("Generating image…", false);
     const blob = await captureTableImage();
-    if (!blob) {
-      showCopyStatus("Could not generate the image.", true);
-      return;
-    }
+    // captureTableImage() has already shown the reason when it returns null.
+    if (!blob) return;
     downloadImageBlob(blob);
     showCopyStatus("Image downloaded.", false);
   }
