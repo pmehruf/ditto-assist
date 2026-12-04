@@ -1099,8 +1099,6 @@ function declaredLabel(item: WaitingItemResult | null, yearName: (y: number) => 
   if (!item || item.kind !== "ped") return "";
   return item.declaredInPolicyYear == null ? "New" : yearName(item.declaredInPolicyYear);
 }
-/** Only "time left" cells keep a note; served or fresh outcomes speak for themselves. */
-const cellNote = (st: { tone: Tone; note: string }) => (st.tone === "left" ? st.note : "");
 
 function itemNote(item: WaitingItemResult, result: PortingResult, yearName: (y: number) => string): string {
   let note = `${yearsText(item.waitingYears)} wait`;
@@ -1189,7 +1187,6 @@ function MemberResult({
                   return (
                     <td key={c.key} className={tdCls}>
                       {chip(st.tone, st.text)}
-                      {cellNote(st) && <div className={`text-[11px] mt-0.5 ${textMuted}`}>{cellNote(st)}</div>}
                     </td>
                   );
                 })}
@@ -1662,7 +1659,6 @@ function PortingImage({
                 return (
                   <div key={c.key} style={{ padding: "9px 12px" }}>
                     {pill(s.tone, s.text)}
-                    {cellNote(s) && <div style={{ fontSize: 11, color: IMG.muted, marginTop: 3 }}>{cellNote(s)}</div>}
                   </div>
                 );
               })}
