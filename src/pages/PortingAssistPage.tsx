@@ -283,6 +283,13 @@ export function PortingAssistPage({ theme }: PortingAssistPageProps) {
 
   const sharedProblem = (e: string) => /sum insured|bonus|waiting period|policy year must|change/i.test(e) && !/PED|declared|override|added/i.test(e);
 
+  /** Engine wording names internal fields ("base sum insured"); point at the field the user actually sees. */
+  const friendlyCoverError = (e: string) => {
+    if (e.startsWith("Every base sum insured")) return !(toNum(baseSi) > 0) ? "Enter the current sum insured (more than ₹0)." : "Every sum insured change needs an amount more than ₹0.";
+    if (e.startsWith("New plan sum insured") && !newSi.trim()) return "Enter the new sum insured.";
+    return e;
+  };
+
   const calculate = () => {
     const problems: string[] = [];
     if (!startDate) problems.push("Enter the current policy start date.");
@@ -296,7 +303,7 @@ export function PortingAssistPage({ theme }: PortingAssistPageProps) {
       if (m.hasPed === "yes" && m.peds.some((p) => p.declared === "")) own.push("Choose when each PED was declared.");
       if (py) own.push(...validatePortingInput(buildInput(m)).filter((e) => !e.includes("choose the policy year it was declared")));
       // Cover problems are the same for every member: list them once, without a name.
-      for (const e of new Set(own)) problems.push(sharedProblem(e) ? e : who + e);
+      for (const e of new Set(own.map(friendlyCoverError))) problems.push(sharedProblem(e) ? e : who + e);
     });
     const unique = [...new Set(problems)];
     setErrors(unique);
