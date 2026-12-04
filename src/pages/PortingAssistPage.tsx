@@ -170,8 +170,6 @@ function Segmented<T extends string>({ dark, value, onChange, options }: { dark:
 
 export function PortingAssistPage({ theme }: PortingAssistPageProps) {
   const dark = theme === "dark";
-  const [mode, setMode] = useState<"basic" | "advanced">("basic");
-  const advanced = mode === "advanced";
 
   // Plan lists
   const [planOptions, setPlanOptions] = useState<PlanOption[]>([]);
@@ -240,7 +238,7 @@ export function PortingAssistPage({ theme }: PortingAssistPageProps) {
   const portingPlanName = portingPlan === CUSTOM ? portingPlanCustom.trim() : portingPlan;
 
   const joinYearOf = (m: MemberForm) => (m.coveredSince === "inception" ? 1 : toNum(m.coveredSinceYear));
-  const history = advanced && siChanged;
+  const history = siChanged;
   const latestBase = (() => {
     if (!history) return toNum(baseSi);
     const rows = [{ y: 1, a: toNum(baseSi) }, ...siChanges.map((c) => ({ y: toNum(c.year), a: toNum(c.amount) }))].filter((r) => Number.isFinite(r.y) && Number.isFinite(r.a));
@@ -263,18 +261,18 @@ export function PortingAssistPage({ theme }: PortingAssistPageProps) {
       accruedBonus: bonusNum,
       newSumInsured: newSiNum,
       newPlanWaiting: { initialDays: toNum(initialDays), specificIllnessYears: toNum(specificYears), pedYears: toNum(pedYears) },
-      existingPlanWaiting: advanced ? { specificIllnessYears: toOptNum(exSpecificYears), pedYears: toOptNum(exPedYears) } : {},
-      illnesses: (advanced ? illnesses : []).map((i) => ({ id: i.id, name: i.name, waitingYears: toNum(i.years), existingPlanWaitingYears: toOptNum(i.existingYears) })),
+      existingPlanWaiting: { specificIllnessYears: toOptNum(exSpecificYears), pedYears: toOptNum(exPedYears) },
+      illnesses: illnesses.map((i) => ({ id: i.id, name: i.name, waitingYears: toNum(i.years), existingPlanWaitingYears: toOptNum(i.existingYears) })),
       peds: (m.hasPed === "yes" ? m.peds : []).map((p) => ({
         id: p.id,
         name: p.name,
-        declaredInPolicyYear: p.declared === "new" ? null : p.declared === "join" ? joinYear : advanced ? toNum(p.declared) : NaN,
-        override: advanced && p.overrideOn && p.declared !== "new" ? { creditYears: toNum(p.overrideYears), reason: p.overrideReason } : null,
+        declaredInPolicyYear: p.declared === "new" ? null : p.declared === "join" ? joinYear : toNum(p.declared),
+        override: null,
       })),
     };
   };
 
-  const currentKey = JSON.stringify([mode, startDate, members.map((m) => [m.name, buildInput(m)]), currentPlanName, portingPlanName]);
+  const currentKey = JSON.stringify([startDate, members.map((m) => [m.name, buildInput(m)]), currentPlanName, portingPlanName]);
   const stale = outcomes !== null && currentKey !== resultKey;
 
   const yearLabel = (policyYear: number) => py?.commencedYears.find((c) => c.policyYear === policyYear)?.label;
@@ -404,7 +402,7 @@ export function PortingAssistPage({ theme }: PortingAssistPageProps) {
     const pedDeclaredOptions: CustomSelectOption[] = [
       { value: "", label: "-- When declared --" },
       { value: "join", label: m.coveredSince === "inception" ? "At inception" : `When added${joinLabel ? ` (${joinLabel})` : ""}` },
-      ...(advanced && py && joinIsValid ? py.commencedYears.filter((y) => y.policyYear > joinYear).map((y) => ({ value: String(y.policyYear), label: `Mid-policy, ${y.label}` })) : []),
+      ...(py && joinIsValid ? py.commencedYears.filter((y) => y.policyYear > joinYear).map((y) => ({ value: String(y.policyYear), label: `Mid-policy, ${y.label}` })) : []),
       { value: "new", label: "Disclosing now, at porting" },
     ];
     const prev = idx > 0 ? members[idx - 1] : null;
@@ -495,31 +493,6 @@ export function PortingAssistPage({ theme }: PortingAssistPageProps) {
                         <Trash2 className="w-4 h-4" />
                       </button>
                     </div>
-                    {advanced && p.declared !== "new" && (
-                      <label className={`${checkLabelCls} !text-[11px]`}>
-                        <input type="checkbox" checked={p.overrideOn} onChange={(e) => setPeds((rows) => rows.map((r) => (r.id === p.id ? { ...r, overrideOn: e.target.checked } : r)))} />
-                        Insurer override
-                      </label>
-                    )}
-                    {advanced && p.overrideOn && p.declared !== "new" && (
-                      <div className="grid grid-cols-[90px_1fr] gap-2">
-                        <input
-                          className={inputCls}
-                          inputMode="numeric"
-                          value={p.overrideYears}
-                          placeholder="Years"
-                          aria-label="Years recognised by the insurer"
-                          onChange={(e) => setPeds((rows) => rows.map((r) => (r.id === p.id ? { ...r, overrideYears: digitsOnly(e.target.value).slice(0, 2) } : r)))}
-                        />
-                        <input
-                          className={inputCls}
-                          value={p.overrideReason}
-                          placeholder="Reason / reference"
-                          aria-label="Reason or reference"
-                          onChange={(e) => setPeds((rows) => rows.map((r) => (r.id === p.id ? { ...r, overrideReason: e.target.value } : r)))}
-                        />
-                      </div>
-                    )}
                   </div>
                 ))}
                 <button type="button" className={linkBtnCls} onClick={() => setPeds((rows) => [...rows, newPed()])}>
@@ -569,24 +542,10 @@ export function PortingAssistPage({ theme }: PortingAssistPageProps) {
               <Settings2 className="w-3.5 h-3.5" /> Configure
             </button>
           )}
-          <Segmented
-            dark={dark}
-            value={mode}
-            onChange={setMode}
-            options={[
-              { value: "basic", label: "Basic" },
-              { value: "advanced", label: "Advanced" },
-            ]}
-          />
         </div>
       </div>
 
       <div className="space-y-4 pb-8 pt-3 max-w-6xl">
-        {advanced && (
-          <p className={`text-[12px] ${textMuted}`}>
-            Advanced adds: sum insured changes during the policy, PEDs declared mid-policy, insurer overrides, individual illnesses and existing-plan waiting periods.
-          </p>
-        )}
         {plansError && <p className="text-[12px] text-red-500">{plansError}</p>}
 
         {manageOpen && canEditPlans && (
@@ -646,7 +605,7 @@ export function PortingAssistPage({ theme }: PortingAssistPageProps) {
               </Field>
             </div>
 
-            {advanced && (
+            {(
               <div className="mt-3">
                 <label className={checkLabelCls}>
                   <input
@@ -694,14 +653,13 @@ export function PortingAssistPage({ theme }: PortingAssistPageProps) {
             )}
           </div>
 
-          <div className="flex flex-wrap items-start justify-between gap-x-6 gap-y-1 mt-2.5">
+          <div className="flex flex-wrap items-center justify-between gap-x-6 gap-y-1 mt-2.5">
             <p className={`text-[12px] ${startDate && !py ? "text-red-500" : textMuted}`}>
               {!startDate ? (
                 "Enter the start date to work out the policy year at the next renewal."
               ) : py ? (
                 <>
-                  Now in <b className={textMain}>Policy Year {py.runningPolicyYear}</b> ({formatDate(py.runningYearStart)} – {formatDate(py.runningYearEnd)}). Porting at the renewal on{" "}
-                  <b className={textMain}>{formatDate(py.portingRenewal)}</b>: <b className={textMain}>{yearsText(py.completedYearsAtPorting)} completed</b> since inception.
+                  <b className={textMain}>{yearsText(py.completedYearsAtPorting)} completed</b> since inception.
                 </>
               ) : pyRaw === "future" ? (
                 "The start date can't be in the future."
@@ -728,7 +686,7 @@ export function PortingAssistPage({ theme }: PortingAssistPageProps) {
                   <input className={inputCls} inputMode="numeric" value={pedYears} onChange={(e) => setPedYears(digitsOnly(e.target.value).slice(0, 2))} />
                 </Field>
               </div>
-              {advanced && (
+              {(
                 <>
                   <div className="grid grid-cols-3 gap-3 max-w-xl">
                     <div className={`text-[11px] self-end pb-2 ${textMuted}`}>Current plan (optional, flags a longer wait)</div>
@@ -817,12 +775,12 @@ export function PortingAssistPage({ theme }: PortingAssistPageProps) {
           </div>
           <div className={`px-4 sm:px-5 py-3.5 border-t ${divider} flex flex-wrap items-center gap-3`}>
             <PrimaryCtaButton theme={theme} onClick={calculate}>
-              Calculate
+              Generate
             </PrimaryCtaButton>
             <button type="button" className={ghostBtnCls} onClick={resetAll}>
               Reset
             </button>
-            {members.length > 1 && <span className={`text-[12px] ${textMuted}`}>Calculates all {members.length} members together.</span>}
+            {members.length > 1 && <span className={`text-[12px] ${textMuted}`}>One result for all {members.length} members.</span>}
           </div>
         </section>
 
@@ -843,7 +801,6 @@ export function PortingAssistPage({ theme }: PortingAssistPageProps) {
             stale={stale}
             dark={dark}
             cardCls={cardCls}
-            divider={divider}
             textMain={textMain}
             textMuted={textMuted}
             ghostBtnCls={ghostBtnCls}
@@ -1161,289 +1118,11 @@ function itemNote(item: WaitingItemResult, result: PortingResult, yearName: (y: 
   return note;
 }
 
-function MemberResult({
-  outcome,
-  showHeader,
-  part,
-  showYears = true,
-  rows,
-  heading,
-  pedTitle = true,
-  byMember,
-  dark,
-  divider,
-  textMain,
-  textMuted,
-  yearName,
-}: {
-  outcome: MemberOutcome;
-  showHeader: boolean;
-  /** "cover": figures and the sum-insured bar (the same for every member); "waiting": this member's waiting periods; "all": both. */
-  part: "cover" | "waiting" | "all";
-  /** Show "(n years)" next to the base sum insured (hidden when members have different years). */
-  showYears?: boolean;
-  /** Only these table rows ("initial" and item keys); all rows when left out. */
-  rows?: string[];
-  /** Replaces the member name line, e.g. for the "All members" table. */
-  heading?: { label: string; note: string };
-  /** Show the "Pre-existing diseases · waiting period" title (off when a shared title sits above all members). */
-  pedTitle?: boolean;
-  /** Show one general waiting period for every member in a single titled table, instead of this member's own tables. */
-  byMember?: { key: string; outcomes: MemberOutcome[]; columns: Column[] };
-  dark: boolean;
-  divider: string;
-  textMain: string;
-  textMuted: string;
-  yearName: (y: number) => string;
-}) {
-  const { result } = outcome;
-  const allItems: WaitingItemResult[] = [result.specificGeneral, ...result.specificNamed, ...result.peds];
-  const items = rows ? allItems.filter((i) => rows.includes(i.key)) : allItems;
-  const showInitial = !rows || rows.includes(INITIAL_ROW);
-  const generalRows: (WaitingItemResult | null)[] = [...(showInitial ? [null] : []), ...items.filter((i) => i.kind !== "ped")];
-  const pedItems = items.filter((i) => i.kind === "ped");
-  /** General waiting periods (initial, specific diseases, illnesses) or the PED table, which adds a Declared column. */
-  const renderTable = (rowsIn: (WaitingItemResult | null)[], peds: boolean) => {
-    const cols = buildColumns(result, rowsIn.filter((r): r is WaitingItemResult => r !== null), yearName);
-    return (
-      <div className="overflow-x-auto">
-        <table className="w-full min-w-[480px]">
-          <thead>
-            <tr className={`border-b ${divider}`}>
-              <th className={thCls}>{peds ? "Medical condition" : "Waiting period"}</th>
-              {peds && <th className={thCls}>Declared</th>}
-              {cols.map((c) => (
-                <th key={c.key} className={thCls}>
-                  {c.title}
-                  <span className="normal-case tracking-normal font-bold"> · {formatInr(c.amount)}</span>
-                </th>
-              ))}
-            </tr>
-          </thead>
-          <tbody>
-            {rowsIn.map((item) => (
-              <tr key={item ? item.key : INITIAL_ROW} className={`border-b ${divider}`}>
-                <td className={tdCls}>
-                  <div className="font-bold">{item ? itemTitle(item) : "Initial waiting period"}</div>
-                  {!peds && <div className={`text-[11px] ${textMuted}`}>{item ? `${yearsText(item.waitingYears)} wait` : `${result.initialWaitingDays} days`}</div>}
-                  {item?.override && (
-                    <div className={`text-[11px] ${dark ? "text-blue-300" : "text-blue-700"}`}>
-                      Insurer recognises {yearsText(item.override.creditYears)} – {item.override.reason}
-                    </div>
-                  )}
-                  {item?.longerByYears && <div className={`text-[11px] font-bold ${dark ? "text-amber-300" : "text-amber-700"}`}>{yearsText(item.longerByYears)} longer than the current plan</div>}
-                </td>
-                {peds && <td className={`${tdCls} font-bold`}>{declaredLabel(item, yearName)}</td>}
-                {cols.map((c) => {
-                  const st = cellStatus(c, item, result);
-                  return (
-                    <td key={c.key} className={tdCls}>
-                      {chip(st.tone, st.text)}
-                    </td>
-                  );
-                })}
-              </tr>
-            ))}
-          </tbody>
-        </table>
-      </div>
-    );
-  };
-  const flaggedPed = items.find((i) => i.kind === "ped" && i.longerByYears);
-  const flagged = [...items.filter((i) => i.kind !== "ped" && i.longerByYears), ...(flaggedPed ? [flaggedPed] : [])];
-  const baseParts = result.portions.filter((p) => p.kind === "base");
-  const bonusPart = result.portions.find((p) => p.kind === "bonus");
-
-  const chip = (tone: Tone, text: string) => {
-    const cls =
-      tone === "done"
-        ? dark ? "bg-emerald-500/15 text-emerald-300" : "bg-emerald-50 text-emerald-700"
-        : tone === "fresh"
-          ? dark ? "bg-amber-500/15 text-amber-300" : "bg-amber-50 text-amber-800"
-          : tone === "left"
-            ? dark ? "bg-blue-500/15 text-blue-300" : "bg-blue-50 text-blue-700"
-            : dark ? "bg-white/10 text-stone-200" : "bg-stone-100 text-stone-700";
-    return <span className={`inline-block rounded-md px-2 py-0.5 text-[12px] font-bold ${cls}`}>{text}</span>;
-  };
-  const thCls = `text-left text-[11px] font-black uppercase tracking-wider px-3 py-2 ${textMuted}`;
-  const tdCls = `px-3 py-2 text-[13px] align-top ${textMain}`;
-  const stat = (label: string, value: string, colour?: string) => (
-    <div className={`rounded-xl border px-3 py-2.5 ${divider}`}>
-      <div className={`text-[11px] font-bold ${textMuted}`}>{label}</div>
-      <div className="text-[20px] font-extrabold leading-tight mt-0.5" style={colour ? { color: colour } : undefined}>
-        <span className={colour ? "" : textMain}>{value}</span>
-      </div>
-    </div>
-  );
-
-  if (byMember) {
-    const t = generalTitle(result, byMember.key);
-    return (
-      <div>
-        <h5 className={`text-[13px] font-extrabold mb-1 ${textMain}`}>
-          {t.name} <span className={`font-bold ${textMuted}`}>· {t.detail}</span>
-        </h5>
-        <div className="overflow-x-auto">
-          <table className="w-full min-w-[480px]">
-            <thead>
-              <tr className={`border-b ${divider}`}>
-                <th className={thCls}>Member</th>
-                {byMember.columns.map((c) => (
-                  <th key={c.key} className={thCls}>
-                    {c.title}
-                    <span className="normal-case tracking-normal font-bold"> · {formatInr(c.amount)}</span>
-                  </th>
-                ))}
-              </tr>
-            </thead>
-            <tbody>
-              {byMember.outcomes.map((o) => (
-                <tr key={o.id} className={`border-b ${divider}`}>
-                  <td className={`${tdCls} font-bold`}>{o.label}</td>
-                  {byMember.columns.map((c) => {
-                    const st = cellStatus(c, generalItemOf(o.result, byMember.key), o.result);
-                    return (
-                      <td key={c.key} className={tdCls}>
-                        {chip(st.tone, st.text)}
-                      </td>
-                    );
-                  })}
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
-      </div>
-    );
-  }
-
-  return (
-    <div className="space-y-4">
-      {showHeader && (
-        <div className="flex flex-wrap items-baseline gap-2">
-          <h3 className={`text-[14px] font-extrabold ${textMain}`}>{heading ? heading.label : outcome.label}</h3>
-          <span className={`text-[12px] ${textMuted}`}>
-            {heading ? heading.note : `${outcome.coveredNote} · will have served ${yearsText(result.completedYears)} by the renewal`}
-          </span>
-        </div>
-      )}
-      {part !== "waiting" && (
-      <>
-      <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
-        {stat("Eligible sum insured + accrued bonus", formatInr(result.eligibleAmount), COLOURS.existing)}
-        {stat("New sum insured", formatInr(result.newSumInsured))}
-        {stat("Enhanced cover", result.enhancedAmount > 0 ? formatInr(result.enhancedAmount) : "None", result.enhancedAmount > 0 ? COLOURS.enhanced : undefined)}
-      </div>
-
-      <div>
-        <h4 className={`text-[13px] font-extrabold mb-2 ${textMain}`}>How the new sum insured is calculated</h4>
-        <div className={`flex h-9 w-full overflow-hidden rounded-lg ${dark ? "bg-white/5" : "bg-stone-100"}`}>
-          {result.portions.map((p, i) => (
-            <div
-              key={p.key}
-              title={`${p.label}: ${formatInr(p.amount)}`}
-              className="h-full flex items-center justify-center text-[11px] font-bold text-white overflow-hidden whitespace-nowrap"
-              style={{
-                width: `${(p.amount / result.newSumInsured) * 100}%`,
-                backgroundColor: p.kind === "base" ? COLOURS.existing : p.kind === "bonus" ? COLOURS.bonus : COLOURS.enhanced,
-                backgroundImage: BAR_MATTE,
-                opacity: p.kind === "base" ? Math.max(0.6, 1 - i * 0.18) : 1,
-                borderRight: i < result.portions.length - 1 ? "2px solid rgba(255,255,255,0.7)" : undefined,
-              }}
-            >
-              {p.amount / result.newSumInsured > 0.12 ? formatInr(p.amount) : ""}
-            </div>
-          ))}
-        </div>
-        <div className={`flex flex-wrap items-center gap-x-2 gap-y-1 mt-2 text-[13px] ${textMain}`}>
-          {baseParts.map((p, i) => (
-            <span key={p.key} className="inline-flex items-center gap-1.5">
-              {i > 0 && <span className={textMuted}>+</span>}
-              <span className="w-2.5 h-2.5 rounded-sm" style={{ backgroundColor: COLOURS.existing, opacity: Math.max(0.6, 1 - i * 0.18) }} />
-              <span>
-                {i === 0 ? "Base sum insured" : `Increase from ${yearName(p.effectiveFromPolicyYear ?? 1)}`} <b>{formatInr(p.amount)}</b>{" "}
-                {showYears && <span className={textMuted}>({yearsText(p.completedYears)})</span>}
-              </span>
-            </span>
-          ))}
-          {bonusPart && (
-            <span className="inline-flex items-center gap-1.5">
-              <span className={textMuted}>+</span>
-              <span className="w-2.5 h-2.5 rounded-sm" style={{ backgroundColor: COLOURS.bonus }} />
-              Accrued bonus <b>{formatInr(bonusPart.amount)}</b>
-            </span>
-          )}
-          {(baseParts.length > 1 || bonusPart) && (
-            <>
-              <span className={textMuted}>=</span>
-              <span>
-                Eligible <b>{formatInr(result.carriedAmount)}</b>
-              </span>
-            </>
-          )}
-          {result.enhancedAmount > 0 && (
-            <>
-              <span className={textMuted}>+</span>
-              <span className="inline-flex items-center gap-1.5">
-                <span className="w-2.5 h-2.5 rounded-sm" style={{ backgroundColor: COLOURS.enhanced }} />
-                Enhanced <b>{formatInr(result.enhancedAmount)}</b>
-              </span>
-            </>
-          )}
-          <span className={textMuted}>=</span>
-          <span>
-            New sum insured <b>{formatInr(result.newSumInsured)}</b>
-          </span>
-        </div>
-        {result.notCarriedAmount > 0 && (
-          <p className={`mt-1.5 text-[12px] ${textMuted}`}>
-            The new sum insured is lower than the eligible amount, so {formatInr(result.notCarriedAmount)} is not carried. The longest-held cover is carried first.
-          </p>
-        )}
-      </div>
-      </>
-      )}
-
-      {part !== "cover" && (
-      <div>
-        {!showHeader && (
-          <>
-            <h4 className={`text-[13px] font-extrabold mb-1 ${textMain}`}>Your waiting periods under the new plan</h4>
-            <p className={`text-[12px] mb-2 ${textMuted}`}>
-              Time already served on your existing cover is recognised. {result.enhancedAmount > 0 ? "Waiting periods on the enhanced cover start fresh, subject to the new plan's terms." : ""}
-            </p>
-          </>
-        )}
-        {generalRows.length > 0 && renderTable(generalRows, false)}
-        {pedItems.length > 0 && (
-          <div className={generalRows.length ? "mt-4" : ""}>
-            {pedTitle && (
-              <h5 className={`text-[13px] font-extrabold mb-1 ${textMain}`}>
-                Pre-existing diseases <span className={`font-bold ${textMuted}`}>· waiting period {yearsText(pedItems[0].waitingYears)}</span>
-              </h5>
-            )}
-            {renderTable(pedItems, true)}
-          </div>
-        )}
-        {flagged.length > 0 && (
-          <p className={`mt-2 text-[12px] flex gap-1.5 ${dark ? "text-amber-300" : "text-amber-800"}`}>
-            <AlertTriangle className="w-3.5 h-3.5 flex-shrink-0 mt-0.5" />
-            The new plan has a longer waiting period for {flagged.map((i) => (i.kind === "ped" ? "PEDs" : i.kind === "specific_general" ? "specific diseases" : i.name)).join(", ")}. The extra time is
-            included above and should be explained to the customer.
-          </p>
-        )}
-      </div>
-      )}
-    </div>
-  );
-}
-
 function ResultView({
   outcomes,
   stale,
   dark,
   cardCls,
-  divider,
   textMain,
   textMuted,
   ghostBtnCls,
@@ -1457,7 +1136,6 @@ function ResultView({
   stale: boolean;
   dark: boolean;
   cardCls: string;
-  divider: string;
   textMain: string;
   textMuted: string;
   ghostBtnCls: string;
@@ -1469,14 +1147,6 @@ function ResultView({
 }) {
   const [copied, setCopied] = useState(false);
   const many = outcomes.length > 1;
-  const common = commonRowKeys(outcomes, yearName);
-  /** First PED across members: its waiting period goes in one shared title above the member tables. */
-  const pedSource = outcomes.length > 1 ? outcomes.flatMap((o) => o.result.peds)[0] : undefined;
-  /** General rows that differ between members: one table per row with a line per member, or per-member tables when the cover splits differ. */
-  const differing = outcomes.length > 1 ? differingGeneralKeys(outcomes, common).map((key) => ({ key, columns: memberColumns(outcomes, key, yearName) })) : [];
-  const byMemberKeys = differing.filter((d): d is { key: string; columns: Column[] } => d.columns !== null);
-  const splitKeys = differing.filter((d) => d.columns === null).map((d) => d.key);
-  const sameYears = outcomes.every((o) => o.result.completedYears === outcomes[0].result.completedYears);
   /** Staff-only: with SI changes, which cover the bonus belongs to is an unconfirmed rule (it takes the newest cover's years here). */
   const bonusNote = (() => {
     const r = outcomes[0].result;
@@ -1508,7 +1178,7 @@ function ResultView({
 
       {stale && (
         <div className={`rounded-lg border p-2.5 text-[13px] font-semibold flex gap-2 ${dark ? "bg-amber-500/10 border-amber-500/30 text-amber-300" : "bg-amber-50 border-amber-200 text-amber-800"}`}>
-          <AlertTriangle className="w-4 h-4 flex-shrink-0 mt-0.5" /> Details have changed. Press Calculate again to update this result.
+          <AlertTriangle className="w-4 h-4 flex-shrink-0 mt-0.5" /> Details have changed. Press Generate again to update this result.
         </div>
       )}
 
@@ -1522,92 +1192,8 @@ function ResultView({
         </div>
       )}
 
-      {!many ? (
-        <MemberResult outcome={outcomes[0]} showHeader={false} part="all" dark={dark} divider={divider} textMain={textMain} textMuted={textMuted} yearName={yearName} />
-      ) : (
-        <>
-          {/* One plan: the cover is the same for every member, so it is shown once. */}
-          <MemberResult
-            outcome={outcomes[0]}
-            showHeader={false}
-            part="cover"
-            showYears={sameYears}
-            dark={dark}
-            divider={divider}
-            textMain={textMain}
-            textMuted={textMuted}
-            yearName={yearName}
-          />
-          <div>
-            <h3 className={`text-[13px] font-extrabold mb-1 ${textMain}`}>Your waiting periods under the new plan</h3>
-            <p className={`text-[12px] ${textMuted}`}>
-              Time already served on existing cover is recognised, member by member.{" "}
-              {outcomes[0].result.enhancedAmount > 0 ? "Waiting periods on the enhanced cover start fresh, subject to the new plan's terms." : ""}
-            </p>
-          </div>
-          {common.length > 0 && (
-            <MemberResult
-              outcome={outcomes[0]}
-              showHeader
-              part="waiting"
-              rows={common}
-              heading={{ label: "All members", note: "the same for everyone on this policy" }}
-              dark={dark}
-              divider={divider}
-              textMain={textMain}
-              textMuted={textMuted}
-              yearName={yearName}
-            />
-          )}
-          {byMemberKeys.map(({ key, columns }) => (
-            <div key={key}>
-            <MemberResult
-              outcome={outcomes[0]}
-              showHeader={false}
-              part="waiting"
-              byMember={{ key, outcomes, columns }}
-              dark={dark}
-              divider={divider}
-              textMain={textMain}
-              textMuted={textMuted}
-              yearName={yearName}
-            />
-            </div>
-          ))}
-          {splitKeys.length > 0 &&
-            outcomes.map((o) => (
-              <div key={o.id}>
-                <MemberResult outcome={o} showHeader part="waiting" rows={splitKeys} dark={dark} divider={divider} textMain={textMain} textMuted={textMuted} yearName={yearName} />
-              </div>
-            ))}
-          {pedSource && (
-            <h3 className={`text-[13px] font-extrabold ${textMain}`}>
-              Pre-existing diseases <span className={`font-bold ${textMuted}`}>· waiting period {yearsText(pedSource.waitingYears)}</span>
-            </h3>
-          )}
-          {outcomes.map((o) => {
-            const own = o.result.peds.map((i) => i.key);
-            return (
-              <div key={o.id}>
-                {own.length ? (
-                  <MemberResult outcome={o} showHeader part="waiting" rows={own} pedTitle={false} dark={dark} divider={divider} textMain={textMain} textMuted={textMuted} yearName={yearName} />
-                ) : (
-                  <p className={`text-[13px] ${textMain}`}>
-                    <b>{o.label}</b>{" "}
-                    <span className={textMuted}>
-                      {o.coveredNote} · will have served {yearsText(o.result.completedYears)} by the renewal · no pre-existing diseases
-                    </span>
-                  </p>
-                )}
-              </div>
-            );
-          })}
-        </>
-      )}
-
       {/* Share */}
-      <div className={`pt-4 border-t ${divider} space-y-3`}>
-        <h3 className={`text-[13px] font-extrabold ${textMain}`}>Share with the customer</h3>
+      <div className="space-y-3">
         <PortingImage
           outcomes={outcomes}
           currentPlanName={currentPlanName}
@@ -1784,16 +1370,8 @@ function PortingImage({
             {peds && <div style={headCell}>DECLARED</div>}
             {columns.map((c) => (
               <div key={c.key} style={headCell}>
-                {columns.length > 2 ? (
-                  <>
-                    {c.title.toUpperCase()}
-                    <div style={{ color: IMG.ink, letterSpacing: 0, marginTop: 1 }}>{formatInr(c.amount)}</div>
-                  </>
-                ) : (
-                  <>
-                    {c.title.toUpperCase()} <span style={{ color: IMG.ink, letterSpacing: 0 }}>· {formatInr(c.amount)}</span>
-                  </>
-                )}
+                {c.title.toUpperCase()}
+                <div style={{ color: IMG.ink, letterSpacing: 0, marginTop: 1, whiteSpace: "nowrap" }}>{formatInr(c.amount)}</div>
               </div>
             ))}
           </div>
@@ -1954,16 +1532,8 @@ function PortingImage({
             <div style={head}>MEMBER</div>
             {columns.map((c) => (
               <div key={c.key} style={head}>
-                {columns.length > 2 ? (
-                  <>
-                    {c.title.toUpperCase()}
-                    <div style={{ color: IMG.ink, letterSpacing: 0, marginTop: 1 }}>{formatInr(c.amount)}</div>
-                  </>
-                ) : (
-                  <>
-                    {c.title.toUpperCase()} <span style={{ color: IMG.ink, letterSpacing: 0 }}>· {formatInr(c.amount)}</span>
-                  </>
-                )}
+                {c.title.toUpperCase()}
+                <div style={{ color: IMG.ink, letterSpacing: 0, marginTop: 1, whiteSpace: "nowrap" }}>{formatInr(c.amount)}</div>
               </div>
             ))}
           </div>
