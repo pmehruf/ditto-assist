@@ -842,6 +842,7 @@ export function PortingAssistPage({ theme }: PortingAssistPageProps) {
             portingPlanName={portingPlanName}
             yearName={yearName}
             portingRenewal={formatDate(py.portingRenewal)}
+            holdingSince={formatDate(py.commencedYears[0].start)}
           />
         )}
       </div>
@@ -1093,6 +1094,21 @@ function cellStatus(c: Column, item: WaitingItemResult | null, result: PortingRe
 function itemTitle(item: WaitingItemResult): string {
   return item.kind === "specific_general" ? "Specific diseases" : item.name;
 }
+/** One line with the new plan's waiting periods, shown once above the tables. */
+function waitingSummary(result: PortingResult): string {
+  const parts = [`Initial ${result.initialWaitingDays} days`, `Specific diseases ${yearsText(result.specificGeneral.waitingYears)}`];
+  for (const ill of result.specificNamed) parts.push(`${ill.name} ${yearsText(ill.waitingYears)}`);
+  if (result.peds.length) parts.push(`PEDs ${yearsText(result.peds[0].waitingYears)}`);
+  return parts.join(" · ");
+}
+/** "Declared" column: the calendar year a PED was declared, or "New" when disclosed at porting. */
+function declaredLabel(item: WaitingItemResult | null, yearName: (y: number) => string): string {
+  if (!item || item.kind !== "ped") return "";
+  return item.declaredInPolicyYear == null ? "New" : yearName(item.declaredInPolicyYear);
+}
+/** Only "time left" cells keep a note; served or fresh outcomes speak for themselves. */
+const cellNote = (st: { tone: Tone; note: string }) => (st.tone === "left" ? st.note : "");
+
 function itemNote(item: WaitingItemResult, result: PortingResult, yearName: (y: number) => string): string {
   let note = `${yearsText(item.waitingYears)} wait`;
   if (item.kind === "ped")
@@ -1112,7 +1128,6 @@ function MemberResult({
   showYears = true,
   rows,
   heading,
-  common = false,
   dark,
   divider,
   textMain,
@@ -1129,8 +1144,6 @@ function MemberResult({
   rows?: string[];
   /** Replaces the member name line, e.g. for the "All members" table. */
   heading?: { label: string; note: string };
-  /** Shared table: members served different lengths of time, so the "already served" notes are left out. */
-  common?: boolean;
   dark: boolean;
   divider: string;
   textMain: string;
@@ -1142,6 +1155,7 @@ function MemberResult({
   const items = rows ? allItems.filter((i) => rows.includes(i.key)) : allItems;
   const showInitial = !rows || rows.includes(INITIAL_ROW);
   const columns = buildColumns(result, items, yearName);
+  const hasPedRows = items.some((i) => i.kind === "ped");
   const flaggedPed = items.find((i) => i.kind === "ped" && i.longerByYears);
   const flagged = [...items.filter((i) => i.kind !== "ped" && i.longerByYears), ...(flaggedPed ? [flaggedPed] : [])];
   const baseParts = result.portions.filter((p) => p.kind === "base");
@@ -1263,6 +1277,7 @@ function MemberResult({
             <p className={`text-[12px] mb-2 ${textMuted}`}>
               Time already served on your existing cover is recognised. {result.enhancedAmount > 0 ? "Waiting periods on the enhanced cover start fresh, subject to the new plan's terms." : ""}
             </p>
+            <p className={`text-[12px] mb-2 font-bold ${textMain}`}>{waitingSummary(result)}</p>
           </>
         )}
         <div className="overflow-x-auto">
@@ -1270,6 +1285,7 @@ function MemberResult({
             <thead>
               <tr className={`border-b ${divider}`}>
                 <th className={thCls}>Waiting period</th>
+                {hasPedRows && <th className={thCls}>Declared</th>}
                 {columns.map((c) => (
                   <th key={c.key} className={thCls}>
                     {c.title}
@@ -1283,8 +1299,8 @@ function MemberResult({
               <tr className={`border-b ${divider}`}>
                 <td className={tdCls}>
                   <div className="font-bold">Initial waiting period</div>
-                  <div className={`text-[11px] ${textMuted}`}>{result.initialWaitingDays} days · confirm with the insurer</div>
                 </td>
+                {hasPedRows && <td className={tdCls} />}
                 {columns.map((c) => {
                   const s = cellStatus(c, null, result);
                   return (
@@ -1299,7 +1315,6 @@ function MemberResult({
                 <tr key={item.key} className={`border-b ${divider}`}>
                   <td className={tdCls}>
                     <div className="font-bold">{itemTitle(item)}</div>
-                    <div className={`text-[11px] ${textMuted}`}>{itemNote(item, result, yearName)}</div>
                     {item.override && (
                       <div className={`text-[11px] ${dark ? "text-blue-300" : "text-blue-700"}`}>
                         Insurer recognises {yearsText(item.override.creditYears)} – {item.override.reason}
@@ -1307,12 +1322,13 @@ function MemberResult({
                     )}
                     {item.longerByYears && <div className={`text-[11px] font-bold ${dark ? "text-amber-300" : "text-amber-700"}`}>{yearsText(item.longerByYears)} longer than the current plan</div>}
                   </td>
+                  {hasPedRows && <td className={`${tdCls} font-bold`}>{declaredLabel(item, yearName)}</td>}
                   {columns.map((c) => {
                     const s = cellStatus(c, item, result);
                     return (
                       <td key={c.key} className={tdCls}>
                         {chip(s.tone, s.text)}
-                        <div className={`text-[11px] mt-0.5 ${textMuted}`}>{common && !c.enhanced ? "" : s.note}</div>
+                        {cellNote(s) && <div className={`text-[11px] mt-0.5 ${textMuted}`}>{cellNote(s)}</div>}
                       </td>
                     );
                   })}
@@ -1347,6 +1363,7 @@ function ResultView({
   portingPlanName,
   yearName,
   portingRenewal,
+  holdingSince,
 }: {
   outcomes: MemberOutcome[];
   stale: boolean;
@@ -1360,6 +1377,7 @@ function ResultView({
   portingPlanName: string;
   yearName: (y: number) => string;
   portingRenewal: string;
+  holdingSince: string;
 }) {
   const [copied, setCopied] = useState(false);
   const many = outcomes.length > 1;
@@ -1414,6 +1432,7 @@ function ResultView({
               Time already served on existing cover is recognised, member by member.{" "}
               {outcomes[0].result.enhancedAmount > 0 ? "Waiting periods on the enhanced cover start fresh, subject to the new plan's terms." : ""}
             </p>
+            <p className={`text-[12px] mt-1 font-bold ${textMain}`}>{waitingSummary(outcomes.find((o) => o.result.peds.length)?.result ?? outcomes[0].result)}</p>
           </div>
           {common.length > 0 && (
             <MemberResult
@@ -1422,7 +1441,6 @@ function ResultView({
               part="waiting"
               rows={common}
               heading={{ label: "All members", note: "the same for everyone on this policy" }}
-              common
               dark={dark}
               divider={divider}
               textMain={textMain}
@@ -1458,6 +1476,7 @@ function ResultView({
           currentPlanName={currentPlanName}
           portingPlanName={portingPlanName}
           portingRenewal={portingRenewal}
+          holdingSince={holdingSince}
           yearName={yearName}
           ghostBtnCls={ghostBtnCls}
           textMuted={textMuted}
@@ -1488,9 +1507,9 @@ function ResultView({
 
 const IMG = {
   navy: "#0f2a4a",
-  // Cover Projection Assist's image-frame colours at its own angle: dark at
-  // the top (so the blue dot on the logo stays visible), teal along the bottom.
-  headerGradient: "linear-gradient(200deg, #0b1b3a 0%, #0d2747 38%, #0f4a5c 68%, #13897f 88%, #17a58c 100%)",
+  // Cover Projection Assist's image-frame colours, teal on the left behind the
+  // title and navy on the right so the blue dot on the logo stays visible.
+  headerGradient: "linear-gradient(285deg, #0b1b3a 0%, #0d2747 30%, #0f4a5c 60%, #13897f 85%, #17a58c 100%)",
   ink: "#0f172a",
   muted: "#64748b",
   line: "#e2e8f0",
@@ -1508,6 +1527,7 @@ function PortingImage({
   currentPlanName,
   portingPlanName,
   portingRenewal,
+  holdingSince,
   yearName,
   ghostBtnCls,
   textMuted,
@@ -1516,6 +1536,7 @@ function PortingImage({
   currentPlanName: string;
   portingPlanName: string;
   portingRenewal: string;
+  holdingSince: string;
   yearName: (y: number) => string;
   ghostBtnCls: string;
   textMuted: string;
@@ -1598,7 +1619,7 @@ function PortingImage({
 
   const memberSection = (
     o: MemberOutcome,
-    show: { cover: boolean; waiting: boolean; header: boolean; years: boolean; rows?: string[]; heading?: { label: string; note: string }; emptyNote?: string; common?: boolean },
+    show: { cover: boolean; waiting: boolean; header: boolean; years: boolean; rows?: string[]; heading?: { label: string; note: string }; emptyNote?: string },
   ) => {
     const { result } = o;
     const allItems: WaitingItemResult[] = [result.specificGeneral, ...result.specificNamed, ...result.peds];
@@ -1608,7 +1629,8 @@ function PortingImage({
     const base = result.portions.filter((p) => p.kind === "base");
     const baseTotal = base.reduce((s, p) => s + p.amount, 0);
     const bonus = result.portions.find((p) => p.kind === "bonus")?.amount ?? 0;
-    const gridCols = `minmax(0,1.25fr) ${columns.map(() => "minmax(0,1fr)").join(" ")}`;
+    const hasPedRows = items.some((i) => i.kind === "ped");
+    const gridCols = `minmax(0,1.25fr) ${hasPedRows ? "minmax(0,0.55fr) " : ""}${columns.map(() => "minmax(0,1fr)").join(" ")}`;
     const figure = (label: string, value: string, colour: string, note?: string) => (
       <div style={{ flex: 1, background: IMG.soft, borderRadius: 10, padding: "10px 12px", borderTop: `3px solid ${colour}` }}>
         <div style={{ fontSize: 11.5, color: IMG.muted, fontWeight: 700 }}>{label}</div>
@@ -1685,6 +1707,7 @@ function PortingImage({
         <div style={{ marginTop: show.cover ? 16 : 0, border: `1px solid ${IMG.line}`, borderRadius: 10, overflow: "hidden" }}>
           <div style={{ display: "grid", gridTemplateColumns: gridCols, background: IMG.soft, borderBottom: `1px solid ${IMG.line}` }}>
             <div style={{ padding: "8px 12px", fontSize: 11, fontWeight: 800, color: IMG.muted, letterSpacing: 0.4 }}>WAITING PERIOD</div>
+            {hasPedRows && <div style={{ padding: "8px 12px", fontSize: 11, fontWeight: 800, color: IMG.muted, letterSpacing: 0.4 }}>DECLARED</div>}
             {columns.map((c) => (
               <div key={c.key} style={{ padding: "8px 12px", fontSize: 11, fontWeight: 800, color: IMG.muted, letterSpacing: 0.4 }}>
                 {c.title.toUpperCase()} <span style={{ color: IMG.ink, letterSpacing: 0 }}>· {formatInr(c.amount)}</span>
@@ -1695,14 +1718,14 @@ function PortingImage({
             <div key={item ? item.key : "initial"} style={{ display: "grid", gridTemplateColumns: gridCols, borderTop: idx > 0 ? `1px solid ${IMG.line}` : undefined }}>
               <div style={{ padding: "9px 12px" }}>
                 <div style={{ fontSize: 13, fontWeight: 800, color: IMG.ink }}>{item ? itemTitle(item) : "Initial waiting period"}</div>
-                <div style={{ fontSize: 11, color: IMG.muted, marginTop: 1 }}>{item ? itemNote(item, result, yearName) : `${result.initialWaitingDays} days`}</div>
               </div>
+              {hasPedRows && <div style={{ padding: "9px 12px", fontSize: 13, fontWeight: 700, color: IMG.ink }}>{declaredLabel(item, yearName)}</div>}
               {columns.map((c) => {
                 const s = cellStatus(c, item, result);
                 return (
                   <div key={c.key} style={{ padding: "9px 12px" }}>
                     {pill(s.tone, s.text)}
-                    {s.note && !(show.common && !c.enhanced) && <div style={{ fontSize: 11, color: IMG.muted, marginTop: 3 }}>{s.note}</div>}
+                    {cellNote(s) && <div style={{ fontSize: 11, color: IMG.muted, marginTop: 3 }}>{cellNote(s)}</div>}
                   </div>
                 );
               })}
@@ -1713,6 +1736,23 @@ function PortingImage({
       </div>
     );
   };
+
+  // The new plan's waiting periods, shown once above the tables.
+  const summarySource = outcomes.find((o) => o.result.peds.length)?.result ?? outcomes[0].result;
+  const waitingStrip = (
+    <div style={{ padding: "16px 26px 18px", borderTop: `1px solid ${IMG.line}` }}>
+      <div style={{ fontSize: 11, fontWeight: 800, letterSpacing: 1, color: IMG.muted }}>WAITING PERIODS UNDER {(portingPlanName || "the new plan").toUpperCase()}</div>
+      <div style={{ display: "flex", flexWrap: "wrap", gap: 8, marginTop: 8 }}>
+        {waitingSummary(summarySource)
+          .split(" · ")
+          .map((part) => (
+            <span key={part} style={{ display: "inline-block", background: IMG.soft, border: `1px solid ${IMG.line}`, borderRadius: 8, padding: "5px 10px", fontSize: 12.5, fontWeight: 700, color: IMG.ink }}>
+              <span data-h2c-lift="4">{part}</span>
+            </span>
+          ))}
+      </div>
+    </div>
+  );
 
   return (
     <div className="space-y-2">
@@ -1729,13 +1769,12 @@ function PortingImage({
         <div ref={ref} style={{ width: 760, background: "#ffffff", borderRadius: 16, overflow: "hidden", fontFamily: "Manrope, sans-serif", border: `1px solid ${IMG.line}` }}>
           <div style={{ backgroundColor: IMG.navy, backgroundImage: IMG.headerGradient, padding: "20px 26px 18px", display: "flex", justifyContent: "space-between", alignItems: "flex-start", gap: 16 }}>
             <div>
-              <div style={{ fontSize: 11, fontWeight: 800, letterSpacing: 1.2, color: "#7dd3fc" }}>PORTING SUMMARY</div>
+              <div style={{ fontSize: 11, fontWeight: 800, letterSpacing: 1.2, color: "rgba(255,255,255,0.85)" }}>PORTING SUMMARY</div>
               <div style={{ fontSize: 22, fontWeight: 800, color: "#ffffff", marginTop: 4, lineHeight: 1.25 }}>
                 {currentPlanName || "Current policy"} <span style={{ color: "#7dd3fc" }}>→</span> {portingPlanName || "New plan"}
               </div>
-              <div style={{ fontSize: 13, color: "rgba(255,255,255,0.78)", marginTop: 5 }}>
-                Porting at the renewal on {portingRenewal}
-                {many ? ` · ${outcomes.length} members` : ` · ${yearsText(outcomes[0].result.completedYears)} of continuous cover`}
+              <div style={{ fontSize: 13, color: "rgba(255,255,255,0.82)", marginTop: 5 }}>
+                Holding since {holdingSince} · Renewal on {portingRenewal}
               </div>
             </div>
             <img src={DITTO_LOGO_DATA_URI} alt="ditto" style={{ height: 28, marginTop: 2 }} />
@@ -1743,14 +1782,19 @@ function PortingImage({
           {many ? (
             <>
               {memberSection(outcomes[0], { cover: true, waiting: false, header: false, years: outcomes.every((o) => o.result.completedYears === outcomes[0].result.completedYears) })}
-              {common.length > 0 && memberSection(outcomes[0], { cover: false, waiting: true, header: true, years: true, rows: common, common: true, heading: { label: "All members", note: "the same for everyone on this policy" } })}
+              {waitingStrip}
+              {common.length > 0 && memberSection(outcomes[0], { cover: false, waiting: true, header: true, years: true, rows: common, heading: { label: "All members", note: "the same for everyone on this policy" } })}
               {outcomes.map((o) => {
                 const own = rowKeysOf(o.result).filter((k) => !common.includes(k));
                 return memberSection(o, { cover: false, waiting: own.length > 0, header: true, years: true, rows: own, emptyNote: own.length ? undefined : "no pre-existing diseases, waiting periods as above" });
               })}
             </>
           ) : (
-            memberSection(outcomes[0], { cover: true, waiting: true, header: false, years: true })
+            <>
+              {memberSection(outcomes[0], { cover: true, waiting: false, header: false, years: true })}
+              {waitingStrip}
+              {memberSection(outcomes[0], { cover: false, waiting: true, header: false, years: true })}
+            </>
           )}
           <div style={{ background: IMG.soft, borderTop: `1px solid ${IMG.line}`, padding: "10px 26px", fontSize: 11, color: IMG.muted }}>
             Time already served on existing cover is recognised; waiting periods on enhanced cover start fresh. Illustration only — final terms depend on the new insurer&apos;s acceptance,
