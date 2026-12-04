@@ -3,26 +3,30 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
-// Porting Assist (rebuilt Dec 2026) — one insured individual only.
-// Simple stacked cards (existing policy → new plan → PEDs), a Calculate
-// button, then a full on-screen breakdown and a copyable customer
-// explanation. All the arithmetic lives in ../portingAssistEngine.ts.
+// Porting Assist — one insured individual, Basic / Advanced.
+//
+// Compact single-card form (current policy → porting plan → PEDs), then a
+// short result: three figures, how the new sum insured is made up, the
+// waiting periods under the new plan, a customer explanation and a
+// shareable image. Policy years come from the policy start date and the
+// NEXT renewal (src/portingPolicyYear.ts); all waiting-period arithmetic is
+// in src/portingAssistEngine.ts. Plan names come from the editable lists
+// (Manage plan lists), which never change the calculation.
 
-import { useMemo, useState, type ReactNode } from "react";
-import {
-  Plus,
-  Trash2,
-  Copy,
-  Check,
-  AlertTriangle,
-  Info,
-  RotateCcw,
-} from "lucide-react";
-import {
-  CustomSelect,
-  type CustomSelectOption,
-} from "../components/CustomSelect";
+import { useEffect, useRef, useState, type ReactNode } from "react";
+import { Plus, Trash2, Copy, Check, AlertTriangle, ChevronDown, Settings2, Pencil, EyeOff, Eye, Download, ImageIcon, X } from "lucide-react";
+import { CustomSelect, type CustomSelectOption } from "../components/CustomSelect";
+import { DateInputDMY } from "../components/DateInputDMY";
 import { PrimaryCtaButton } from "../components/PrimaryCtaButton";
+import { DITTO_LOGO_DATA_URI } from "../constants/dittoLogo";
+import {
+  loadHtml2Canvas,
+  ExportFontsNotReadyError,
+  collectFontSpecs,
+  ensureMainFontsReady,
+  waitForCloneFontsToMatch,
+  downloadImageBlob,
+} from "../utils/imageExport";
 import {
   calculatePorting,
   validatePortingInput,
@@ -32,35 +36,24 @@ import {
   DEFAULT_INITIAL_WAITING_DAYS,
   DEFAULT_SPECIFIC_ILLNESS_WAITING_YEARS,
   DEFAULT_PED_WAITING_YEARS,
-  MAX_POLICY_YEAR,
   type PortingInput,
   type PortingResult,
   type WaitingItemResult,
-  type PortionKind,
+  type CoverPortion,
 } from "../portingAssistEngine";
+import { getPolicyYearInfo, engineYearAtPorting, formatDate, todayLocal, toIso, type PolicyYearInfo } from "../portingPolicyYear";
 
 interface PortingAssistPageProps {
   theme: "light" | "dark";
 }
 
-const PLAN_OPTIONS: CustomSelectOption[] = [
-  { value: "", label: "-- Select plan --" },
-  { value: "hdfc_optima_secure", label: "HDFC ERGO Optima Secure" },
-  { value: "hdfc_optima_super_secure", label: "HDFC ERGO Optima Super Secure" },
-  { value: "hdfc_optima_secure_plus", label: "HDFC ERGO Optima Secure+" },
-  { value: "care_supreme", label: "Care Supreme" },
-  { value: "other", label: "Other (type name)" },
-];
-
-// Informational only — never changes the calculation.
-const PLAN_NOTES: Record<string, string> = {
-  hdfc_optima_secure:
-    "Waiting-period credit applies to Base Cover and the first restoration. Secure Benefit and further restorations under Unlimited Restoration may have fresh waiting periods.",
-  hdfc_optima_super_secure:
-    "Waiting-period credit applies to Base Cover and the first restoration. Secure Benefit and further restorations under Unlimited Restoration may have fresh waiting periods.",
-  hdfc_optima_secure_plus:
-    "Waiting-period credit applies to eligible ported Base Sum Insured. It does not extend to Secure Benefit or Unlimited Restoration.",
-};
+type ListType = "current" | "porting";
+interface PlanOption {
+  id: number;
+  listType: ListType;
+  name: string;
+  active: boolean;
+}
 
 interface SiChangeRow {
   id: string;
@@ -76,285 +69,858 @@ interface IllnessRow {
 interface PedRow {
   id: string;
   name: string;
-  /** "" = not chosen, "new" = first disclosed at porting, else a year number. */
+  /** "" = not chosen, "join" = from inception / joining, "new" = disclosing at porting, else a policy year. */
   declared: string;
   overrideOn: boolean;
   overrideYears: string;
   overrideReason: string;
 }
 
+const CUSTOM = "__custom";
 let idCounter = 0;
 const newId = () => `r${Date.now().toString(36)}${(idCounter++).toString(36)}`;
-
 const digitsOnly = (v: string) => v.replace(/[^\d]/g, "");
 const toNum = (v: string): number => (v.trim() === "" ? NaN : Number(v));
-const toOptNum = (v: string): number | null =>
-  v.trim() === "" ? null : Number(v);
+const toOptNum = (v: string): number | null => (v.trim() === "" ? null : Number(v));
+const newPed = (): PedRow => ({ id: newId(), name: "", declared: "", overrideOn: false, overrideYears: "", overrideReason: "" });
 
-const PORTION_COLOURS: Record<PortionKind, { light: string; dark: string }> = {
-  base: { light: "#2563eb", dark: "#3b82f6" },
-  bonus: { light: "#0d9488", dark: "#14b8a6" },
-  enhanced: { light: "#f59e0b", dark: "#f59e0b" },
-};
+const COLOURS = { existing: "#2563eb", bonus: "#0d9488", enhanced: "#f59e0b" };
 
-function SectionHead({
-  dark,
-  n,
-  title,
-  badge,
-  right,
-}: {
-  dark: boolean;
-  n: number;
-  title: string;
-  badge?: string;
-  right?: ReactNode;
-}) {
+// ─── Small layout helpers (outside the page so inputs keep focus) ───────────
+
+function Field({ dark, label, hint, children, req, className }: { dark: boolean; label: ReactNode; hint?: ReactNode; children: ReactNode; req?: boolean; className?: string }) {
   return (
-    <div
-      className={`flex flex-wrap items-center justify-between gap-3 pb-4 mb-5 border-b ${dark ? "border-white/[0.08]" : "border-stone-200"}`}
-    >
-      <h2
-        className={`text-[16px] font-extrabold ${dark ? "text-white" : "text-[#111827]"}`}
-      >
-        {n}. {title}
-      </h2>
-      {right ??
-        (badge ? (
-          <span
-            className={`text-[10px] font-black uppercase tracking-wider px-2.5 py-1 rounded-md ${dark ? "bg-blue-500/15 text-blue-300" : "bg-blue-50 text-blue-700"}`}
-          >
-            {badge}
-          </span>
-        ) : null)}
-    </div>
-  );
-}
-
-function Field({
-  dark,
-  label,
-  hint,
-  children,
-  req,
-}: {
-  dark: boolean;
-  label: ReactNode;
-  hint?: ReactNode;
-  children: ReactNode;
-  req?: boolean;
-}) {
-  return (
-    <div>
-      <label
-        className={`block text-[12px] font-bold mb-1.5 ${dark ? "text-stone-300" : "text-stone-700"}`}
-      >
+    <div className={className}>
+      <label className={`block text-[11px] font-bold mb-1 ${dark ? "text-stone-300" : "text-stone-600"}`}>
         {label}
         {req && <span className="text-red-500"> *</span>}
       </label>
       {children}
-      {hint && (
-        <p
-          className={`text-[11px] mt-1 ${dark ? "text-stone-400" : "text-stone-500"}`}
-        >
-          {hint}
-        </p>
-      )}
+      {hint && <p className={`text-[11px] mt-0.5 ${dark ? "text-stone-400" : "text-stone-500"}`}>{hint}</p>}
     </div>
   );
 }
 
+function SectionTitle({ dark, children }: { dark: boolean; children: ReactNode }) {
+  return <h2 className={`text-[12px] font-black uppercase tracking-wider mb-2.5 ${dark ? "text-stone-300" : "text-stone-600"}`}>{children}</h2>;
+}
+
+function Segmented<T extends string>({ dark, value, onChange, options }: { dark: boolean; value: T; onChange: (v: T) => void; options: { value: T; label: string }[] }) {
+  return (
+    <div className={`inline-flex p-0.5 rounded-lg border ${dark ? "bg-white/[0.03] border-white/[0.08]" : "bg-stone-100 border-stone-200"}`} role="group">
+      {options.map((o) => (
+        <button
+          key={o.value}
+          type="button"
+          aria-pressed={value === o.value}
+          onClick={() => onChange(o.value)}
+          className={`px-3 py-1.5 rounded-md text-[12px] font-bold cursor-pointer whitespace-nowrap ${
+            value === o.value ? (dark ? "bg-[#00D3F3]/15 text-[#7fe9fa]" : "bg-white text-[#1f2d3d] shadow-sm") : dark ? "text-stone-400 hover:text-stone-200" : "text-stone-500 hover:text-stone-800"
+          }`}
+        >
+          {o.label}
+        </button>
+      ))}
+    </div>
+  );
+}
+
+// ─── Page ───────────────────────────────────────────────────────────────────
+
 export function PortingAssistPage({ theme }: PortingAssistPageProps) {
   const dark = theme === "dark";
-
-  // 1. Existing policy
-  const [existingInsurer, setExistingInsurer] = useState("");
-  const [existingPlan, setExistingPlan] = useState("");
   const [mode, setMode] = useState<"basic" | "advanced">("basic");
   const advanced = mode === "advanced";
-  const [currentYear, setCurrentYear] = useState("");
-  const [joinYear, setJoinYear] = useState("1");
+
+  // Plan lists
+  const [planOptions, setPlanOptions] = useState<PlanOption[]>([]);
+  const [canEditPlans, setCanEditPlans] = useState(false);
+  const [plansReady, setPlansReady] = useState(true);
+  const [plansError, setPlansError] = useState("");
+  const [manageOpen, setManageOpen] = useState(false);
+
+  // Current policy
+  const [currentPlan, setCurrentPlan] = useState("");
+  const [currentPlanCustom, setCurrentPlanCustom] = useState("");
+  const [startDate, setStartDate] = useState("");
+  const [coveredSince, setCoveredSince] = useState<"inception" | "other">("inception");
+  const [coveredSinceYear, setCoveredSinceYear] = useState("");
   const [baseSi, setBaseSi] = useState("");
-  const [bonus, setBonus] = useState("0");
+  const [bonus, setBonus] = useState("");
+  // Advanced: sum insured history
   const [siChanged, setSiChanged] = useState(false);
-  const [year1Si, setYear1Si] = useState("");
   const [siChanges, setSiChanges] = useState<SiChangeRow[]>([]);
+
+  // Porting plan
+  const [portingPlan, setPortingPlan] = useState("");
+  const [portingPlanCustom, setPortingPlanCustom] = useState("");
+  const [newSi, setNewSi] = useState("");
+  const [wpOpen, setWpOpen] = useState(false);
+  const [initialDays, setInitialDays] = useState(String(DEFAULT_INITIAL_WAITING_DAYS));
+  const [specificYears, setSpecificYears] = useState(String(DEFAULT_SPECIFIC_ILLNESS_WAITING_YEARS));
+  const [pedYears, setPedYears] = useState(String(DEFAULT_PED_WAITING_YEARS));
   const [exSpecificYears, setExSpecificYears] = useState("");
   const [exPedYears, setExPedYears] = useState("");
-
-  // 2. New plan
-  const [planId, setPlanId] = useState("");
-  const [customPlan, setCustomPlan] = useState("");
-  const [newInsurer, setNewInsurer] = useState("");
-  const [newSi, setNewSi] = useState("");
-  const [initialDays, setInitialDays] = useState(
-    String(DEFAULT_INITIAL_WAITING_DAYS),
-  );
-  const [specificYears, setSpecificYears] = useState(
-    String(DEFAULT_SPECIFIC_ILLNESS_WAITING_YEARS),
-  );
-  const [pedYears, setPedYears] = useState(String(DEFAULT_PED_WAITING_YEARS));
   const [illnesses, setIllnesses] = useState<IllnessRow[]>([]);
 
-  // 3. PEDs
-  const [peds, setPeds] = useState<PedRow[]>([]);
+  // PEDs
+  const [hasPed, setHasPed] = useState<"no" | "yes">("no");
+  const [peds, setPeds] = useState<PedRow[]>([newPed()]);
 
   const [result, setResult] = useState<PortingResult | null>(null);
   const [resultKey, setResultKey] = useState("");
   const [errors, setErrors] = useState<string[]>([]);
-  const [copied, setCopied] = useState(false);
 
-  const yearNum = toNum(currentYear);
-  const yearValid =
-    Number.isInteger(yearNum) && yearNum >= 1 && yearNum <= MAX_POLICY_YEAR;
-  const joinNum = toNum(joinYear);
-  const joinValid =
-    Number.isInteger(joinNum) &&
-    joinNum >= 1 &&
-    (!yearValid || joinNum <= yearNum);
-  // Sum insured history is an Advanced-only input.
+  const loadPlans = async (all: boolean) => {
+    try {
+      const res = await fetch(`/api/porting-assist/plan-options${all ? "?all=1" : ""}`);
+      const body = await res.json();
+      if (!res.ok) throw new Error(body?.error || "Could not load the plan lists.");
+      setPlanOptions(body.options as PlanOption[]);
+      setCanEditPlans(!!body.canEdit);
+      setPlansReady(body.storageReady !== false);
+      setPlansError("");
+    } catch (err) {
+      setPlansError(err instanceof Error ? err.message : "Could not load the plan lists.");
+    }
+  };
+  useEffect(() => {
+    void loadPlans(false);
+  }, []);
+
+  // ─── Derived ──────────────────────────────────────────────────────────────
+  const today = todayLocal();
+  const pyRaw = startDate ? getPolicyYearInfo(startDate, today) : null;
+  const py: PolicyYearInfo | null = pyRaw && typeof pyRaw === "object" ? pyRaw : null;
+  const joinYear = coveredSince === "inception" ? 1 : toNum(coveredSinceYear);
+  const joinIsValid = Number.isInteger(joinYear) && joinYear >= 1;
+  const joinLabel = py && coveredSince === "other" ? py.commencedYears.find((y) => y.policyYear === joinYear) : undefined;
+
+  const planChoices = (list: ListType): CustomSelectOption[] => [
+    { value: "", label: "-- Select plan --" },
+    ...planOptions.filter((o) => o.listType === list && o.active).map((o) => ({ value: o.name, label: o.name })),
+    { value: CUSTOM, label: "Other (type name)" },
+  ];
+  const currentPlanName = currentPlan === CUSTOM ? currentPlanCustom.trim() : currentPlan;
+  const portingPlanName = portingPlan === CUSTOM ? portingPlanCustom.trim() : portingPlan;
+
   const useHistory = advanced && siChanged;
-
-  // Base SI as entered, or (with history) the latest amount in the history.
-  const derivedBaseSi = useMemo(() => {
+  const latestBase = (() => {
     if (!useHistory) return toNum(baseSi);
-    const rows = [
-      { year: 1, amount: toNum(year1Si) },
-      ...siChanges.map((c) => ({
-        year: toNum(c.year),
-        amount: toNum(c.amount),
-      })),
-    ].filter((r) => Number.isFinite(r.year) && Number.isFinite(r.amount));
-    rows.sort((a, b) => a.year - b.year);
-    return rows.length ? rows[rows.length - 1].amount : NaN;
-  }, [useHistory, baseSi, year1Si, siChanges]);
-
-  const bonusNum = toNum(bonus || "0");
-  const eligiblePreview =
-    Number.isFinite(derivedBaseSi) && Number.isFinite(bonusNum)
-      ? derivedBaseSi + bonusNum
-      : NaN;
-
-  const planLabel =
-    planId === "other"
-      ? customPlan.trim()
-      : (PLAN_OPTIONS.find((o) => o.value === planId && o.value)?.label ?? "");
+    const rows = [{ y: 1, a: toNum(baseSi) }, ...siChanges.map((c) => ({ y: toNum(c.year), a: toNum(c.amount) }))].filter((r) => Number.isFinite(r.y) && Number.isFinite(r.a));
+    rows.sort((a, b) => a.y - b.y);
+    return rows.length ? rows[rows.length - 1].a : NaN;
+  })();
+  const bonusNum = bonus.trim() === "" ? 0 : toNum(bonus);
+  const eligiblePreview = Number.isFinite(latestBase) ? latestBase + bonusNum : NaN;
+  const newSiNum = toNum(newSi);
+  const enhancedPreview = Number.isFinite(eligiblePreview) && Number.isFinite(newSiNum) ? Math.max(0, newSiNum - eligiblePreview) : NaN;
 
   const buildInput = (): PortingInput => ({
-    currentPolicyYear: yearNum,
-    joinedInPolicyYear: joinNum,
+    currentPolicyYear: py ? engineYearAtPorting(py) : NaN,
+    joinedInPolicyYear: joinYear,
     sumInsuredSteps: useHistory
-      ? [
-          { fromPolicyYear: 1, baseSumInsured: toNum(year1Si) },
-          ...siChanges.map((c) => ({
-            fromPolicyYear: toNum(c.year),
-            baseSumInsured: toNum(c.amount),
-          })),
-        ]
+      ? [{ fromPolicyYear: 1, baseSumInsured: toNum(baseSi) }, ...siChanges.map((c) => ({ fromPolicyYear: toNum(c.year), baseSumInsured: toNum(c.amount) }))]
       : [{ fromPolicyYear: 1, baseSumInsured: toNum(baseSi) }],
     accruedBonus: bonusNum,
-    newSumInsured: toNum(newSi),
-    newPlanWaiting: {
-      initialDays: toNum(initialDays),
-      specificIllnessYears: toNum(specificYears),
-      pedYears: toNum(pedYears),
-    },
-    existingPlanWaiting: advanced
-      ? {
-          specificIllnessYears: toOptNum(exSpecificYears),
-          pedYears: toOptNum(exPedYears),
-        }
-      : {},
-    illnesses: (advanced ? illnesses : []).map((i) => ({
-      id: i.id,
-      name: i.name,
-      waitingYears: toNum(i.years),
-      existingPlanWaitingYears: toOptNum(i.existingYears),
-    })),
-    peds: peds.map((p) => ({
+    newSumInsured: newSiNum,
+    newPlanWaiting: { initialDays: toNum(initialDays), specificIllnessYears: toNum(specificYears), pedYears: toNum(pedYears) },
+    existingPlanWaiting: advanced ? { specificIllnessYears: toOptNum(exSpecificYears), pedYears: toOptNum(exPedYears) } : {},
+    illnesses: (advanced ? illnesses : []).map((i) => ({ id: i.id, name: i.name, waitingYears: toNum(i.years), existingPlanWaitingYears: toOptNum(i.existingYears) })),
+    peds: (hasPed === "yes" ? peds : []).map((p) => ({
       id: p.id,
       name: p.name,
-      declaredInPolicyYear:
-        p.declared === "new"
-          ? null
-          : p.declared === "join"
-            ? joinNum
-            : advanced
-              ? toNum(p.declared)
-              : NaN,
-      override:
-        advanced && p.overrideOn
-          ? { creditYears: toNum(p.overrideYears), reason: p.overrideReason }
-          : null,
+      declaredInPolicyYear: p.declared === "new" ? null : p.declared === "join" ? joinYear : advanced ? toNum(p.declared) : NaN,
+      override: advanced && p.overrideOn ? { creditYears: toNum(p.overrideYears), reason: p.overrideReason } : null,
     })),
   });
 
-  const currentKey = JSON.stringify([
-    mode,
-    buildInput(),
-    planLabel,
-    existingPlan,
-    existingInsurer,
-    newInsurer,
-  ]);
+  const currentKey = JSON.stringify([mode, startDate, buildInput(), currentPlanName, portingPlanName]);
   const stale = result !== null && currentKey !== resultKey;
 
   const calculate = () => {
-    const input = buildInput();
-    const problems = validatePortingInput(input);
-    if (peds.some((p) => p.declared === ""))
-      problems.push("Choose when each PED was declared.");
-    if (
-      !advanced &&
-      peds.some(
-        (p) =>
-          p.declared !== "" && p.declared !== "join" && p.declared !== "new",
-      )
-    )
-      problems.push(
-        "A PED was declared mid-policy. Choose 'At inception / joining' or 'Disclosing now', or switch to Advanced.",
-      );
-    setErrors(problems);
-    if (problems.length) {
+    const problems: string[] = [];
+    if (!startDate) problems.push("Enter the current policy start date.");
+    else if (pyRaw === "invalid") problems.push("The policy start date is not a valid date.");
+    else if (pyRaw === "future") problems.push("The policy start date can't be in the future.");
+    if (coveredSince === "other" && !coveredSinceYear) problems.push("Choose the year this person was added to the policy.");
+    if (hasPed === "yes" && peds.some((p) => p.declared === "")) problems.push("Choose when each PED was declared.");
+    if (py) problems.push(...validatePortingInput(buildInput()).filter((e) => !e.includes("choose the policy year it was declared")));
+    const unique = [...new Set(problems)];
+    setErrors(unique);
+    if (unique.length || !py) {
       setResult(null);
       return;
     }
-    setResult(calculatePorting(input));
+    setResult(calculatePorting(buildInput()));
     setResultKey(currentKey);
-    setCopied(false);
   };
 
   const resetAll = () => {
-    setExistingInsurer("");
-    setExistingPlan("");
-    setCurrentYear("");
-    setJoinYear("1");
+    setCurrentPlan("");
+    setCurrentPlanCustom("");
+    setStartDate("");
+    setCoveredSince("inception");
+    setCoveredSinceYear("");
     setBaseSi("");
-    setBonus("0");
+    setBonus("");
     setSiChanged(false);
-    setYear1Si("");
     setSiChanges([]);
-    setExSpecificYears("");
-    setExPedYears("");
-    setPlanId("");
-    setCustomPlan("");
-    setNewInsurer("");
+    setPortingPlan("");
+    setPortingPlanCustom("");
     setNewSi("");
+    setWpOpen(false);
     setInitialDays(String(DEFAULT_INITIAL_WAITING_DAYS));
     setSpecificYears(String(DEFAULT_SPECIFIC_ILLNESS_WAITING_YEARS));
     setPedYears(String(DEFAULT_PED_WAITING_YEARS));
+    setExSpecificYears("");
+    setExPedYears("");
     setIllnesses([]);
-    setPeds([]);
+    setHasPed("no");
+    setPeds([newPed()]);
     setResult(null);
     setErrors([]);
   };
 
-  const explanation = result
-    ? buildCustomerExplanation(result, {
-        newPlanName: planLabel,
-        existingPlanName: existingPlan,
-      })
-    : "";
+  // ─── Styles ───────────────────────────────────────────────────────────────
+  const cardCls = `rounded-2xl border ${dark ? "bg-white/[0.03] border-white/[0.08]" : "bg-surface-elevated border-[var(--border-strong)] shadow-card"}`;
+  const divider = dark ? "border-white/[0.08]" : "border-stone-200";
+  const inputCls = `w-full rounded-lg border px-3 py-[7px] text-[13px] outline-none focus:border-[#117FDA] focus:ring-1 focus:ring-[#117FDA]/25 ${
+    dark ? "bg-[#102236] border-[#1e3e5c] text-[#eff6ff] placeholder:text-stone-500" : "bg-white border-stone-250 text-stone-850 placeholder:text-stone-400"
+  }`;
+  const autoCls = `w-full rounded-lg border border-dashed px-3 py-[7px] text-[13px] font-bold ${dark ? "border-[#1e3e5c] text-[#eff6ff] bg-white/[0.02]" : "border-stone-300 text-stone-850 bg-stone-50"}`;
+  const linkBtnCls = `text-[12px] font-bold cursor-pointer inline-flex items-center gap-1 ${dark ? "text-blue-300 hover:text-blue-200" : "text-blue-700 hover:text-blue-800"}`;
+  const ghostBtnCls = `rounded-lg border px-3.5 py-2 text-[13px] font-bold cursor-pointer inline-flex items-center gap-1.5 ${
+    dark ? "border-white/15 text-stone-200 hover:bg-white/5" : "border-stone-300 text-stone-700 hover:bg-stone-50"
+  }`;
+  const iconBtnCls = `p-1.5 rounded-lg cursor-pointer ${dark ? "text-red-300 hover:bg-red-500/10" : "text-red-600 hover:bg-red-50"}`;
+  const textMain = dark ? "text-white" : "text-[#111827]";
+  const textMuted = dark ? "text-stone-400" : "text-stone-500";
+
+  const amountHint = (v: string) => {
+    const n = toNum(v);
+    return Number.isFinite(n) && n > 0 ? `= ${formatInr(n)}` : undefined;
+  };
+  /** Calendar-year label for a policy year, e.g. "2025". */
+  const yearName = (policyYear: number) => py?.commencedYears.find((c) => c.policyYear === policyYear)?.label ?? `Year ${policyYear}`;
+
+  const otherYearOptions: CustomSelectOption[] = [
+    { value: "", label: py ? "-- Select year --" : "Enter start date first" },
+    ...(py ? py.commencedYears.filter((y) => y.policyYear > 1).map((y) => ({ value: String(y.policyYear), label: `${y.label} (from ${formatDate(y.start)})` })) : []),
+  ];
+  const pedDeclaredOptions: CustomSelectOption[] = [
+    { value: "", label: "-- When declared --" },
+    { value: "join", label: coveredSince === "inception" ? "At inception" : `When added${joinLabel ? ` (${joinLabel.label})` : ""}` },
+    ...(advanced && py && joinIsValid ? py.commencedYears.filter((y) => y.policyYear > joinYear).map((y) => ({ value: String(y.policyYear), label: `Mid-policy, ${y.label}` })) : []),
+    { value: "new", label: "Disclosing now, at porting" },
+  ];
+  const siYearOptions: CustomSelectOption[] = [
+    { value: "", label: py ? "-- From year --" : "Start date first" },
+    ...(py ? py.commencedYears.filter((y) => y.policyYear > 1).map((y) => ({ value: String(y.policyYear), label: `${y.label} (from ${formatDate(y.start)})` })) : []),
+  ];
+
+  const wpIsDefault =
+    initialDays === String(DEFAULT_INITIAL_WAITING_DAYS) && specificYears === String(DEFAULT_SPECIFIC_ILLNESS_WAITING_YEARS) && pedYears === String(DEFAULT_PED_WAITING_YEARS);
+  const wpSummary = `${wpIsDefault ? "defaults: " : ""}${initialDays || "–"} days · ${specificYears || "–"} yrs specific · ${pedYears || "–"} yrs PED`;
+  const yearsAtPorting = py && joinIsValid ? py.runningPolicyYear - joinYear + 1 : null;
+
+  return (
+    <>
+      <div className="flex flex-wrap items-end justify-between gap-3 pb-3 border-b border-stone-200 dark:border-stone-800">
+        <div>
+          <h1 className={`text-page-title tracking-tight flex items-center gap-2 ${textMain}`}>
+            <div className="w-8 h-0.5 flex-shrink-0" style={{ backgroundColor: dark ? "#00D3F3" : "#4673a9" }} />
+            <span>Porting Assist</span>
+          </h1>
+          <p className="text-xs mt-1 font-semibold text-content-muted">Waiting-period carry-forward for one insured person.</p>
+        </div>
+        <div className="flex flex-wrap items-center gap-2">
+          <Segmented
+            dark={dark}
+            value={mode}
+            onChange={setMode}
+            options={[
+              { value: "basic", label: "Basic" },
+              { value: "advanced", label: "Advanced" },
+            ]}
+          />
+          {canEditPlans && (
+            <button
+              type="button"
+              className={`${ghostBtnCls} !py-1.5 !text-[12px]`}
+              onClick={() => {
+                const open = !manageOpen;
+                setManageOpen(open);
+                void loadPlans(open);
+              }}
+            >
+              <Settings2 className="w-3.5 h-3.5" /> Manage plan lists
+            </button>
+          )}
+        </div>
+      </div>
+
+      <div className="space-y-4 pb-8 pt-3 max-w-5xl">
+        {advanced && (
+          <p className={`text-[12px] ${textMuted}`}>
+            Advanced adds: sum insured changes during the policy, PEDs declared mid-policy, insurer overrides, individual illnesses and existing-plan waiting periods.
+          </p>
+        )}
+        {plansError && <p className="text-[12px] text-red-500">{plansError}</p>}
+
+        {manageOpen && canEditPlans && (
+          <ManagePlanLists
+            dark={dark}
+            options={planOptions}
+            storageReady={plansReady}
+            onChanged={() => loadPlans(true)}
+            onClose={() => {
+              setManageOpen(false);
+              void loadPlans(false);
+            }}
+            inputCls={inputCls}
+            linkBtnCls={linkBtnCls}
+            cardCls={cardCls}
+          />
+        )}
+
+        <section className={`${cardCls} divide-y ${dark ? "divide-white/[0.08]" : "divide-stone-200"}`}>
+          {/* CURRENT POLICY */}
+          <div className="p-4 sm:p-5">
+            <SectionTitle dark={dark}>Current policy</SectionTitle>
+            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
+              <Field dark={dark} label="Current policy">
+                <CustomSelect value={currentPlan} onChange={setCurrentPlan} options={planChoices("current")} theme={theme} searchable />
+                {currentPlan === CUSTOM && (
+                  <input className={`${inputCls} mt-1.5`} value={currentPlanCustom} onChange={(e) => setCurrentPlanCustom(e.target.value)} placeholder="Type the plan name" />
+                )}
+              </Field>
+              <Field dark={dark} label="Policy start date" req>
+                <DateInputDMY theme={theme} value={startDate} onChange={setStartDate} max={toIso(today)} displayClassName={`${inputCls} flex items-center justify-between gap-2 cursor-pointer`} wrapperClassName="relative w-full" />
+              </Field>
+              <Field dark={dark} label="Covered under this policy">
+                <Segmented
+                  dark={dark}
+                  value={coveredSince}
+                  onChange={(v) => {
+                    setCoveredSince(v);
+                    if (v === "inception") setCoveredSinceYear("");
+                  }}
+                  options={[
+                    { value: "inception", label: "Since inception" },
+                    { value: "other", label: "Another year" },
+                  ]}
+                />
+                {coveredSince === "other" && (
+                  <div className="mt-1.5">
+                    <CustomSelect value={coveredSinceYear} onChange={setCoveredSinceYear} options={otherYearOptions} theme={theme} />
+                  </div>
+                )}
+              </Field>
+              <Field dark={dark} label={useHistory ? "Sum insured at start (₹)" : "Current policy sum insured (₹)"} req hint={amountHint(baseSi)}>
+                <input className={inputCls} inputMode="numeric" value={baseSi} onChange={(e) => setBaseSi(digitsOnly(e.target.value))} placeholder="e.g., 1000000" />
+              </Field>
+              <Field dark={dark} label="Accrued bonus (₹)" hint={amountHint(bonus) ?? "Leave blank if none."}>
+                <input className={inputCls} inputMode="numeric" value={bonus} onChange={(e) => setBonus(digitsOnly(e.target.value))} placeholder="0" />
+              </Field>
+              <Field dark={dark} label="Eligible sum insured + accrued bonus">
+                <div className={autoCls}>{Number.isFinite(eligiblePreview) && eligiblePreview > 0 ? formatInr(eligiblePreview) : "—"}</div>
+              </Field>
+            </div>
+
+            {startDate && (
+              <p className={`text-[12px] mt-2.5 ${py ? textMuted : "text-red-500"}`}>
+                {py ? (
+                  <>
+                    Now in <b className={textMain}>Policy Year {py.runningPolicyYear}</b> ({formatDate(py.runningYearStart)} – {formatDate(py.runningYearEnd)}). Porting at the renewal on{" "}
+                    <b className={textMain}>{formatDate(py.portingRenewal)}</b>:{" "}
+                    <b className={textMain}>{yearsText(yearsAtPorting ?? py.completedYearsAtPorting)} completed</b>
+                    {coveredSince === "other" && joinLabel ? ` since ${joinLabel.label}` : ""}.
+                  </>
+                ) : pyRaw === "future" ? (
+                  "The start date can't be in the future."
+                ) : (
+                  "Enter a valid date."
+                )}
+              </p>
+            )}
+
+            {advanced && (
+              <div className="mt-3">
+                <label className={`inline-flex items-center gap-2 cursor-pointer text-[12px] font-bold ${dark ? "text-blue-300" : "text-blue-700"}`}>
+                  <input
+                    type="checkbox"
+                    checked={siChanged}
+                    onChange={(e) => {
+                      setSiChanged(e.target.checked);
+                      if (e.target.checked && siChanges.length === 0) setSiChanges([{ id: newId(), year: "", amount: "" }]);
+                    }}
+                  />
+                  Sum insured changed during the policy
+                </label>
+                {siChanged && (
+                  <div className="mt-2 space-y-2 max-w-2xl">
+                    {siChanges.map((c) => (
+                      <div key={c.id} className="grid grid-cols-[1fr_1fr_auto] gap-2 items-start">
+                        <CustomSelect value={c.year} onChange={(v) => setSiChanges((rows) => rows.map((r) => (r.id === c.id ? { ...r, year: v } : r)))} options={siYearOptions} theme={theme} />
+                        <div>
+                          <input
+                            className={inputCls}
+                            inputMode="numeric"
+                            value={c.amount}
+                            placeholder="New sum insured (₹)"
+                            onChange={(e) => setSiChanges((rows) => rows.map((r) => (r.id === c.id ? { ...r, amount: digitsOnly(e.target.value) } : r)))}
+                          />
+                          {amountHint(c.amount) && <p className={`text-[11px] mt-0.5 ${textMuted}`}>{amountHint(c.amount)}</p>}
+                        </div>
+                        <button type="button" className={iconBtnCls} title="Remove" onClick={() => setSiChanges((rows) => rows.filter((r) => r.id !== c.id))}>
+                          <Trash2 className="w-4 h-4" />
+                        </button>
+                      </div>
+                    ))}
+                    <div className="flex flex-wrap items-center gap-3">
+                      <button type="button" className={linkBtnCls} onClick={() => setSiChanges((rows) => [...rows, { id: newId(), year: "", amount: "" }])}>
+                        <Plus className="w-3.5 h-3.5" /> Add change
+                      </button>
+                      <span className={`text-[11px] ${textMuted}`}>
+                        Current sum insured: {Number.isFinite(latestBase) ? formatInr(latestBase) : "—"}. An increase counts only from the year it took effect.
+                      </span>
+                    </div>
+                  </div>
+                )}
+              </div>
+            )}
+          </div>
+
+          {/* PORTING PLAN */}
+          <div className="p-4 sm:p-5">
+            <SectionTitle dark={dark}>Porting plan</SectionTitle>
+            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
+              <Field dark={dark} label="Porting plan">
+                <CustomSelect value={portingPlan} onChange={setPortingPlan} options={planChoices("porting")} theme={theme} searchable />
+                {portingPlan === CUSTOM && (
+                  <input className={`${inputCls} mt-1.5`} value={portingPlanCustom} onChange={(e) => setPortingPlanCustom(e.target.value)} placeholder="Type the plan name" />
+                )}
+              </Field>
+              <Field dark={dark} label="New sum insured (₹)" req hint={amountHint(newSi)}>
+                <input className={inputCls} inputMode="numeric" value={newSi} onChange={(e) => setNewSi(digitsOnly(e.target.value))} placeholder="e.g., 2000000" />
+              </Field>
+              <Field dark={dark} label="Enhanced cover">
+                <div className={autoCls}>{Number.isFinite(enhancedPreview) ? (enhancedPreview > 0 ? formatInr(enhancedPreview) : "None") : "—"}</div>
+              </Field>
+            </div>
+
+            <button type="button" className={`${linkBtnCls} mt-2.5 flex-wrap text-left`} onClick={() => setWpOpen((o) => !o)} aria-expanded={wpOpen}>
+              <ChevronDown className={`w-3.5 h-3.5 transition-transform ${wpOpen ? "rotate-180" : ""}`} />
+              Customise waiting periods
+              <span className={`font-semibold ${textMuted}`}>({wpSummary})</span>
+            </button>
+            {wpOpen && (
+              <div className="mt-2 space-y-2.5">
+                <div className="grid grid-cols-3 gap-3 max-w-xl">
+                  <Field dark={dark} label="Initial (days)">
+                    <input className={inputCls} inputMode="numeric" value={initialDays} onChange={(e) => setInitialDays(digitsOnly(e.target.value).slice(0, 3))} />
+                  </Field>
+                  <Field dark={dark} label="Specific disease (yrs)">
+                    <input className={inputCls} inputMode="numeric" value={specificYears} onChange={(e) => setSpecificYears(digitsOnly(e.target.value).slice(0, 2))} />
+                  </Field>
+                  <Field dark={dark} label="PED (yrs)">
+                    <input className={inputCls} inputMode="numeric" value={pedYears} onChange={(e) => setPedYears(digitsOnly(e.target.value).slice(0, 2))} />
+                  </Field>
+                </div>
+                {advanced && (
+                  <>
+                    <div className="grid grid-cols-3 gap-3 max-w-xl">
+                      <div className={`text-[11px] self-end pb-2 ${textMuted}`}>Current plan (optional, flags a longer wait)</div>
+                      <Field dark={dark} label="Specific disease (yrs)">
+                        <input className={inputCls} inputMode="numeric" value={exSpecificYears} onChange={(e) => setExSpecificYears(digitsOnly(e.target.value).slice(0, 2))} placeholder="—" />
+                      </Field>
+                      <Field dark={dark} label="PED (yrs)">
+                        <input className={inputCls} inputMode="numeric" value={exPedYears} onChange={(e) => setExPedYears(digitsOnly(e.target.value).slice(0, 2))} placeholder="—" />
+                      </Field>
+                    </div>
+                    {illnesses.map((ill) => (
+                      <div key={ill.id} className="grid grid-cols-[2fr_1fr_1fr_auto] gap-2 items-end max-w-2xl">
+                        <Field dark={dark} label="Individual illness">
+                          <input
+                            className={inputCls}
+                            value={ill.name}
+                            placeholder="e.g., Cataract"
+                            onChange={(e) => setIllnesses((rows) => rows.map((r) => (r.id === ill.id ? { ...r, name: e.target.value } : r)))}
+                          />
+                        </Field>
+                        <Field dark={dark} label="New plan (yrs)">
+                          <input
+                            className={inputCls}
+                            inputMode="numeric"
+                            value={ill.years}
+                            onChange={(e) => setIllnesses((rows) => rows.map((r) => (r.id === ill.id ? { ...r, years: digitsOnly(e.target.value).slice(0, 2) } : r)))}
+                          />
+                        </Field>
+                        <Field dark={dark} label="Current plan (yrs)">
+                          <input
+                            className={inputCls}
+                            inputMode="numeric"
+                            value={ill.existingYears}
+                            placeholder="—"
+                            onChange={(e) => setIllnesses((rows) => rows.map((r) => (r.id === ill.id ? { ...r, existingYears: digitsOnly(e.target.value).slice(0, 2) } : r)))}
+                          />
+                        </Field>
+                        <button type="button" className={`${iconBtnCls} mb-0.5`} title="Remove" onClick={() => setIllnesses((rows) => rows.filter((r) => r.id !== ill.id))}>
+                          <Trash2 className="w-4 h-4" />
+                        </button>
+                      </div>
+                    ))}
+                    <button
+                      type="button"
+                      className={linkBtnCls}
+                      onClick={() => setIllnesses((rows) => [...rows, { id: newId(), name: "", years: specificYears || String(DEFAULT_SPECIFIC_ILLNESS_WAITING_YEARS), existingYears: "" }])}
+                    >
+                      <Plus className="w-3.5 h-3.5" /> Add individual illness
+                    </button>
+                  </>
+                )}
+                {!wpIsDefault && (
+                  <div>
+                    <button
+                      type="button"
+                      className={linkBtnCls}
+                      onClick={() => {
+                        setInitialDays(String(DEFAULT_INITIAL_WAITING_DAYS));
+                        setSpecificYears(String(DEFAULT_SPECIFIC_ILLNESS_WAITING_YEARS));
+                        setPedYears(String(DEFAULT_PED_WAITING_YEARS));
+                      }}
+                    >
+                      Reset to defaults
+                    </button>
+                  </div>
+                )}
+              </div>
+            )}
+          </div>
+
+          {/* PEDs */}
+          <div className="p-4 sm:p-5">
+            <div className="flex flex-wrap items-center gap-3">
+              <span className={`text-[13px] font-bold ${textMain}`}>Does the customer have any pre-existing diseases?</span>
+              <Segmented
+                dark={dark}
+                value={hasPed}
+                onChange={setHasPed}
+                options={[
+                  { value: "no", label: "No" },
+                  { value: "yes", label: "Yes" },
+                ]}
+              />
+            </div>
+            {hasPed === "yes" && (
+              <div className="mt-3 space-y-2 max-w-3xl">
+                {peds.map((p) => (
+                  <div key={p.id} className="space-y-1.5">
+                    <div className={`grid grid-cols-1 gap-2 items-center ${advanced ? "sm:grid-cols-[1.3fr_1fr_auto_auto]" : "sm:grid-cols-[1.3fr_1fr_auto]"}`}>
+                      <input
+                        className={inputCls}
+                        value={p.name}
+                        placeholder="Condition, e.g. Diabetes"
+                        aria-label="Condition"
+                        onChange={(e) => setPeds((rows) => rows.map((r) => (r.id === p.id ? { ...r, name: e.target.value } : r)))}
+                      />
+                      <CustomSelect
+                        value={p.declared}
+                        onChange={(v) => setPeds((rows) => rows.map((r) => (r.id === p.id ? { ...r, declared: v } : r)))}
+                        options={pedDeclaredOptions}
+                        theme={theme}
+                      />
+                      {advanced && (
+                        <label className={`inline-flex items-center gap-1.5 cursor-pointer text-[12px] font-bold whitespace-nowrap ${dark ? "text-blue-300" : "text-blue-700"}`}>
+                          <input type="checkbox" checked={p.overrideOn} onChange={(e) => setPeds((rows) => rows.map((r) => (r.id === p.id ? { ...r, overrideOn: e.target.checked } : r)))} />
+                          Insurer override
+                        </label>
+                      )}
+                      <button
+                        type="button"
+                        className={`${iconBtnCls} justify-self-start`}
+                        title="Remove PED"
+                        onClick={() => setPeds((rows) => (rows.length > 1 ? rows.filter((r) => r.id !== p.id) : [newPed()]))}
+                      >
+                        <Trash2 className="w-4 h-4" />
+                      </button>
+                    </div>
+                    {advanced && p.overrideOn && (
+                      <div className="grid grid-cols-[110px_1fr] gap-2 sm:pl-4">
+                        <input
+                          className={inputCls}
+                          inputMode="numeric"
+                          value={p.overrideYears}
+                          placeholder="Years"
+                          aria-label="Years recognised by the insurer"
+                          onChange={(e) => setPeds((rows) => rows.map((r) => (r.id === p.id ? { ...r, overrideYears: digitsOnly(e.target.value).slice(0, 2) } : r)))}
+                        />
+                        <input
+                          className={inputCls}
+                          value={p.overrideReason}
+                          placeholder="Reason / reference, e.g. insurer porting decision ref."
+                          aria-label="Reason or reference"
+                          onChange={(e) => setPeds((rows) => rows.map((r) => (r.id === p.id ? { ...r, overrideReason: e.target.value } : r)))}
+                        />
+                      </div>
+                    )}
+                  </div>
+                ))}
+                <button type="button" className={linkBtnCls} onClick={() => setPeds((rows) => [...rows, newPed()])}>
+                  <Plus className="w-3.5 h-3.5" /> Add another PED
+                </button>
+              </div>
+            )}
+          </div>
+
+          <div className="p-4 sm:p-5 flex flex-wrap items-center gap-3">
+            <PrimaryCtaButton theme={theme} onClick={calculate}>
+              Calculate
+            </PrimaryCtaButton>
+            <button type="button" className={ghostBtnCls} onClick={resetAll}>
+              Reset
+            </button>
+          </div>
+        </section>
+
+        {errors.length > 0 && (
+          <div className={`rounded-xl border p-3 text-[13px] ${dark ? "bg-red-500/10 border-red-500/30 text-red-300" : "bg-red-50 border-red-200 text-red-700"}`}>
+            <p className="font-bold mb-1">Please fix the following:</p>
+            <ul className="list-disc pl-5 space-y-0.5">
+              {errors.map((e) => (
+                <li key={e}>{e}</li>
+              ))}
+            </ul>
+          </div>
+        )}
+
+        {result && py && (
+          <ResultView
+            result={result}
+            stale={stale}
+            dark={dark}
+            cardCls={cardCls}
+            divider={divider}
+            textMain={textMain}
+            textMuted={textMuted}
+            ghostBtnCls={ghostBtnCls}
+            currentPlanName={currentPlanName}
+            portingPlanName={portingPlanName}
+            yearName={yearName}
+            portingRenewal={formatDate(py.portingRenewal)}
+          />
+        )}
+      </div>
+    </>
+  );
+}
+
+// ─── Manage plan lists ─────────────────────────────────────────────────────
+
+function ManagePlanLists({
+  dark,
+  options,
+  storageReady,
+  onChanged,
+  onClose,
+  inputCls,
+  linkBtnCls,
+  cardCls,
+}: {
+  dark: boolean;
+  options: PlanOption[];
+  storageReady: boolean;
+  onChanged: () => Promise<void> | void;
+  onClose: () => void;
+  inputCls: string;
+  linkBtnCls: string;
+  cardCls: string;
+}) {
+  const [adding, setAdding] = useState<Record<ListType, string>>({ current: "", porting: "" });
+  const [editing, setEditing] = useState<{ id: number; name: string } | null>(null);
+  const [error, setError] = useState("");
+  const [busy, setBusy] = useState(false);
+  const textMuted = dark ? "text-stone-400" : "text-stone-500";
+
+  const send = async (url: string, method: "POST" | "PATCH", body: unknown) => {
+    setBusy(true);
+    setError("");
+    try {
+      const res = await fetch(url, { method, headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) throw new Error(data?.error || "Could not save.");
+      await onChanged();
+      return true;
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Could not save.");
+      return false;
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const column = (list: ListType, title: string) => {
+    const rows = options.filter((o) => o.listType === list);
+    return (
+      <div>
+        <p className={`text-[12px] font-black uppercase tracking-wider mb-2 ${textMuted}`}>{title}</p>
+        <ul className="space-y-1">
+          {rows.map((o) => (
+            <li key={o.id} className={`flex items-center gap-2 text-[13px] ${o.active ? "" : "opacity-50"}`}>
+              {editing?.id === o.id ? (
+                <>
+                  <input className={inputCls} value={editing.name} onChange={(e) => setEditing({ id: o.id, name: e.target.value })} autoFocus aria-label="Plan name" />
+                  <button
+                    type="button"
+                    className={linkBtnCls}
+                    disabled={busy}
+                    onClick={async () => {
+                      if (await send(`/api/porting-assist/plan-options/${o.id}`, "PATCH", { name: editing.name })) setEditing(null);
+                    }}
+                  >
+                    <Check className="w-3.5 h-3.5" /> Save
+                  </button>
+                  <button type="button" className={linkBtnCls} onClick={() => setEditing(null)} title="Cancel">
+                    <X className="w-3.5 h-3.5" />
+                  </button>
+                </>
+              ) : (
+                <>
+                  <span className={`flex-1 ${dark ? "text-stone-100" : "text-stone-800"}`}>
+                    {o.name}
+                    {!o.active && " (hidden)"}
+                  </span>
+                  <button type="button" className={linkBtnCls} title="Rename" disabled={busy} onClick={() => setEditing({ id: o.id, name: o.name })}>
+                    <Pencil className="w-3.5 h-3.5" />
+                  </button>
+                  <button
+                    type="button"
+                    className={linkBtnCls}
+                    title={o.active ? "Hide from the dropdown" : "Show again"}
+                    disabled={busy}
+                    onClick={() => send(`/api/porting-assist/plan-options/${o.id}`, "PATCH", { active: !o.active })}
+                  >
+                    {o.active ? <EyeOff className="w-3.5 h-3.5" /> : <Eye className="w-3.5 h-3.5" />}
+                  </button>
+                </>
+              )}
+            </li>
+          ))}
+          {rows.length === 0 && <li className={`text-[12px] ${textMuted}`}>No plans yet.</li>}
+        </ul>
+        <form
+          className="flex gap-2 mt-2"
+          onSubmit={async (e) => {
+            e.preventDefault();
+            if (!adding[list].trim()) return;
+            if (await send("/api/porting-assist/plan-options", "POST", { listType: list, name: adding[list] })) setAdding((a) => ({ ...a, [list]: "" }));
+          }}
+        >
+          <input className={inputCls} value={adding[list]} onChange={(e) => setAdding((a) => ({ ...a, [list]: e.target.value }))} placeholder="Add a plan name" aria-label={`Add to ${title}`} />
+          <button type="submit" className={linkBtnCls} disabled={busy || !adding[list].trim()}>
+            <Plus className="w-3.5 h-3.5" /> Add
+          </button>
+        </form>
+      </div>
+    );
+  };
+
+  return (
+    <section className={`${cardCls} p-4 sm:p-5`}>
+      <div className="flex items-center justify-between gap-2 mb-2">
+        <p className={`text-[13px] font-bold ${dark ? "text-white" : "text-[#111827]"}`}>Manage plan lists</p>
+        <button type="button" className={linkBtnCls} onClick={onClose}>
+          <X className="w-3.5 h-3.5" /> Close
+        </button>
+      </div>
+      {!storageReady ? (
+        <p className="text-[12px] text-amber-600">Plan lists can't be edited yet: the database update for this feature hasn't been applied on this environment.</p>
+      ) : (
+        <>
+          <p className={`text-[12px] mb-3 ${textMuted}`}>Names only. Adding a plan here doesn't add any plan-specific rules to the calculation. Hidden plans stay saved.</p>
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
+            {column("current", "Current policy list")}
+            {column("porting", "Porting plan list")}
+          </div>
+        </>
+      )}
+      {error && <p className="text-[12px] text-red-500 mt-2">{error}</p>}
+    </section>
+  );
+}
+
+// ─── Result ─────────────────────────────────────────────────────────────────
+
+interface Column {
+  key: string;
+  title: string;
+  amount: number;
+  enhanced: boolean;
+  portionKeys: string[];
+}
+
+/** Merges neighbouring portions whose waiting periods all come out the same, so the table only splits where the outcome differs. */
+function buildColumns(result: PortingResult, items: WaitingItemResult[], yearName: (y: number) => string): Column[] {
+  const signature = (key: string) =>
+    [result.initialRows.find((r) => r.portionKey === key)?.status, ...items.map((i) => i.rows.find((r) => r.portionKey === key)?.remainingYears)].join("|");
+  const cols: (Column & { sig: string; first: CoverPortion })[] = [];
+  for (const p of result.portions) {
+    const sig = signature(p.key);
+    const last = cols[cols.length - 1];
+    if (last && last.sig === sig && last.enhanced === (p.kind === "enhanced")) {
+      last.amount += p.amount;
+      last.portionKeys.push(p.key);
+    } else {
+      cols.push({ key: p.key, title: "", amount: p.amount, enhanced: p.kind === "enhanced", portionKeys: [p.key], sig, first: p });
+    }
+  }
+  const existingCount = cols.filter((c) => !c.enhanced).length;
+  for (const c of cols) {
+    if (c.enhanced) c.title = "Enhanced cover";
+    else if (existingCount > 1 && c.first.kind === "base" && c.first.effectiveFromPolicyYear && c.first.effectiveFromPolicyYear > result.joinedInPolicyYear)
+      c.title = `Cover added ${yearName(c.first.effectiveFromPolicyYear)}`;
+    else if (existingCount > 1 && c.first.kind === "bonus") c.title = "Accrued bonus";
+    else c.title = "Existing cover";
+  }
+  return cols;
+}
+
+function ResultView({
+  result,
+  stale,
+  dark,
+  cardCls,
+  divider,
+  textMain,
+  textMuted,
+  ghostBtnCls,
+  currentPlanName,
+  portingPlanName,
+  yearName,
+  portingRenewal,
+}: {
+  result: PortingResult;
+  stale: boolean;
+  dark: boolean;
+  cardCls: string;
+  divider: string;
+  textMain: string;
+  textMuted: string;
+  ghostBtnCls: string;
+  currentPlanName: string;
+  portingPlanName: string;
+  yearName: (y: number) => string;
+  portingRenewal: string;
+}) {
+  const [copied, setCopied] = useState(false);
+  const [showImage, setShowImage] = useState(false);
+  const items: WaitingItemResult[] = [result.specificGeneral, ...result.specificNamed, ...result.peds];
+  const columns = buildColumns(result, items, yearName);
+  const explanation = buildCustomerExplanation(result, { newPlanName: portingPlanName, existingPlanName: currentPlanName });
+  const flagged = [result.specificGeneral, ...result.specificNamed, ...result.peds.slice(0, 1)].filter((i) => i.longerByYears);
+  const baseParts = result.portions.filter((p) => p.kind === "base");
+  const bonusPart = result.portions.find((p) => p.kind === "bonus");
 
   const copyExplanation = async () => {
     try {
@@ -366,974 +932,55 @@ export function PortingAssistPage({ theme }: PortingAssistPageProps) {
     }
   };
 
-  // ─── styles ───────────────────────────────────────────────────────────────
-  const cardCls = `rounded-2xl border p-5 sm:p-6 ${dark ? "bg-white/[0.03] border-white/[0.08]" : "bg-surface-elevated border-[var(--border-strong)] shadow-card"}`;
-  const hintCls = `text-[11px] mt-1 ${dark ? "text-stone-400" : "text-stone-500"}`;
-  const inputCls = `w-full rounded-lg border px-3 py-2 text-[13px] outline-none focus:border-[#117FDA] focus:ring-1 focus:ring-[#117FDA]/25 ${
-    dark
-      ? "bg-[#102236] border-[#1e3e5c] text-[#eff6ff] placeholder:text-stone-500"
-      : "bg-white border-stone-250 text-stone-850 placeholder:text-stone-400"
-  }`;
-  const autoCls = `w-full rounded-lg border border-dashed px-3 py-2 text-[13px] font-bold ${
-    dark
-      ? "border-[#1e3e5c] text-[#eff6ff] bg-white/[0.02]"
-      : "border-stone-300 text-stone-850 bg-stone-50"
-  }`;
-  const linkBtnCls = `text-[12px] font-bold cursor-pointer inline-flex items-center gap-1 ${dark ? "text-blue-300 hover:text-blue-200" : "text-blue-700 hover:text-blue-800"}`;
-  const ghostBtnCls = `rounded-lg border px-4 py-2 text-[13px] font-bold cursor-pointer inline-flex items-center gap-1.5 ${
-    dark
-      ? "border-white/15 text-stone-200 hover:bg-white/5"
-      : "border-stone-300 text-stone-700 hover:bg-stone-50"
-  }`;
-  const iconBtnCls = `p-2 rounded-lg cursor-pointer ${dark ? "text-red-300 hover:bg-red-500/10" : "text-red-600 hover:bg-red-50"}`;
-  const subBoxCls = `rounded-xl border p-4 space-y-3 ${dark ? "border-white/[0.08] bg-white/[0.02]" : "border-stone-200 bg-stone-50/60"}`;
-  const textMain = dark ? "text-white" : "text-[#111827]";
-  const textMuted = dark ? "text-stone-400" : "text-stone-500";
-
-  const amountHint = (v: string, fallback: string) => {
-    const n = toNum(v);
-    return Number.isFinite(n) && n > 0 ? `= ${formatInr(n)}` : fallback;
+  const chip = (tone: "done" | "left" | "fresh" | "neutral", text: string) => {
+    const cls =
+      tone === "done"
+        ? dark ? "bg-emerald-500/15 text-emerald-300" : "bg-emerald-50 text-emerald-700"
+        : tone === "fresh"
+          ? dark ? "bg-amber-500/15 text-amber-300" : "bg-amber-50 text-amber-800"
+          : tone === "left"
+            ? dark ? "bg-blue-500/15 text-blue-300" : "bg-blue-50 text-blue-700"
+            : dark ? "bg-white/10 text-stone-200" : "bg-stone-100 text-stone-700";
+    return <span className={`inline-block rounded-md px-2 py-0.5 text-[12px] font-bold ${cls}`}>{text}</span>;
   };
 
-  const startYear = joinValid ? joinNum : 1;
-  const startLabel =
-    startYear === 1
-      ? "At inception (Year 1)"
-      : `When added to the policy (Year ${startYear})`;
-  const yearOptions: CustomSelectOption[] = [
-    { value: "", label: "-- Select --" },
-    { value: "join", label: startLabel },
-    ...(advanced && yearValid
-      ? Array.from({ length: Math.max(0, yearNum - startYear) }, (_, i) => ({
-          value: String(startYear + i + 1),
-          label: `Mid-policy, in Policy Year ${startYear + i + 1}`,
-        }))
-      : []),
-    { value: "new", label: "Disclosing now, at porting" },
-  ];
-
-  const modeBtn = (m: "basic" | "advanced", title: string) => (
-    <button
-      type="button"
-      onClick={() => setMode(m)}
-      aria-pressed={mode === m}
-      className={`flex-1 sm:flex-none px-5 py-2 rounded-lg text-[13px] font-bold cursor-pointer transition-colors ${
-        mode === m
-          ? dark
-            ? "bg-[#00D3F3]/15 text-[#7fe9fa] shadow-sm"
-            : "bg-white text-[#1f2d3d] shadow-sm"
-          : dark
-            ? "text-stone-400 hover:text-stone-200"
-            : "text-stone-500 hover:text-stone-800"
-      }`}
-    >
-      {title}
-    </button>
-  );
-
-  return (
-    <>
-      <div className="pb-3 border-b border-stone-200 dark:border-stone-800">
-        <h1
-          className={`text-page-title tracking-tight flex items-center gap-2 ${textMain}`}
-        >
-          <div
-            className="w-8 h-0.5 flex-shrink-0"
-            style={{ backgroundColor: dark ? "#00D3F3" : "#4673a9" }}
-          />
-          <span>Porting Assist</span>
-        </h1>
-        <p className="text-xs mt-1 font-semibold text-content-muted">
-          Waiting-period carry-forward calculator for one insured person.
-          Counted in whole policy years.
-        </p>
-      </div>
-
-      <div className="space-y-5 pb-8 max-w-5xl">
-        {/* MODE SWITCH */}
-        <div className="flex flex-col sm:flex-row sm:items-center gap-3 pt-1">
-          <div
-            className={`inline-flex p-1 rounded-xl border ${dark ? "bg-white/[0.03] border-white/[0.08]" : "bg-stone-100 border-stone-200"}`}
-            role="group"
-            aria-label="Calculator mode"
-          >
-            {modeBtn("basic", "Basic")}
-            {modeBtn("advanced", "Advanced")}
-          </div>
-          <p className={`text-[12px] ${textMuted}`}>
-            {advanced
-              ? "For rare cases: sum insured changed mid-policy, PEDs declared mid-policy, insurer credit overrides, individual illnesses and longer-wait checks."
-              : "For most cases: sum insured never changed, and PEDs were declared at inception / joining or are being disclosed now."}
-          </p>
-        </div>
-
-        {/* 1. EXISTING POLICY */}
-        <section className={cardCls}>
-          <SectionHead
-            dark={dark}
-            n={1}
-            title="Existing Policy Details"
-            badge="Current cover"
-          />
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-            <Field dark={dark} label="Existing insurance company">
-              <input
-                className={inputCls}
-                value={existingInsurer}
-                onChange={(e) => setExistingInsurer(e.target.value)}
-                placeholder="e.g., Star Health, Niva Bupa"
-              />
-            </Field>
-            <Field dark={dark} label="Existing policy name">
-              <input
-                className={inputCls}
-                value={existingPlan}
-                onChange={(e) => setExistingPlan(e.target.value)}
-                placeholder="e.g., Family Health Optima"
-              />
-            </Field>
-            <Field
-              dark={dark}
-              label="Current policy year"
-              req
-              hint={
-                yearValid
-                  ? `Year ${yearNum} = ${yearsText(yearNum - 1)} completed. Credit is counted from completed years only.`
-                  : "The policy year the customer is in now. Year 4 means 3 completed years."
-              }
-            >
-              <input
-                className={inputCls}
-                inputMode="numeric"
-                value={currentYear}
-                onChange={(e) =>
-                  setCurrentYear(digitsOnly(e.target.value).slice(0, 2))
-                }
-                placeholder="e.g., 4"
-              />
-            </Field>
-            <Field
-              dark={dark}
-              label="Covered under this policy since"
-              req
-              hint={
-                joinValid && joinNum > 1
-                  ? `Added to the policy in Year ${joinNum}${yearValid ? ` = ${yearsText(yearNum - joinNum)} completed for this person` : ""}.`
-                  : "Policy Year 1 unless this person was added to the policy later."
-              }
-            >
-              <div className="flex items-center gap-2">
-                <span className={`text-[13px] font-bold ${textMuted}`}>
-                  Policy Year
-                </span>
-                <input
-                  className={inputCls}
-                  inputMode="numeric"
-                  value={joinYear}
-                  onChange={(e) =>
-                    setJoinYear(digitsOnly(e.target.value).slice(0, 2))
-                  }
-                  placeholder="1"
-                />
-              </div>
-            </Field>
-          </div>
-
-          <div className="grid grid-cols-1 md:grid-cols-3 gap-4 mt-4">
-            {!siChanged ? (
-              <Field
-                dark={dark}
-                label="Current base sum insured (₹)"
-                req
-                hint={amountHint(
-                  baseSi,
-                  "Full rupee amount, e.g. 1000000 for ₹10 lakh.",
-                )}
-              >
-                <input
-                  className={inputCls}
-                  inputMode="numeric"
-                  value={baseSi}
-                  onChange={(e) => setBaseSi(digitsOnly(e.target.value))}
-                  placeholder="e.g., 1000000"
-                />
-              </Field>
-            ) : (
-              <Field
-                dark={dark}
-                label="Current base sum insured (₹)"
-                hint="Taken from the latest change below."
-              >
-                <div className={autoCls}>
-                  {Number.isFinite(derivedBaseSi)
-                    ? formatInr(derivedBaseSi)
-                    : "—"}
-                </div>
-              </Field>
-            )}
-            <Field
-              dark={dark}
-              label="Accrued cumulative bonus (₹)"
-              req
-              hint={amountHint(bonus, "Enter 0 if there is no bonus.")}
-            >
-              <input
-                className={inputCls}
-                inputMode="numeric"
-                value={bonus}
-                onChange={(e) => setBonus(digitsOnly(e.target.value))}
-                placeholder="0"
-              />
-            </Field>
-            <Field
-              dark={dark}
-              label="Eligible for continuity credit (auto)"
-              hint="Base sum insured + accrued bonus."
-            >
-              <div className={autoCls}>
-                {Number.isFinite(eligiblePreview) && eligiblePreview > 0
-                  ? formatInr(eligiblePreview)
-                  : "—"}
-              </div>
-            </Field>
-          </div>
-
-          {advanced && (
-            <>
-              {/* Sum insured history */}
-              <div className="mt-5">
-                <label
-                  className={`inline-flex items-center gap-2 cursor-pointer text-[13px] font-bold ${dark ? "text-blue-300" : "text-blue-700"}`}
-                >
-                  <input
-                    type="checkbox"
-                    checked={siChanged}
-                    onChange={(e) => {
-                      const on = e.target.checked;
-                      setSiChanged(on);
-                      if (on && !year1Si) setYear1Si(baseSi);
-                      if (on && siChanges.length === 0)
-                        setSiChanges([{ id: newId(), year: "", amount: "" }]);
-                    }}
-                  />
-                  Base sum insured changed during the policy (optional)
-                </label>
-                {siChanged && (
-                  <div className={`${subBoxCls} mt-3`}>
-                    <p className={hintCls}>
-                      An increase only earns credit from the policy year it
-                      became effective.
-                    </p>
-                    <div className="grid grid-cols-[1fr_1.4fr_auto] gap-3 items-start">
-                      <Field dark={dark} label="From policy year">
-                        <div className={autoCls}>Year 1</div>
-                      </Field>
-                      <Field
-                        dark={dark}
-                        label="Base sum insured (₹)"
-                        hint={amountHint(year1Si, "")}
-                      >
-                        <input
-                          className={inputCls}
-                          inputMode="numeric"
-                          value={year1Si}
-                          onChange={(e) =>
-                            setYear1Si(digitsOnly(e.target.value))
-                          }
-                          placeholder="At inception"
-                        />
-                      </Field>
-                      <div className="w-9" />
-                    </div>
-                    {siChanges.map((c) => (
-                      <div
-                        key={c.id}
-                        className="grid grid-cols-[1fr_1.4fr_auto] gap-3 items-start"
-                      >
-                        <Field dark={dark} label="From policy year">
-                          <input
-                            className={inputCls}
-                            inputMode="numeric"
-                            value={c.year}
-                            placeholder="e.g., 3"
-                            onChange={(e) =>
-                              setSiChanges((rows) =>
-                                rows.map((r) =>
-                                  r.id === c.id
-                                    ? {
-                                        ...r,
-                                        year: digitsOnly(e.target.value).slice(
-                                          0,
-                                          2,
-                                        ),
-                                      }
-                                    : r,
-                                ),
-                              )
-                            }
-                          />
-                        </Field>
-                        <Field
-                          dark={dark}
-                          label="Base sum insured (₹)"
-                          hint={amountHint(c.amount, "")}
-                        >
-                          <input
-                            className={inputCls}
-                            inputMode="numeric"
-                            value={c.amount}
-                            placeholder="e.g., 1500000"
-                            onChange={(e) =>
-                              setSiChanges((rows) =>
-                                rows.map((r) =>
-                                  r.id === c.id
-                                    ? {
-                                        ...r,
-                                        amount: digitsOnly(e.target.value),
-                                      }
-                                    : r,
-                                ),
-                              )
-                            }
-                          />
-                        </Field>
-                        <button
-                          type="button"
-                          className={`${iconBtnCls} mt-6`}
-                          title="Remove"
-                          onClick={() =>
-                            setSiChanges((rows) =>
-                              rows.filter((r) => r.id !== c.id),
-                            )
-                          }
-                        >
-                          <Trash2 className="w-4 h-4" />
-                        </button>
-                      </div>
-                    ))}
-                    <button
-                      type="button"
-                      className={linkBtnCls}
-                      onClick={() =>
-                        setSiChanges((rows) => [
-                          ...rows,
-                          { id: newId(), year: "", amount: "" },
-                        ])
-                      }
-                    >
-                      <Plus className="w-3.5 h-3.5" /> Add another change
-                    </button>
-                  </div>
-                )}
-              </div>
-
-              <div className={`${subBoxCls} mt-5`}>
-                <p className={`text-[12px] font-bold ${textMain}`}>
-                  Existing plan waiting periods (optional)
-                </p>
-                <p className={hintCls}>
-                  Only used to flag when the new plan's waiting period is
-                  longer.
-                </p>
-                <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                  <Field dark={dark} label="Specific illness (years)">
-                    <input
-                      className={inputCls}
-                      inputMode="numeric"
-                      value={exSpecificYears}
-                      onChange={(e) =>
-                        setExSpecificYears(
-                          digitsOnly(e.target.value).slice(0, 2),
-                        )
-                      }
-                      placeholder="e.g., 2"
-                    />
-                  </Field>
-                  <Field dark={dark} label="PED (years)">
-                    <input
-                      className={inputCls}
-                      inputMode="numeric"
-                      value={exPedYears}
-                      onChange={(e) =>
-                        setExPedYears(digitsOnly(e.target.value).slice(0, 2))
-                      }
-                      placeholder="e.g., 3"
-                    />
-                  </Field>
-                </div>
-              </div>
-            </>
-          )}
-        </section>
-
-        {/* 2. NEW PLAN */}
-        <section className={cardCls}>
-          <SectionHead
-            dark={dark}
-            n={2}
-            title="Porting Plan Details"
-            badge="Target plan"
-          />
-          <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
-            <Field dark={dark} label="Porting plan name">
-              <CustomSelect
-                value={planId}
-                onChange={setPlanId}
-                options={PLAN_OPTIONS}
-                theme={theme}
-              />
-              {planId === "other" && (
-                <input
-                  className={`${inputCls} mt-2`}
-                  value={customPlan}
-                  onChange={(e) => setCustomPlan(e.target.value)}
-                  placeholder="Type the plan name"
-                />
-              )}
-            </Field>
-            <Field dark={dark} label="New insurance company">
-              <input
-                className={inputCls}
-                value={newInsurer}
-                onChange={(e) => setNewInsurer(e.target.value)}
-                placeholder="e.g., HDFC ERGO"
-              />
-            </Field>
-            <Field
-              dark={dark}
-              label="Porting sum insured (₹)"
-              req
-              hint={amountHint(
-                newSi,
-                "Full rupee amount, e.g. 2000000 for ₹20 lakh.",
-              )}
-            >
-              <input
-                className={inputCls}
-                inputMode="numeric"
-                value={newSi}
-                onChange={(e) => setNewSi(digitsOnly(e.target.value))}
-                placeholder="e.g., 2000000"
-              />
-            </Field>
-          </div>
-          {PLAN_NOTES[planId] && (
-            <p className={`mt-3 text-[12px] flex gap-1.5 ${textMuted}`}>
-              <Info className="w-3.5 h-3.5 mt-0.5 flex-shrink-0" />
-              {PLAN_NOTES[planId]}
-            </p>
-          )}
-
-          <div className={`${subBoxCls} mt-5`}>
-            <div className="flex flex-wrap items-center justify-between gap-2">
-              <p className={`text-[12px] font-bold ${textMain}`}>
-                New plan waiting periods
-              </p>
-              <button
-                type="button"
-                className={linkBtnCls}
-                onClick={() => {
-                  setInitialDays(String(DEFAULT_INITIAL_WAITING_DAYS));
-                  setSpecificYears(
-                    String(DEFAULT_SPECIFIC_ILLNESS_WAITING_YEARS),
-                  );
-                  setPedYears(String(DEFAULT_PED_WAITING_YEARS));
-                }}
-              >
-                <RotateCcw className="w-3.5 h-3.5" /> Reset to defaults
-              </button>
-            </div>
-            <p className={hintCls}>
-              Filled with common values. Change them to match the new plan's
-              wording.
-            </p>
-            <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
-              <Field
-                dark={dark}
-                label="Initial waiting period (days)"
-                hint="Product-specific. Kept in days."
-              >
-                <input
-                  className={inputCls}
-                  inputMode="numeric"
-                  value={initialDays}
-                  onChange={(e) =>
-                    setInitialDays(digitsOnly(e.target.value).slice(0, 3))
-                  }
-                />
-              </Field>
-              <Field
-                dark={dark}
-                label="Specific illness (years)"
-                hint="General entry for listed illnesses."
-              >
-                <input
-                  className={inputCls}
-                  inputMode="numeric"
-                  value={specificYears}
-                  onChange={(e) =>
-                    setSpecificYears(digitsOnly(e.target.value).slice(0, 2))
-                  }
-                />
-              </Field>
-              <Field dark={dark} label="PED (years)">
-                <input
-                  className={inputCls}
-                  inputMode="numeric"
-                  value={pedYears}
-                  onChange={(e) =>
-                    setPedYears(digitsOnly(e.target.value).slice(0, 2))
-                  }
-                />
-              </Field>
-            </div>
-
-            {advanced && (
-              <>
-                {illnesses.length > 0 && (
-                  <div className="space-y-3 pt-2">
-                    <p className={`text-[12px] font-bold ${textMain}`}>
-                      Individual illnesses
-                    </p>
-                    {illnesses.map((ill) => (
-                      <div
-                        key={ill.id}
-                        className="grid grid-cols-1 md:grid-cols-[1.6fr_1fr_1fr_auto] gap-3 items-end"
-                      >
-                        <Field dark={dark} label="Illness / procedure">
-                          <input
-                            className={inputCls}
-                            value={ill.name}
-                            placeholder="e.g., Cataract"
-                            onChange={(e) =>
-                              setIllnesses((rows) =>
-                                rows.map((r) =>
-                                  r.id === ill.id
-                                    ? { ...r, name: e.target.value }
-                                    : r,
-                                ),
-                              )
-                            }
-                          />
-                        </Field>
-                        <Field dark={dark} label="New plan wait (years)">
-                          <input
-                            className={inputCls}
-                            inputMode="numeric"
-                            value={ill.years}
-                            onChange={(e) =>
-                              setIllnesses((rows) =>
-                                rows.map((r) =>
-                                  r.id === ill.id
-                                    ? {
-                                        ...r,
-                                        years: digitsOnly(e.target.value).slice(
-                                          0,
-                                          2,
-                                        ),
-                                      }
-                                    : r,
-                                ),
-                              )
-                            }
-                          />
-                        </Field>
-                        <Field
-                          dark={dark}
-                          label="Existing plan wait (optional)"
-                        >
-                          <input
-                            className={inputCls}
-                            inputMode="numeric"
-                            value={ill.existingYears}
-                            placeholder="years"
-                            onChange={(e) =>
-                              setIllnesses((rows) =>
-                                rows.map((r) =>
-                                  r.id === ill.id
-                                    ? {
-                                        ...r,
-                                        existingYears: digitsOnly(
-                                          e.target.value,
-                                        ).slice(0, 2),
-                                      }
-                                    : r,
-                                ),
-                              )
-                            }
-                          />
-                        </Field>
-                        <button
-                          type="button"
-                          className={iconBtnCls}
-                          title="Remove"
-                          onClick={() =>
-                            setIllnesses((rows) =>
-                              rows.filter((r) => r.id !== ill.id),
-                            )
-                          }
-                        >
-                          <Trash2 className="w-4 h-4" />
-                        </button>
-                      </div>
-                    ))}
-                  </div>
-                )}
-                <button
-                  type="button"
-                  className={linkBtnCls}
-                  onClick={() =>
-                    setIllnesses((rows) => [
-                      ...rows,
-                      {
-                        id: newId(),
-                        name: "",
-                        years:
-                          specificYears ||
-                          String(DEFAULT_SPECIFIC_ILLNESS_WAITING_YEARS),
-                        existingYears: "",
-                      },
-                    ])
-                  }
-                >
-                  <Plus className="w-3.5 h-3.5" /> Add an individual illness
-                  (optional)
-                </button>
-              </>
-            )}
-          </div>
-        </section>
-
-        {/* 3. PEDs */}
-        <section className={cardCls}>
-          <SectionHead
-            dark={dark}
-            n={3}
-            title="Pre-Existing Diseases (PEDs)"
-            right={
-              <button
-                type="button"
-                className={`${ghostBtnCls} !py-1.5 !text-[12px]`}
-                onClick={() =>
-                  setPeds((rows) => [
-                    ...rows,
-                    {
-                      id: newId(),
-                      name: "",
-                      declared: "",
-                      overrideOn: false,
-                      overrideYears: "",
-                      overrideReason: "",
-                    },
-                  ])
-                }
-              >
-                <Plus className="w-3.5 h-3.5" /> Add PED
-              </button>
-            }
-          />
-          <p className={`text-[12px] ${textMuted}`}>
-            Each PED is worked out on its own, from when it was declared. Enter
-            only the condition name, not medical history.
-          </p>
-          {peds.length === 0 && (
-            <p className={`mt-3 text-[13px] ${textMuted}`}>
-              No PEDs added. Leave empty if the customer has none.
-            </p>
-          )}
-          <div className="space-y-4 mt-4">
-            {peds.map((p, idx) => (
-              <div key={p.id} className={subBoxCls}>
-                <div className="flex items-center justify-between">
-                  <p
-                    className={`text-[12px] font-black uppercase tracking-wider ${textMuted}`}
-                  >
-                    PED {idx + 1}
-                  </p>
-                  <button
-                    type="button"
-                    className={iconBtnCls}
-                    title="Remove PED"
-                    onClick={() =>
-                      setPeds((rows) => rows.filter((r) => r.id !== p.id))
-                    }
-                  >
-                    <Trash2 className="w-4 h-4" />
-                  </button>
-                </div>
-                <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                  <Field dark={dark} label="Condition" req>
-                    <input
-                      className={inputCls}
-                      value={p.name}
-                      placeholder="e.g., Diabetes"
-                      onChange={(e) =>
-                        setPeds((rows) =>
-                          rows.map((r) =>
-                            r.id === p.id ? { ...r, name: e.target.value } : r,
-                          ),
-                        )
-                      }
-                    />
-                  </Field>
-                  <Field
-                    dark={dark}
-                    label="Declared in"
-                    req
-                    hint={
-                      yearValid
-                        ? undefined
-                        : "Enter the current policy year first."
-                    }
-                  >
-                    <CustomSelect
-                      value={p.declared}
-                      onChange={(v) =>
-                        setPeds((rows) =>
-                          rows.map((r) =>
-                            r.id === p.id ? { ...r, declared: v } : r,
-                          ),
-                        )
-                      }
-                      options={yearOptions}
-                      theme={theme}
-                    />
-                  </Field>
-                </div>
-                {advanced && (
-                  <label
-                    className={`inline-flex items-center gap-2 cursor-pointer text-[12px] font-bold ${dark ? "text-blue-300" : "text-blue-700"}`}
-                  >
-                    <input
-                      type="checkbox"
-                      checked={p.overrideOn}
-                      onChange={(e) =>
-                        setPeds((rows) =>
-                          rows.map((r) =>
-                            r.id === p.id
-                              ? { ...r, overrideOn: e.target.checked }
-                              : r,
-                          ),
-                        )
-                      }
-                    />
-                    Insurer recognises a different credit (optional override)
-                  </label>
-                )}
-                {advanced && p.overrideOn && (
-                  <div className="grid grid-cols-1 md:grid-cols-[1fr_2fr] gap-4">
-                    <Field dark={dark} label="Credit recognised (years)" req>
-                      <input
-                        className={inputCls}
-                        inputMode="numeric"
-                        value={p.overrideYears}
-                        onChange={(e) =>
-                          setPeds((rows) =>
-                            rows.map((r) =>
-                              r.id === p.id
-                                ? {
-                                    ...r,
-                                    overrideYears: digitsOnly(
-                                      e.target.value,
-                                    ).slice(0, 2),
-                                  }
-                                : r,
-                            ),
-                          )
-                        }
-                      />
-                    </Field>
-                    <Field dark={dark} label="Reason / reference" req>
-                      <input
-                        className={inputCls}
-                        value={p.overrideReason}
-                        placeholder="e.g., Insurer porting decision ref. ABC/123"
-                        onChange={(e) =>
-                          setPeds((rows) =>
-                            rows.map((r) =>
-                              r.id === p.id
-                                ? { ...r, overrideReason: e.target.value }
-                                : r,
-                            ),
-                          )
-                        }
-                      />
-                    </Field>
-                  </div>
-                )}
-              </div>
-            ))}
-          </div>
-        </section>
-
-        <div className="flex flex-wrap items-center gap-3">
-          <PrimaryCtaButton theme={theme} onClick={calculate}>
-            Calculate portability
-          </PrimaryCtaButton>
-          <button type="button" className={ghostBtnCls} onClick={resetAll}>
-            Reset form
-          </button>
-        </div>
-
-        {errors.length > 0 && (
-          <div
-            className={`rounded-xl border p-4 text-[13px] ${dark ? "bg-red-500/10 border-red-500/30 text-red-300" : "bg-red-50 border-red-200 text-red-700"}`}
-          >
-            <p className="font-bold mb-1">Please fix the following:</p>
-            <ul className="list-disc pl-5 space-y-0.5">
-              {errors.map((e) => (
-                <li key={e}>{e}</li>
-              ))}
-            </ul>
-          </div>
-        )}
-
-        {result && (
-          <ResultView
-            result={result}
-            stale={stale}
-            dark={dark}
-            cardCls={cardCls}
-            textMain={textMain}
-            textMuted={textMuted}
-            explanation={explanation}
-            copied={copied}
-            onCopy={copyExplanation}
-            ghostBtnCls={ghostBtnCls}
-          />
-        )}
-      </div>
-    </>
-  );
-}
-
-// ─── Result ─────────────────────────────────────────────────────────────────
-
-function ResultView({
-  result,
-  stale,
-  dark,
-  cardCls,
-  textMain,
-  textMuted,
-  explanation,
-  copied,
-  onCopy,
-  ghostBtnCls,
-}: {
-  result: PortingResult;
-  stale: boolean;
-  dark: boolean;
-  cardCls: string;
-  textMain: string;
-  textMuted: string;
-  explanation: string;
-  copied: boolean;
-  onCopy: () => void;
-  ghostBtnCls: string;
-}) {
-  const colour = (k: PortionKind) =>
-    dark ? PORTION_COLOURS[k].dark : PORTION_COLOURS[k].light;
   const thCls = `text-left text-[11px] font-black uppercase tracking-wider px-3 py-2 ${textMuted}`;
-  const tdCls = `px-3 py-2.5 text-[13px] align-top ${textMain}`;
-  const rowBorder = dark ? "border-white/[0.06]" : "border-stone-200";
-  const items: WaitingItemResult[] = [
-    result.specificGeneral,
-    ...result.specificNamed,
-    ...result.peds,
-  ];
-  const flagged = items.filter((i) => i.longerByYears);
+  const tdCls = `px-3 py-2 text-[13px] align-top ${textMain}`;
 
-  const chip = (remaining: number, credit: number, enhanced: boolean) => {
-    const done = remaining === 0;
-    const cls = done
-      ? dark
-        ? "bg-emerald-500/15 text-emerald-300"
-        : "bg-emerald-50 text-emerald-700"
-      : enhanced || credit === 0
-        ? dark
-          ? "bg-amber-500/15 text-amber-300"
-          : "bg-amber-50 text-amber-800"
-        : dark
-          ? "bg-blue-500/15 text-blue-300"
-          : "bg-blue-50 text-blue-700";
-    return (
-      <div>
-        <span
-          className={`inline-block rounded-md px-2 py-0.5 text-[12px] font-bold ${cls}`}
-        >
-          {done ? "Completed" : `${yearsText(remaining)} left`}
-        </span>
-        <div className={`text-[11px] mt-0.5 ${textMuted}`}>
-          {enhanced ? "Fresh – no credit" : `Credit ${yearsText(credit)}`}
-        </div>
-      </div>
-    );
-  };
-
-  const stat = (label: string, value: string, accent?: string) => (
-    <div
-      className={`rounded-xl border p-3 ${dark ? "border-white/[0.08]" : "border-stone-200"}`}
-    >
-      <div
-        className={`text-[11px] font-bold uppercase tracking-wider ${textMuted}`}
-      >
-        {label}
-      </div>
-      <div
-        className="text-[18px] font-extrabold mt-0.5"
-        style={accent ? { color: accent } : undefined}
-      >
-        <span className={accent ? "" : textMain}>{value}</span>
+  const stat = (label: string, value: string, colour?: string) => (
+    <div className={`rounded-xl border px-3 py-2.5 ${divider}`}>
+      <div className={`text-[11px] font-bold ${textMuted}`}>{label}</div>
+      <div className="text-[20px] font-extrabold leading-tight mt-0.5" style={colour ? { color: colour } : undefined}>
+        <span className={colour ? "" : textMain}>{value}</span>
       </div>
     </div>
   );
 
   return (
-    <section className={`${cardCls} space-y-6`} id="porting-result">
-      <div
-        className={`flex flex-wrap items-center justify-between gap-3 pb-4 border-b ${rowBorder}`}
-      >
-        <h2 className={`text-[16px] font-extrabold ${textMain}`}>
-          Portability Calculation
-        </h2>
-        <span className={`text-[12px] font-bold ${textMuted}`}>
-          Policy Year {result.currentPolicyYear} ·{" "}
-          {yearsText(result.completedYears)} completed
+    <section className={`${cardCls} p-4 sm:p-5 space-y-5`} id="porting-result">
+      <div className="flex flex-wrap items-baseline justify-between gap-2">
+        <h2 className={`text-[15px] font-extrabold ${textMain}`}>Result</h2>
+        <span className={`text-[12px] ${textMuted}`}>
+          {currentPlanName || "Current policy"} → {portingPlanName || "new plan"} · porting on {portingRenewal}
         </span>
       </div>
 
       {stale && (
-        <div
-          className={`rounded-lg border p-3 text-[13px] font-semibold flex gap-2 ${dark ? "bg-amber-500/10 border-amber-500/30 text-amber-300" : "bg-amber-50 border-amber-200 text-amber-800"}`}
-        >
-          <AlertTriangle className="w-4 h-4 flex-shrink-0 mt-0.5" /> Details
-          have changed since this calculation. Press Calculate again to update
-          it.
+        <div className={`rounded-lg border p-2.5 text-[13px] font-semibold flex gap-2 ${dark ? "bg-amber-500/10 border-amber-500/30 text-amber-300" : "bg-amber-50 border-amber-200 text-amber-800"}`}>
+          <AlertTriangle className="w-4 h-4 flex-shrink-0 mt-0.5" /> Details have changed. Press Calculate again to update this result.
         </div>
       )}
 
-      {/* Summary */}
-      <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
-        {stat("Eligible (SI + bonus)", formatInr(result.eligibleAmount))}
+      <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+        {stat("Eligible sum insured + accrued bonus", formatInr(result.eligibleAmount), COLOURS.existing)}
         {stat("New sum insured", formatInr(result.newSumInsured))}
-        {stat(
-          "Carries credit",
-          formatInr(result.carriedAmount),
-          colour("base"),
-        )}
-        {stat(
-          "Enhanced (fresh)",
-          formatInr(result.enhancedAmount),
-          result.enhancedAmount > 0 ? colour("enhanced") : undefined,
-        )}
+        {stat("Enhanced cover", result.enhancedAmount > 0 ? formatInr(result.enhancedAmount) : "None", result.enhancedAmount > 0 ? COLOURS.enhanced : undefined)}
       </div>
 
-      {/* Bar */}
+      {/* How the new sum insured is calculated */}
       <div>
-        <div
-          className={`flex h-9 w-full overflow-hidden rounded-lg ${dark ? "bg-white/5" : "bg-stone-100"}`}
-        >
+        <h3 className={`text-[13px] font-extrabold mb-2 ${textMain}`}>How the new sum insured is calculated</h3>
+        <div className={`flex h-8 w-full overflow-hidden rounded-lg ${dark ? "bg-white/5" : "bg-stone-100"}`}>
           {result.portions.map((p, i) => (
             <div
               key={p.key}
@@ -1341,273 +988,319 @@ function ResultView({
               className="h-full flex items-center justify-center text-[11px] font-bold text-white overflow-hidden whitespace-nowrap"
               style={{
                 width: `${(p.amount / result.newSumInsured) * 100}%`,
-                backgroundColor: colour(p.kind),
-                opacity: p.kind === "base" ? Math.max(0.55, 1 - i * 0.15) : 1,
-                borderRight:
-                  i < result.portions.length - 1
-                    ? "2px solid rgba(255,255,255,0.6)"
-                    : undefined,
+                backgroundColor: p.kind === "base" ? COLOURS.existing : p.kind === "bonus" ? COLOURS.bonus : COLOURS.enhanced,
+                opacity: p.kind === "base" ? Math.max(0.6, 1 - i * 0.18) : 1,
+                borderRight: i < result.portions.length - 1 ? "2px solid rgba(255,255,255,0.7)" : undefined,
               }}
             >
-              {p.amount / result.newSumInsured > 0.12
-                ? formatInr(p.amount)
-                : ""}
+              {p.amount / result.newSumInsured > 0.12 ? formatInr(p.amount) : ""}
             </div>
           ))}
         </div>
-        <div
-          className={`flex flex-wrap gap-x-4 gap-y-1 mt-2 text-[12px] ${textMuted}`}
-        >
-          {result.portions.map((p, i) => (
+        <div className={`flex flex-wrap items-center gap-x-2 gap-y-1 mt-2 text-[13px] ${textMain}`}>
+          {baseParts.map((p, i) => (
             <span key={p.key} className="inline-flex items-center gap-1.5">
-              <span
-                className="w-2.5 h-2.5 rounded-sm"
-                style={{
-                  backgroundColor: colour(p.kind),
-                  opacity: p.kind === "base" ? Math.max(0.55, 1 - i * 0.15) : 1,
-                }}
-              />
-              {p.label}: {formatInr(p.amount)}
+              {i > 0 && <span className={textMuted}>+</span>}
+              <span className="w-2.5 h-2.5 rounded-sm" style={{ backgroundColor: COLOURS.existing, opacity: Math.max(0.6, 1 - i * 0.18) }} />
+              <span>
+                {i === 0 ? "Base sum insured" : `Increase from ${yearName(p.effectiveFromPolicyYear ?? 1)}`} <b>{formatInr(p.amount)}</b>{" "}
+                <span className={textMuted}>({yearsText(p.completedYears)})</span>
+              </span>
             </span>
           ))}
+          {bonusPart && (
+            <span className="inline-flex items-center gap-1.5">
+              <span className={textMuted}>+</span>
+              <span className="w-2.5 h-2.5 rounded-sm" style={{ backgroundColor: COLOURS.bonus }} />
+              Accrued bonus <b>{formatInr(bonusPart.amount)}</b>
+            </span>
+          )}
+          {(baseParts.length > 1 || bonusPart) && (
+            <>
+              <span className={textMuted}>=</span>
+              <span>
+                Eligible <b>{formatInr(result.carriedAmount)}</b>
+              </span>
+            </>
+          )}
+          {result.enhancedAmount > 0 && (
+            <>
+              <span className={textMuted}>+</span>
+              <span className="inline-flex items-center gap-1.5">
+                <span className="w-2.5 h-2.5 rounded-sm" style={{ backgroundColor: COLOURS.enhanced }} />
+                Enhanced <b>{formatInr(result.enhancedAmount)}</b>
+              </span>
+            </>
+          )}
+          <span className={textMuted}>=</span>
+          <span>
+            New sum insured <b>{formatInr(result.newSumInsured)}</b>
+          </span>
         </div>
         {result.notCarriedAmount > 0 && (
-          <p className={`mt-2 text-[12px] ${textMuted}`}>
-            The new sum insured is lower than the eligible amount, so{" "}
-            {formatInr(result.notCarriedAmount)} of existing cover is not
-            carried. The oldest cover (most credit) is carried first.
+          <p className={`mt-1.5 text-[12px] ${textMuted}`}>
+            The new sum insured is lower than the eligible amount, so {formatInr(result.notCarriedAmount)} is not carried. The longest-held cover is carried first.
           </p>
         )}
       </div>
 
-      {/* Portions table */}
+      {/* Waiting periods */}
       <div>
-        <h3 className={`text-[13px] font-extrabold mb-2 ${textMain}`}>
-          How the new sum insured is made up
-        </h3>
+        <h3 className={`text-[13px] font-extrabold mb-1 ${textMain}`}>Your waiting periods under the new plan</h3>
+        <p className={`text-[12px] mb-2 ${textMuted}`}>
+          Time already served on your existing cover is recognised. {result.enhancedAmount > 0 ? "Waiting periods on the enhanced cover start fresh, subject to the new plan's terms." : ""}
+        </p>
         <div className="overflow-x-auto">
-          <table className="w-full min-w-[520px]">
+          <table className="w-full min-w-[480px]">
             <thead>
-              <tr className={`border-b ${rowBorder}`}>
-                <th className={thCls}>Portion</th>
-                <th className={thCls}>Amount</th>
-                <th className={thCls}>Effective from</th>
-                <th className={thCls}>Completed years held</th>
-              </tr>
-            </thead>
-            <tbody>
-              {result.portions.map((p) => (
-                <tr key={p.key} className={`border-b ${rowBorder}`}>
-                  <td className={tdCls}>
-                    <span className="inline-flex items-center gap-2">
-                      <span
-                        className="w-2.5 h-2.5 rounded-sm"
-                        style={{ backgroundColor: colour(p.kind) }}
-                      />
-                      {p.label}
-                    </span>
-                  </td>
-                  <td className={`${tdCls} font-bold`}>
-                    {formatInr(p.amount)}
-                  </td>
-                  <td className={tdCls}>
-                    {p.kind === "base"
-                      ? `Policy Year ${p.effectiveFromPolicyYear}`
-                      : p.kind === "bonus"
-                        ? "Same as newest base cover"
-                        : "New at porting"}
-                  </td>
-                  <td className={tdCls}>
-                    {p.kind === "enhanced"
-                      ? "0 (fresh)"
-                      : yearsText(p.completedYears)}
-                  </td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
-      </div>
-
-      {/* Waiting periods matrix */}
-      <div>
-        <h3 className={`text-[13px] font-extrabold mb-2 ${textMain}`}>
-          Waiting periods on each portion
-        </h3>
-        <div className="overflow-x-auto">
-          <table className="w-full min-w-[640px]">
-            <thead>
-              <tr className={`border-b ${rowBorder}`}>
+              <tr className={`border-b ${divider}`}>
                 <th className={thCls}>Waiting period</th>
-                {result.portions.map((p) => (
-                  <th key={p.key} className={thCls}>
-                    {p.label}
-                    <div className="normal-case font-bold tracking-normal">
-                      {formatInr(p.amount)}
-                    </div>
+                {columns.map((c) => (
+                  <th key={c.key} className={thCls}>
+                    {c.title}
+                    <span className="normal-case tracking-normal font-bold"> · {formatInr(c.amount)}</span>
                   </th>
                 ))}
               </tr>
             </thead>
             <tbody>
-              <tr className={`border-b ${rowBorder}`}>
+              <tr className={`border-b ${divider}`}>
                 <td className={tdCls}>
                   <div className="font-bold">Initial waiting period</div>
-                  <div className={`text-[11px] ${textMuted}`}>
-                    {result.initialWaitingDays} days · product-specific
-                  </div>
+                  <div className={`text-[11px] ${textMuted}`}>{result.initialWaitingDays} days · confirm with the insurer</div>
                 </td>
-                {result.initialRows.map((r) => (
-                  <td key={r.portionKey} className={tdCls}>
-                    {r.status === "prior_cover" ? (
-                      <span
-                        className={`inline-block rounded-md px-2 py-0.5 text-[12px] font-bold ${dark ? "bg-emerald-500/15 text-emerald-300" : "bg-emerald-50 text-emerald-700"}`}
-                      >
-                        Prior cover held
-                      </span>
-                    ) : r.status === "fresh" ? (
-                      <span
-                        className={`inline-block rounded-md px-2 py-0.5 text-[12px] font-bold ${dark ? "bg-amber-500/15 text-amber-300" : "bg-amber-50 text-amber-800"}`}
-                      >
-                        {result.initialWaitingDays} days fresh
-                      </span>
-                    ) : (
-                      <span
-                        className={`inline-block rounded-md px-2 py-0.5 text-[12px] font-bold ${dark ? "bg-white/10 text-stone-200" : "bg-stone-100 text-stone-700"}`}
-                      >
-                        Confirm with insurer
-                      </span>
-                    )}
-                    <div className={`text-[11px] mt-0.5 ${textMuted}`}>
-                      Confirm plan terms
-                    </div>
-                  </td>
-                ))}
+                {columns.map((c) => {
+                  const st = result.initialRows.find((r) => r.portionKey === c.portionKeys[0])?.status;
+                  return (
+                    <td key={c.key} className={tdCls}>
+                      {st === "prior_cover" ? chip("done", "Already served") : st === "fresh" ? chip("fresh", `${result.initialWaitingDays} days apply`) : chip("neutral", "Check with insurer")}
+                    </td>
+                  );
+                })}
               </tr>
               {items.map((item) => (
-                <tr key={item.key} className={`border-b ${rowBorder}`}>
+                <tr key={item.key} className={`border-b ${divider}`}>
                   <td className={tdCls}>
-                    <div className="font-bold">
-                      {item.kind === "ped" ? `PED: ${item.name}` : item.name}
-                    </div>
+                    <div className="font-bold">{item.kind === "specific_general" ? "Specific diseases" : item.name}</div>
                     <div className={`text-[11px] ${textMuted}`}>
-                      {yearsText(item.waitingYears)} in new plan
+                      {yearsText(item.waitingYears)} wait
                       {item.kind === "ped" &&
                         (item.declaredInPolicyYear == null
-                          ? " · disclosed at porting"
-                          : ` · declared Year ${item.declaredInPolicyYear} (${yearsText(item.yearsSinceDeclaration ?? 0)} since)`)}
+                          ? " · PED disclosed at porting"
+                          : item.declaredInPolicyYear === result.joinedInPolicyYear
+                            ? " · PED declared from the start"
+                            : ` · PED declared ${yearName(item.declaredInPolicyYear)}`)}
                     </div>
                     {item.override && (
-                      <div
-                        className={`text-[11px] mt-0.5 ${dark ? "text-blue-300" : "text-blue-700"}`}
-                      >
-                        Override: {yearsText(item.override.creditYears)} credit
-                        – {item.override.reason}
+                      <div className={`text-[11px] ${dark ? "text-blue-300" : "text-blue-700"}`}>
+                        Insurer recognises {yearsText(item.override.creditYears)} – {item.override.reason}
                       </div>
                     )}
-                    {item.longerByYears && (
-                      <div
-                        className={`text-[11px] mt-0.5 font-bold ${dark ? "text-amber-300" : "text-amber-700"}`}
-                      >
-                        {yearsText(item.longerByYears)} longer than existing
-                        plan
-                      </div>
-                    )}
+                    {item.longerByYears && <div className={`text-[11px] font-bold ${dark ? "text-amber-300" : "text-amber-700"}`}>{yearsText(item.longerByYears)} longer than the current plan</div>}
                   </td>
-                  {item.rows.map((r) => (
-                    <td key={r.portionKey} className={tdCls}>
-                      {chip(
-                        r.remainingYears,
-                        r.creditYears,
-                        r.portionKind === "enhanced",
-                      )}
-                    </td>
-                  ))}
+                  {columns.map((c) => {
+                    const r = item.rows.find((x) => x.portionKey === c.portionKeys[0])!;
+                    return (
+                      <td key={c.key} className={tdCls}>
+                        {r.remainingYears === 0
+                          ? chip("done", "Completed")
+                          : c.enhanced || r.creditYears === 0
+                            ? chip("fresh", `${yearsText(r.remainingYears)} apply`)
+                            : chip("left", `${yearsText(r.remainingYears)} left`)}
+                        <div className={`text-[11px] mt-0.5 ${textMuted}`}>
+                          {c.enhanced ? "Starts fresh" : r.creditYears > 0 ? `${yearsText(r.creditYears)} already served` : "Nothing served yet"}
+                        </div>
+                      </td>
+                    );
+                  })}
                 </tr>
               ))}
             </tbody>
           </table>
         </div>
-      </div>
-
-      {flagged.length > 0 && (
-        <div
-          className={`rounded-lg border p-3 text-[13px] space-y-1 ${dark ? "bg-amber-500/10 border-amber-500/30 text-amber-300" : "bg-amber-50 border-amber-200 text-amber-800"}`}
-        >
-          <p className="font-bold flex items-center gap-1.5">
-            <AlertTriangle className="w-4 h-4" /> Longer waiting period in the
-            new plan
+        {flagged.length > 0 && (
+          <p className={`mt-2 text-[12px] flex gap-1.5 ${dark ? "text-amber-300" : "text-amber-800"}`}>
+            <AlertTriangle className="w-3.5 h-3.5 flex-shrink-0 mt-0.5" />
+            The new plan has a longer waiting period for {flagged.map((i) => (i.kind === "ped" ? "PEDs" : i.kind === "specific_general" ? "specific diseases" : i.name)).join(", ")}. The extra time is
+            included above and should be explained to the customer.
           </p>
-          {flagged.map((i) => (
-            <p key={i.key}>
-              {i.kind === "ped" ? `PED: ${i.name}` : i.name}:{" "}
-              {yearsText(i.waitingYears)} in the new plan vs{" "}
-              {yearsText(i.existingPlanWaitingYears ?? 0)} in the existing plan.
-              The extra {yearsText(i.longerByYears ?? 0)} is included above and
-              must be explained to the customer. Check the insurer's porting
-              decision.
-            </p>
-          ))}
-        </div>
-      )}
-
-      {/* Notes */}
-      <div
-        className={`rounded-lg border p-3 text-[12px] space-y-1 ${dark ? "border-white/[0.08] text-stone-300" : "border-stone-200 text-stone-600"}`}
-      >
-        <p className="font-bold flex items-center gap-1.5">
-          <Info className="w-3.5 h-3.5" /> How this was worked out
-        </p>
-        <p>
-          Credit is counted in completed policy years only. Dates and today's
-          date are not used.
-        </p>
-        <p>
-          Accrued bonus counts towards the eligible amount and takes the credit
-          of the most recent base cover.
-        </p>
-        <p>
-          PED credit runs from the year each PED was declared, unless an
-          override is entered. It can never be more than the years that portion
-          of cover has been held.
-        </p>
-        <p>
-          Enhanced cover has no history, so every waiting period starts fresh on
-          it, subject to the new plan's rules.
-        </p>
-        <p>
-          The initial waiting period is product-specific and must be confirmed
-          with the new insurer. Final treatment always depends on the insurer's
-          acceptance and underwriting.
-        </p>
+        )}
       </div>
 
-      {/* Customer explanation */}
-      <div>
-        <div className="flex flex-wrap items-center justify-between gap-2 mb-2">
-          <h3 className={`text-[13px] font-extrabold ${textMain}`}>
-            Customer explanation
-          </h3>
-          <button type="button" className={ghostBtnCls} onClick={onCopy}>
-            {copied ? (
-              <Check className="w-4 h-4" />
-            ) : (
-              <Copy className="w-4 h-4" />
-            )}
-            {copied ? "Copied" : "Copy text"}
-          </button>
+      {/* Share */}
+      <div className={`pt-4 border-t ${divider} space-y-3`}>
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <h3 className={`text-[13px] font-extrabold ${textMain}`}>Share with the customer</h3>
+          <div className="flex flex-wrap gap-2">
+            <button type="button" className={ghostBtnCls} onClick={() => setShowImage((s) => !s)}>
+              <ImageIcon className="w-4 h-4" /> {showImage ? "Hide image" : "Generate image"}
+            </button>
+            <button type="button" className={ghostBtnCls} onClick={copyExplanation}>
+              {copied ? <Check className="w-4 h-4" /> : <Copy className="w-4 h-4" />}
+              {copied ? "Copied" : "Copy explanation"}
+            </button>
+          </div>
         </div>
-        <textarea
-          readOnly
-          value={explanation}
-          rows={Math.min(22, explanation.split("\n").length + 2)}
-          className={`w-full rounded-lg border px-3 py-2.5 text-[13px] leading-relaxed font-[inherit] ${
-            dark
-              ? "bg-[#102236] border-[#1e3e5c] text-[#eff6ff]"
-              : "bg-white border-stone-250 text-stone-850"
-          }`}
-        />
+        {showImage && <PortingImage result={result} currentPlanName={currentPlanName} portingPlanName={portingPlanName} ghostBtnCls={ghostBtnCls} textMuted={textMuted} />}
+        <div>
+          <p className={`text-[11px] font-bold mb-1 ${textMuted}`}>Customer explanation (draft wording – final text to be supplied)</p>
+          <textarea
+            readOnly
+            value={explanation}
+            rows={Math.min(14, explanation.split("\n").length + 1)}
+            className={`w-full rounded-lg border px-3 py-2 text-[12.5px] leading-relaxed ${dark ? "bg-[#102236] border-[#1e3e5c] text-[#eff6ff]" : "bg-white border-stone-250 text-stone-850"}`}
+          />
+        </div>
       </div>
     </section>
+  );
+}
+
+// ─── Shareable image ───────────────────────────────────────────────────────
+
+const IMG = {
+  frame: "#0d1c3f",
+  frameGradient: "linear-gradient(200deg, #0b1b3a 0%, #0d2747 38%, #0f4a5c 68%, #13897f 88%, #17a58c 100%)",
+  ink: "#0f172a",
+  muted: "#5b6577",
+  line: "#e5e9f0",
+};
+
+function PortingImage({
+  result,
+  currentPlanName,
+  portingPlanName,
+  ghostBtnCls,
+  textMuted,
+}: {
+  result: PortingResult;
+  currentPlanName: string;
+  portingPlanName: string;
+  ghostBtnCls: string;
+  textMuted: string;
+}) {
+  const ref = useRef<HTMLDivElement>(null);
+  const [status, setStatus] = useState<{ text: string; error: boolean }>({ text: "", error: false });
+  const base = result.portions.filter((p) => p.kind === "base").reduce((s, p) => s + p.amount, 0);
+  const bonus = result.portions.find((p) => p.kind === "bonus")?.amount ?? 0;
+  const max = Math.max(result.newSumInsured, result.eligibleAmount);
+  const pct = (n: number) => `${(n / max) * 100}%`;
+
+  // Same capture path (and web-font guard) as Cover Projection Assist's image export.
+  const capture = async (): Promise<Blob | null> => {
+    const target = ref.current;
+    if (!target) return null;
+    try {
+      await loadHtml2Canvas();
+    } catch {
+      setStatus({ text: "Could not load the image renderer — check your internet connection and try again.", error: true });
+      return null;
+    }
+    const html2canvas = window.html2canvas;
+    if (!html2canvas) {
+      setStatus({ text: "Could not load the image renderer.", error: true });
+      return null;
+    }
+    try {
+      const fontSpecs = collectFontSpecs(target);
+      if (!(await ensureMainFontsReady(fontSpecs))) throw new ExportFontsNotReadyError();
+      const canvas = await html2canvas(target, {
+        backgroundColor: IMG.frame,
+        scale: 3,
+        onclone: async (cloneDoc: Document) => {
+          if (!(await waitForCloneFontsToMatch(cloneDoc, fontSpecs))) throw new ExportFontsNotReadyError();
+        },
+      });
+      const blob = await new Promise<Blob | null>((resolve) => canvas.toBlob((b) => resolve(b), "image/png"));
+      if (!blob) setStatus({ text: "Could not generate the image.", error: true });
+      return blob;
+    } catch (err) {
+      setStatus({ text: err instanceof ExportFontsNotReadyError ? "The font is still loading — please try again in a moment." : "Could not generate the image.", error: true });
+      return null;
+    }
+  };
+
+  const copyImage = async () => {
+    setStatus({ text: "Generating image…", error: false });
+    const blob = await capture();
+    if (!blob) return;
+    if (navigator.clipboard && window.ClipboardItem) {
+      try {
+        await navigator.clipboard.write([new window.ClipboardItem({ "image/png": blob })]);
+        setStatus({ text: "Image copied — paste it into a chat or email.", error: false });
+        return;
+      } catch {
+        /* fall through to download */
+      }
+    }
+    downloadImageBlob(blob, "porting-summary.png");
+    setStatus({ text: "Clipboard copy isn't available here — downloaded the image instead.", error: false });
+  };
+  const download = async () => {
+    setStatus({ text: "Generating image…", error: false });
+    const blob = await capture();
+    if (!blob) return;
+    downloadImageBlob(blob, "porting-summary.png");
+    setStatus({ text: "Image downloaded.", error: false });
+  };
+
+  const row = (label: string, amount: number, colour: string, width: string, note?: string, strong?: boolean) => (
+    <div style={{ display: "grid", gridTemplateColumns: "190px 1fr 110px", alignItems: "center", gap: 14, padding: "9px 0" }}>
+      <div>
+        <div style={{ fontSize: 14, fontWeight: strong ? 800 : 700, color: IMG.ink }}>{label}</div>
+        {note && <div style={{ fontSize: 11.5, color: IMG.muted, marginTop: 1 }}>{note}</div>}
+      </div>
+      <div style={{ height: 14, background: "#eef1f6", borderRadius: 7, overflow: "hidden" }}>
+        <div style={{ width, height: "100%", background: colour, borderRadius: 7 }} />
+      </div>
+      <div style={{ textAlign: "right", fontSize: strong ? 18 : 16, fontWeight: 800, color: IMG.ink }}>{formatInr(amount)}</div>
+    </div>
+  );
+
+  return (
+    <div className="space-y-2">
+      <div className="overflow-x-auto">
+        <div
+          ref={ref}
+          style={{
+            width: 640,
+            backgroundColor: IMG.frame,
+            backgroundImage: IMG.frameGradient,
+            backgroundRepeat: "no-repeat",
+            backgroundSize: "104% 104%",
+            backgroundPosition: "center",
+            borderRadius: 16,
+            padding: "22px 22px 12px",
+            fontFamily: "Manrope, sans-serif",
+          }}
+        >
+          <div style={{ color: "#fff", fontSize: 20, fontWeight: 800 }}>Your cover when you port</div>
+          <div style={{ color: "rgba(255,255,255,0.8)", fontSize: 13, marginTop: 3, marginBottom: 14 }}>
+            {currentPlanName || "Current policy"} → {portingPlanName || "New plan"}
+          </div>
+          <div style={{ background: "#fff", borderRadius: 12, padding: "10px 18px" }}>
+            {row("Existing cover", base, COLOURS.existing, pct(base))}
+            {bonus > 0 && row("Accrued bonus", bonus, COLOURS.bonus, pct(bonus))}
+            <div style={{ borderTop: `1px solid ${IMG.line}` }} />
+            {row("Total eligible cover", result.eligibleAmount, COLOURS.existing, pct(result.eligibleAmount), "Waiting time already served carries forward", true)}
+            {row("New policy cover", result.newSumInsured, "#1f2d3d", pct(result.newSumInsured), undefined, true)}
+            {result.enhancedAmount > 0 && row("Enhanced cover", result.enhancedAmount, COLOURS.enhanced, pct(result.enhancedAmount), "Waiting periods start fresh on this part")}
+          </div>
+          <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", marginTop: 10 }}>
+            <div style={{ color: "rgba(255,255,255,0.75)", fontSize: 10.5, maxWidth: 470 }}>Illustration only. Final terms depend on the new insurer's acceptance and the plan's wording.</div>
+            <img src={DITTO_LOGO_DATA_URI} alt="ditto" style={{ height: 26 }} />
+          </div>
+        </div>
+      </div>
+      <div className="flex flex-wrap items-center gap-2">
+        <button type="button" className={ghostBtnCls} onClick={copyImage}>
+          <Copy className="w-4 h-4" /> Copy image
+        </button>
+        <button type="button" className={ghostBtnCls} onClick={download}>
+          <Download className="w-4 h-4" /> Download
+        </button>
+        {status.text && <span className={`text-[12px] ${status.error ? "text-red-500" : textMuted}`}>{status.text}</span>}
+      </div>
+    </div>
   );
 }

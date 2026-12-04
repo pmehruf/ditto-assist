@@ -248,7 +248,7 @@ describe("Porting Assist – person added to the policy later", () => {
     expect(r.portions[0].completedYears).toBe(2);
     expect(r.portions[0].label).toBe("Original sum insured (from Year 3)");
     expect(r.peds[0].rows[0].remainingYears).toBe(1);
-    expect(buildCustomerExplanation(r)).toContain("You joined your current policy in Policy Year 3");
+    expect(buildCustomerExplanation(r)).toContain("By the porting renewal you will have 2 years of continuous cover under your current policy");
   });
 
   it("an increase before joining is treated as from the join year", () => {

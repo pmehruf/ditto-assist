@@ -10,6 +10,16 @@ import { CustomSelect } from "../components/CustomSelect";
 import { PrimaryCtaButton } from "../components/PrimaryCtaButton";
 import { ClippedButton } from "../components/ClippedButton";
 import { INSURER_LOGOS } from "../constants/insurerLogos";
+import { DITTO_LOGO_DATA_URI } from "../constants/dittoLogo";
+import {
+  loadHtml2Canvas,
+  ExportFontsNotReadyError,
+  collectFontSpecs,
+  ensureMainFontsReady,
+  waitForCloneFontsToMatch,
+  svgDataUriToPngDataUri,
+  downloadImageBlob,
+} from "../utils/imageExport";
 import { isCoverAmountEligible, PLAN_COVER_ELIGIBILITY_LAKHS } from "../constants/planCoverEligibility";
 import {
   PANEL_RADIUS,
@@ -104,10 +114,6 @@ const INSURER_TABS: { key: string; label: string; matchInsurer: string }[] = [
   { key: "nb", label: "Niva Bupa", matchInsurer: "Niva Bupa" },
 ];
 
-// Ditto's brand logo, ported verbatim (base64 PNG) from the standalone
-// Coverage Projection Studio's brand-footer markup.
-const DITTO_LOGO_DATA_URI =
-  "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAKgAAAA4CAYAAABpLbP3AAAJfUlEQVR42u1dTVIbyRL+srpt0MzC7YWDliXGzQksTmA4wTAnsDgBYvkiJgKI92be0vgEiBOAT4B8AssncD0koRZeuL2Y4cfqyrdoiUFYP1WtFkJyfzuChipVfvVVVnZmipgZs47M7xefAHg6z5LC9t9/ZvaRYiYgZp6c/7r0dMkJACzoZWr2lKApUqQETZESNEWKqcKexqCtZl3rZsaMPfd5fjc1U6qgKVKkCjoJXPx3UWZ+v5C6N3mhxLu4Y/n1+hpZOBnw62Apm386rZOHCeuum6+kCvoQSfqfzAqI90Y8JkNWq3/9+fg49kBEQzYBB5P8jL4vh27AMKQAc4i5OeIv/v3TLkJaASC/4xWrt4uPMqvXf/xcHWsQYm9qH7BtDx3bsr6lBJ2F437x0dUqkXrbVU0Qrf/9x8+lLzsY24AEnlqQnyxVSH3QOcCXHScAUHq6h93o5/GJeYsmQ1Rs0kes8FKCzhVRkTxhCANVjIEJExRD1dt1PZke8T8w/Hp9bVpjB1I6ANZ+xHVPCartA/LWcHHF10mNff3Y3hrF4ZSgPzDOz+o7AG0Me4aZv0xKuZkif3rI6HNLUGMfVErpLNp2gSxVIKaXTOQAcLo7mRkfoVBx87MfNJZSOpkF6wA0nJwAQERfkx77p8f2FlmjyHkfF7T+aDQaBQsokAgdgF4QRzxgQsBMX8EkwSzH4QLpJix33qLsgLmAiJQjNjUHBBwrEe7ddeCTfhf/uSELIdk6JAqWsrn9fr9rNU9LzMKJnuMnABUM/b4KM96Peujyur3veV7Qq9C1DRWNByJ+QgyHgQ2tdY5WSjLT4ainQqbjXC5XHW/DiiIgftXmwe31UXwIK6yYXOhGEvT8rLbBhDfDQywjF3B/Kbu8PSmC+o1GkQQf6BhyKbu80p+gjU/A5APxTO2Vuwbyz2plIno98bEVb7q55XJcNWdwyZCUg0hX7idcRj6olNJpNesnTHQ0HjkBgEqtZv2DjG6jKWYIrebpVuax9YkJu0mQM9qkVCS2P0W+fQwf1Pell1mwTmBQSqGBQmbB+tBq1mVq9lnxv+0jQKyBJnWaYLfVrBWZwvVBair6kZPYOhlfNfsqqYcfNJ43S+gI1If7sRV5xNZJo9EoaBGU2D6aDDlTzAo5JydQg0lqCz7pl7Elei9E9R1g8Ou8FPOPKQqUQ2yd3L2niNs7Z3RAeOiVO2CQZFDqY84opi9Q5GUW7IO+lyShrB2mGKQU9BZol91sr5MbxSatEhFezYbLwO+Y+cl3S0b6fjMzl0c9c3nV57WkQIVV/3gfERU1P8Ax84g3SlYohx7tZMcRqGMmegd8u4lvRke17UFxMYb9N3y/vtatDiBm7vgd9ifDib29uGrv3g069/vgUNZunDjffcZBB/7v4WUePVjK5hO/72rHjMcs+Tg/qx2w/mYAAxVQe3NULLPDrRKALQPL39hJdNXTMDywt5TNl0aRE4jSwNzny0Um7CHFg70YGZGT6NDN5td1Au2u68mlbL5kZn/yfD/KHhMdwhmEE/jYdc1LgTt/U0np8PBgJlAsXTdXjGn/t/qXNewAgPjckAUTH4Ep3I7t5VF7Ezy/mTezChOBYgrX446zcNXeNbD/mpTSEUoI/ckxl8fJ3HZdT4JGJzWkuD8YCtS7cezveF7AIG0VXXxkbQgwvdI/C8YnFxOOU1o8HISwCvq247Ftt3jd3tc+5gUVhEECQJBEYwDXzVfSY/7hgARpE/TyMhyboI7nBdCPlXtCV94ZqCa4LDKlxoOBZik1S52ojZ6rqN5rPvlS6OZAJllzw+CPKS9m7CKVqKjo/i9yhD7rJ1Nzk2Lqh7z3gCfnpEVzKXQVaipuWUrQlHh6fiVNR2mFtj+Q4ASJ6EXKjIdywuvV1NM/lbsJ2F/3f7EUujuIkkzDYi6kzHgoAsr/03w0SQXVihwwSAqDG7UzqkelDj43ZCGp4qsUSagZV/Xtn1D7H02BIuCrMJggoOziuHMzebWawmBdFcfa9EzCwP7j1yj59fqavkBRRZhMkAhb45cO09a8kiSJEyb2ZYLj+YiLl+2qtpuXgP2FYO284LZCRZhMEICTWTDLHb2NTo8jD3MLe2qfzeSVZY9BPS8AkfYxv/jYLsW3f21DP++UZS6Xq4rOBA2SQKh0flbbMPc9T1+PVfM0Nc61pfbKMDYmQD3d8WN3fzZJJibCThxftFPz9sZ0Tt2E5WOzD0RHrWZDeye1mqdbSojyLGri4qVRa8PXiR/zBvmTvn8aq31OlATEJhvxyESkzEuZWQJh5YagnSyliuHKvTk/qx0MKrjvOsStZv0EEPuzemg7nheYuEDE1onfqBUT46dB3gKxKLeajVI/P3GU72hYkuMw0dH5We1g2IaUUjrnZ/UdUtYHs6R4Ouzmnd40D/P9+hqxXnFYf8aTpM7rMCZywLw2bjjpIRTNAUDrrHak04LxO+Uj8Q+xWTkgBKbjt5qnJUC8MV+9W64BKwdETr/GZb1j1U8Qr5tIFYBkxsdI9fgFExUQK3beayP7tsz7Z7XDeF3WyAPgMVGPszI3IH4/qoFtH2fNAW6FfmKux8KVKl8txCHorSy1zthh+GiEirY3SVkfYghLAUCBKPLBeYxmTkKFv/X83ONvXYclE1/kR8HClSonlGRt/LIjSvBNptjQwvCvsnFdT7LA9rTWmQl7z3JedSBBHc8LhAp/m3TGe9TgQG3PSmZ9FOngRMqmR6nYIGVLZK008ilcd7k8jRJxJuz1qxb+LpvpWc6rCg7XJ0UeJuy5z5c3l7K/7Cdl9PvAUvaXfRiUzcZVsckqG7/QGy+/y8T3WIFL24NK2fum2z3LeVUW4Wryx33vRFhZAWYIS9l8aVySkhCxLo5JKBsRPTUabyIc6L0QMWF9UFv2gQTt7tqFq3A1CdUAUBWqvXp3IoLUTBG0S9LxiBK/zXikbFiPTxqzr3KMuoIsrzDxZqJEZQ6YsHdxFa6OKsS0NRz0ku/L/Tj9laL+PXzouv37ohOHUtEjOXjHh1oEFqQCBaGzgIkssuvmd31flgG7CMYr0gnNMAdMVIVJck7/sSsAVny/VgTTa9L8MgMGSUK8suGO/cq+XyuSoq1h37g3mg94f3kV7usW4Gl/ywfQTYaw1oipwMDLu8FXYg4YXCXij0Kpyt0b2Tzjc0MWQst27q6JUCogDuUk16LbTU4odtQdF8IKv1X/+obEKjIH8YDunAwcxcVv+MCkjuM0ffg/92aML4dwuwAAAAAASUVORK5CYII=";
 
 interface CoverageProjectionStudioPageProps {
   theme: "light" | "dark";
@@ -281,170 +287,6 @@ const BRAND = {
   legendBg: "#f8f9fb",
 };
 
-declare global {
-  interface Window {
-    html2canvas?: (
-      element: HTMLElement,
-      options?: Record<string, unknown>
-    ) => Promise<HTMLCanvasElement>;
-  }
-}
-
-const HTML2CANVAS_SRC = "https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js";
-let html2canvasLoadPromise: Promise<void> | null = null;
-
-// Loads html2canvas from CDN exactly once, matching the standalone tool's
-// approach (no bundler dependency — the original just tags the script in).
-function loadHtml2Canvas(): Promise<void> {
-  if (typeof window !== "undefined" && window.html2canvas) return Promise.resolve();
-  if (html2canvasLoadPromise) return html2canvasLoadPromise;
-  html2canvasLoadPromise = new Promise((resolve, reject) => {
-    const script = document.createElement("script");
-    script.src = HTML2CANVAS_SRC;
-    script.onload = () => resolve();
-    script.onerror = () => {
-      html2canvasLoadPromise = null;
-      reject(new Error("Failed to load html2canvas"));
-    };
-    document.head.appendChild(script);
-  });
-  return html2canvasLoadPromise;
-}
-
-// ---------------------------------------------------------------------------
-// Web-font guard for the image export (root cause of the "extra spacing
-// between letters" in copied/downloaded images).
-//
-// html2canvas works in two halves:
-//   1. it copies the page into a hidden <iframe> and MEASURES where every
-//      word / letter sits using that copy's layout;
-//   2. it then PAINTS each word at those measured positions onto a canvas
-//      that belongs to the main page.
-// The hidden copy has to re-load the stylesheets and the web font (Manrope)
-// by itself, and html2canvas starts measuring without waiting for that. When
-// the font isn't in yet, the copy is laid out in the fallback font (wider),
-// while the canvas paints with the main page's Manrope (narrower) — so every
-// word / letter lands in a slot that is too wide: spaced-out capitals, gaps
-// before "%", "," and ".in". Whether it happens depends on timing and the
-// browser's cache, which is why it came and went.
-//
-// Fix: (a) make sure the main page has every export font loaded, then
-// (b) before html2canvas measures, wait until text in the hidden copy
-// measures EXACTLY the same width as on the main page, i.e. the copy really
-// is using the same font. If that doesn't happen within a few seconds the
-// export is refused with a "try again" message instead of a broken image.
-// ---------------------------------------------------------------------------
-const EXPORT_FONT_TIMEOUT_MS = 8000;
-
-class ExportFontsNotReadyError extends Error {}
-
-type FontSpecs = { specs: string[]; sample: string };
-
-function collectFontSpecs(root: HTMLElement): FontSpecs {
-  const view = root.ownerDocument.defaultView ?? window;
-  const specs = new Set<string>();
-  const nodes = [root, ...Array.from(root.querySelectorAll<HTMLElement>("*"))];
-  for (const node of nodes) {
-    const cs = view.getComputedStyle(node);
-    // Size doesn't matter for which font file is used — a fixed size keeps the set small.
-    specs.add(`${cs.fontStyle} ${cs.fontWeight} 16px ${cs.fontFamily}`);
-  }
-  // Every character the export shows, plus the alphabet, so each font subset is covered.
-  const sample = `${root.textContent || ""} ABCDEFGHIJKLMNOPQRSTUVWXYZ abcdefghijklmnopqrstuvwxyz 0123456789`;
-  return { specs: Array.from(specs), sample };
-}
-
-function measureText(doc: Document, spec: string, text: string): number {
-  const span = doc.createElement("span");
-  span.textContent = text;
-  span.style.cssText = "position:absolute;left:-99999px;top:0;visibility:hidden;white-space:pre;letter-spacing:normal;";
-  span.style.font = spec;
-  doc.body.appendChild(span);
-  const width = span.getBoundingClientRect().width;
-  span.remove();
-  return width;
-}
-
-function delay(ms: number) {
-  return new Promise((resolve) => setTimeout(resolve, ms));
-}
-
-// (a) Main page: load every font the export uses (the canvas paints with these).
-async function ensureMainFontsReady({ specs, sample }: FontSpecs): Promise<boolean> {
-  const fonts = document.fonts;
-  if (!fonts) return true;
-  const loadAll = Promise.all(specs.map((spec) => fonts.load(spec, sample).catch(() => []))).then(() => fonts.ready);
-  await Promise.race([loadAll, delay(EXPORT_FONT_TIMEOUT_MS)]);
-  return specs.every((spec) => {
-    try {
-      return fonts.check(spec, sample);
-    } catch {
-      return true; // unparseable spec — nothing we can wait for
-    }
-  });
-}
-
-// (b) Hidden copy: wait until its text measures the same as the main page's.
-async function waitForCloneFontsToMatch(cloneDoc: Document, { specs, sample }: FontSpecs): Promise<boolean> {
-  const expected = specs.map((spec) => measureText(document, spec, sample));
-  const deadline = Date.now() + EXPORT_FONT_TIMEOUT_MS;
-  for (;;) {
-    // Ask the copy to start loading the fonts (a no-op once they're in).
-    if (cloneDoc.fonts) {
-      await Promise.race([
-        Promise.all(specs.map((spec) => cloneDoc.fonts.load(spec, sample).catch(() => []))).then(() => cloneDoc.fonts.ready),
-        delay(500),
-      ]);
-    }
-    const matches = specs.every((spec, i) => Math.abs(measureText(cloneDoc, spec, sample) - expected[i]) < 0.5);
-    if (matches) return true;
-    if (Date.now() > deadline) return false;
-    await delay(100);
-  }
-}
-
-// html2canvas cannot reliably rasterize <img> elements whose src is an
-// inline SVG data URI (a general html2canvas limitation affecting every
-// insurer logo). We pre-rasterize the SVG to a PNG data URI using the
-// browser's own SVG rendering, swap it in just before capture, then restore
-// the original SVG src afterward — ported verbatim from the standalone tool.
-function svgDataUriToPngDataUri(svgDataUri: string, cssWidth: number, cssHeight: number): Promise<string> {
-  return new Promise((resolve, reject) => {
-    const img = new Image();
-    img.onload = () => {
-      const scale = 4;
-      const w = Math.max(1, Math.round((cssWidth || img.naturalWidth || 100) * scale));
-      const h = Math.max(1, Math.round((cssHeight || img.naturalHeight || 100) * scale));
-      const canvas = document.createElement("canvas");
-      canvas.width = w;
-      canvas.height = h;
-      const ctx = canvas.getContext("2d");
-      if (!ctx) {
-        reject(new Error("no 2d context"));
-        return;
-      }
-      ctx.drawImage(img, 0, 0, w, h);
-      try {
-        resolve(canvas.toDataURL("image/png"));
-      } catch (err) {
-        reject(err);
-      }
-    };
-    img.onerror = () => reject(new Error("failed to load svg"));
-    img.src = svgDataUri;
-  });
-}
-
-function downloadImageBlob(blob: Blob) {
-  const url = URL.createObjectURL(blob);
-  const a = document.createElement("a");
-  a.href = url;
-  a.download = "bonus-restoration-table.png";
-  document.body.appendChild(a);
-  a.click();
-  document.body.removeChild(a);
-  URL.revokeObjectURL(url);
-}
 
 /**
  * Coverage Projection Studio — illustrates Base Cover, Bonus, Restoration and

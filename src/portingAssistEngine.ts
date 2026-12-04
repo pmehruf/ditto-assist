@@ -16,7 +16,7 @@
 //     effective: the original base sum insured (from Year 1) plus each later
 //     increase (from the year it became effective). A decrease gives up the
 //     most recently added money first.
-//  2. Accrued cumulative bonus also counts towards the amount eligible for
+//  2. Accrued bonus (cumulative, no-claim or any other bonus) also counts towards the amount eligible for
 //     continuity credit. It carries the credit of the NEWEST base portion
 //     (the conservative choice: it can never overstate the credit).
 //  3. Eligible amount = existing base sum insured + accrued bonus. Anything
@@ -256,8 +256,8 @@ export function validatePortingInput(input: PortingInput): string[] {
     }
     if (ped.override) {
       if (!isWhole(ped.override.creditYears) || ped.override.creditYears < 0 || ped.override.creditYears > MAX_POLICY_YEAR)
-        errors.push(`${name}: override credit must be a whole number of years.`);
-      if (!ped.override.reason.trim()) errors.push(`${name}: give a reason or reference for the credit override.`);
+        errors.push(`${name}: years recognised by the insurer must be a whole number.`);
+      if (!ped.override.reason.trim()) errors.push(`${name}: give a reason or reference for the insurer override.`);
     }
   });
 
@@ -354,7 +354,7 @@ export function calculatePorting(input: PortingInput): PortingResult {
     existing.push({
       key: "bonus",
       kind: "bonus",
-      label: "Accrued cumulative bonus",
+      label: "Accrued bonus",
       amount: input.accruedBonus,
       effectiveFromPolicyYear: null,
       completedYears: newestHeld,
@@ -495,22 +495,20 @@ export function buildCustomerExplanation(result: PortingResult, opts: { newPlanN
   lines.push(`Porting summary${opts.newPlanName?.trim() ? ` – ${opts.newPlanName.trim()}` : ""}`);
   lines.push("");
   lines.push(
-    result.joinedInPolicyYear > 1
-      ? `You joined your current policy in Policy Year ${result.joinedInPolicyYear} and it is now in Policy Year ${result.currentPolicyYear}, so you have ${yearsText(result.completedYears)} of continuous cover that can count towards waiting periods.`
-      : `You are in Policy Year ${result.currentPolicyYear} of your current policy, so you have ${yearsText(result.completedYears)} of continuous cover that can count towards waiting periods.`,
+    `By the porting renewal you will have ${yearsText(result.completedYears)} of continuous cover${result.joinedInPolicyYear > 1 ? " under your current policy" : ""}, which counts towards your waiting periods.`,
   );
   const bonusPart = result.accruedBonus > 0 ? ` (${formatInr(result.currentBaseSumInsured)} sum insured + ${formatInr(result.accruedBonus)} accrued bonus)` : "";
-  lines.push(`Cover that keeps its waiting-period credit: up to ${formatInr(result.eligibleAmount)}${bonusPart}.`);
+  lines.push(`Cover that keeps the waiting time already served: up to ${formatInr(result.eligibleAmount)}${bonusPart}.`);
   if (result.enhancedAmount > 0) {
     lines.push(
-      `Your new sum insured is ${formatInr(result.newSumInsured)}. Of this, ${formatInr(result.carriedAmount)} carries your existing credit and the extra ${formatInr(result.enhancedAmount)} is new (enhanced) cover, where all waiting periods start fresh.`,
+      `Your new sum insured is ${formatInr(result.newSumInsured)}. Of this, ${formatInr(result.carriedAmount)} keeps the waiting time already served and the extra ${formatInr(result.enhancedAmount)} is new (enhanced) cover, where all waiting periods start fresh.`,
     );
   } else if (result.notCarriedAmount > 0) {
     lines.push(
-      `Your new sum insured is ${formatInr(result.newSumInsured)}, which is lower than your eligible cover, so the whole ${formatInr(result.newSumInsured)} carries your existing credit.`,
+      `Your new sum insured is ${formatInr(result.newSumInsured)}, which is lower than your eligible cover, so the whole ${formatInr(result.newSumInsured)} keeps the waiting time already served.`,
     );
   } else {
-    lines.push(`Your new sum insured is ${formatInr(result.newSumInsured)}, and all of it carries your existing credit.`);
+    lines.push(`Your new sum insured is ${formatInr(result.newSumInsured)}, and all of it keeps the waiting time already served.`);
   }
   lines.push("");
   lines.push("Waiting periods under " + plan + ":");
