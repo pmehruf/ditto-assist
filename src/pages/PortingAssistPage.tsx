@@ -1121,6 +1121,7 @@ function MemberResult({
   showYears = true,
   rows,
   heading,
+  pedTitle = true,
   dark,
   divider,
   textMain,
@@ -1137,6 +1138,8 @@ function MemberResult({
   rows?: string[];
   /** Replaces the member name line, e.g. for the "All members" table. */
   heading?: { label: string; note: string };
+  /** Show the "Pre-existing diseases · waiting period" title (off when a shared title sits above all members). */
+  pedTitle?: boolean;
   dark: boolean;
   divider: string;
   textMain: string;
@@ -1323,9 +1326,11 @@ function MemberResult({
         {generalRows.length > 0 && renderTable(generalRows, false)}
         {pedItems.length > 0 && (
           <div className={generalRows.length ? "mt-4" : ""}>
-            <h5 className={`text-[13px] font-extrabold mb-1 ${textMain}`}>
-              Pre-existing diseases <span className={`font-bold ${textMuted}`}>· waiting period {yearsText(pedItems[0].waitingYears)}</span>
-            </h5>
+            {pedTitle && (
+              <h5 className={`text-[13px] font-extrabold mb-1 ${textMain}`}>
+                Pre-existing diseases <span className={`font-bold ${textMuted}`}>· waiting period {yearsText(pedItems[0].waitingYears)}</span>
+              </h5>
+            )}
             {renderTable(pedItems, true)}
           </div>
         )}
@@ -1374,6 +1379,8 @@ function ResultView({
   const [copied, setCopied] = useState(false);
   const many = outcomes.length > 1;
   const common = commonRowKeys(outcomes, yearName);
+  /** First PED across members: its waiting period goes in one shared title above the member tables. */
+  const pedSource = outcomes.length > 1 ? outcomes.flatMap((o) => o.result.peds)[0] : undefined;
   const sameYears = outcomes.every((o) => o.result.completedYears === outcomes[0].result.completedYears);
   const explanation = buildCombinedExplanation(outcomes, { newPlanName: portingPlanName, existingPlanName: currentPlanName });
 
@@ -1439,12 +1446,17 @@ function ResultView({
               yearName={yearName}
             />
           )}
+          {pedSource && (
+            <h3 className={`text-[13px] font-extrabold ${textMain}`}>
+              Pre-existing diseases <span className={`font-bold ${textMuted}`}>· waiting period {yearsText(pedSource.waitingYears)}</span>
+            </h3>
+          )}
           {outcomes.map((o) => {
             const own = rowKeysOf(o.result).filter((k) => !common.includes(k));
             return (
               <div key={o.id}>
                 {own.length ? (
-                  <MemberResult outcome={o} showHeader part="waiting" rows={own} dark={dark} divider={divider} textMain={textMain} textMuted={textMuted} yearName={yearName} />
+                  <MemberResult outcome={o} showHeader part="waiting" rows={own} pedTitle={false} dark={dark} divider={divider} textMain={textMain} textMuted={textMuted} yearName={yearName} />
                 ) : (
                   <p className={`text-[13px] ${textMain}`}>
                     <b>{o.label}</b>{" "}
@@ -1537,6 +1549,8 @@ function PortingImage({
   const [status, setStatus] = useState<{ text: string; error: boolean }>({ text: "", error: false });
   const many = outcomes.length > 1;
   const common = commonRowKeys(outcomes, yearName);
+  /** First PED across members: its waiting period goes in one shared title above the member tables. */
+  const pedSource = outcomes.length > 1 ? outcomes.flatMap((o) => o.result.peds)[0] : undefined;
 
   // Same capture path (and web-font guard) as Cover Projection Assist's image export.
   const capture = async (): Promise<Blob | null> => {
@@ -1611,7 +1625,7 @@ function PortingImage({
 
   const memberSection = (
     o: MemberOutcome,
-    show: { cover: boolean; waiting: boolean; header: boolean; years: boolean; rows?: string[]; heading?: { label: string; note: string }; emptyNote?: string },
+    show: { cover: boolean; waiting: boolean; header: boolean; years: boolean; rows?: string[]; heading?: { label: string; note: string }; emptyNote?: string; grouped?: boolean },
   ) => {
     const { result } = o;
     const allItems: WaitingItemResult[] = [result.specificGeneral, ...result.specificNamed, ...result.peds];
@@ -1674,7 +1688,7 @@ function PortingImage({
     );
 
     return (
-      <div key={`${o.id}-${show.cover ? "c" : ""}${show.waiting ? "w" : ""}${show.heading ? "h" : ""}`} style={{ padding: show.cover ? "18px 26px 20px" : "16px 26px 18px", borderTop: `1px solid ${IMG.line}` }}>
+      <div key={`${o.id}-${show.cover ? "c" : ""}${show.waiting ? "w" : ""}${show.heading ? "h" : ""}`} style={{ padding: show.cover ? "18px 26px 20px" : show.grouped ? "6px 26px 14px" : "16px 26px 18px", borderTop: show.grouped ? undefined : `1px solid ${IMG.line}` }}>
         {show.header && (
           <div style={{ display: "flex", alignItems: "baseline", gap: 8, marginBottom: 12 }}>
             <span style={{ fontSize: 16, fontWeight: 800, color: IMG.ink }}>{show.heading ? show.heading.label : o.label}</span>
@@ -1734,9 +1748,11 @@ function PortingImage({
         )}
         {show.waiting && pedItems.length > 0 && (
           <div style={{ marginTop: show.cover || generalRows.length > 0 ? 16 : 0 }}>
-            <div style={{ fontSize: 13.5, fontWeight: 800, color: IMG.ink, marginBottom: 8 }}>
-              Pre-existing diseases <span style={{ fontWeight: 600, color: IMG.muted }}>· waiting period {yearsText(pedItems[0].waitingYears)}</span>
-            </div>
+            {!show.grouped && (
+              <div style={{ fontSize: 13.5, fontWeight: 800, color: IMG.ink, marginBottom: 8 }}>
+                Pre-existing diseases <span style={{ fontWeight: 600, color: IMG.muted }}>· waiting period {yearsText(pedItems[0].waitingYears)}</span>
+              </div>
+            )}
             {renderTable(pedItems, true)}
           </div>
         )}
@@ -1773,9 +1789,14 @@ function PortingImage({
             <>
               {memberSection(outcomes[0], { cover: true, waiting: false, header: false, years: outcomes.every((o) => o.result.completedYears === outcomes[0].result.completedYears) })}
               {common.length > 0 && memberSection(outcomes[0], { cover: false, waiting: true, header: true, years: true, rows: common, heading: { label: "All members", note: "the same for everyone on this policy" } })}
+              {pedSource && (
+                <div style={{ padding: "16px 26px 4px", borderTop: `1px solid ${IMG.line}`, fontSize: 16, fontWeight: 800, color: IMG.ink }}>
+                  Pre-existing diseases <span style={{ fontSize: 13, fontWeight: 600, color: IMG.muted }}>· waiting period {yearsText(pedSource.waitingYears)}</span>
+                </div>
+              )}
               {outcomes.map((o) => {
                 const own = rowKeysOf(o.result).filter((k) => !common.includes(k));
-                return memberSection(o, { cover: false, waiting: own.length > 0, header: true, years: true, rows: own, emptyNote: own.length ? undefined : "no pre-existing diseases, waiting periods as above" });
+                return memberSection(o, { cover: false, waiting: own.length > 0, header: true, years: true, rows: own, grouped: !!pedSource, emptyNote: own.length ? undefined : "no pre-existing diseases, waiting periods as above" });
               })}
             </>
           ) : (
