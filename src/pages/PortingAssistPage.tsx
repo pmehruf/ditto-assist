@@ -1024,9 +1024,11 @@ function buildColumns(result: PortingResult, items: WaitingItemResult[], yearNam
   for (const c of cols) {
     if (c.enhanced) c.title = "Enhanced cover";
     else if (existingCount > 1 && c.first.kind === "base" && c.first.effectiveFromPolicyYear && c.first.effectiveFromPolicyYear > result.joinedInPolicyYear)
-      c.title = `Cover added ${yearName(c.first.effectiveFromPolicyYear)}`;
+      c.title = `Added ${yearName(c.first.effectiveFromPolicyYear)}`;
     else if (existingCount > 1 && c.first.kind === "bonus") c.title = "Accrued bonus";
     else c.title = "Existing cover";
+    // The accrued bonus rides with the newest cover (see the bonus note in the result); say so in the heading.
+    if (!c.enhanced && c.first.kind === "base" && c.title.startsWith("Added ") && c.portionKeys.includes("bonus")) c.title += " + bonus";
   }
   return cols;
 }
@@ -1475,6 +1477,14 @@ function ResultView({
   const byMemberKeys = differing.filter((d): d is { key: string; columns: Column[] } => d.columns !== null);
   const splitKeys = differing.filter((d) => d.columns === null).map((d) => d.key);
   const sameYears = outcomes.every((o) => o.result.completedYears === outcomes[0].result.completedYears);
+  /** Staff-only: with SI changes, which cover the bonus belongs to is an unconfirmed rule (it takes the newest cover's years here). */
+  const bonusNote = (() => {
+    const r = outcomes[0].result;
+    const b = r.portions.find((p) => p.kind === "bonus");
+    const bases = r.portions.filter((p) => p.kind === "base");
+    if (!b || bases.length < 2) return null;
+    return { amount: b.amount, year: yearName(bases[bases.length - 1].effectiveFromPolicyYear ?? 1) };
+  })();
   const explanation = buildCombinedExplanation(outcomes, { newPlanName: portingPlanName, existingPlanName: currentPlanName });
 
   const copyExplanation = async () => {
@@ -1499,6 +1509,16 @@ function ResultView({
       {stale && (
         <div className={`rounded-lg border p-2.5 text-[13px] font-semibold flex gap-2 ${dark ? "bg-amber-500/10 border-amber-500/30 text-amber-300" : "bg-amber-50 border-amber-200 text-amber-800"}`}>
           <AlertTriangle className="w-4 h-4 flex-shrink-0 mt-0.5" /> Details have changed. Press Calculate again to update this result.
+        </div>
+      )}
+
+      {bonusNote && (
+        <div className={`rounded-lg border p-2.5 text-[12px] flex gap-2 ${dark ? "bg-amber-500/10 border-amber-500/30 text-amber-300" : "bg-amber-50 border-amber-200 text-amber-800"}`}>
+          <AlertTriangle className="w-4 h-4 flex-shrink-0 mt-0.5" />
+          <span>
+            <b>Bonus rule not confirmed.</b> The sum insured changed during the policy, so it is unclear which cover the accrued bonus belongs to. This result treats the{" "}
+            {formatInr(bonusNote.amount)} bonus as served alongside the newest cover (from {bonusNote.year}), which is the cautious reading. Confirm with the insurer before sharing.
+          </span>
         </div>
       )}
 
@@ -1764,7 +1784,16 @@ function PortingImage({
             {peds && <div style={headCell}>DECLARED</div>}
             {columns.map((c) => (
               <div key={c.key} style={headCell}>
-                {c.title.toUpperCase()} <span style={{ color: IMG.ink, letterSpacing: 0 }}>· {formatInr(c.amount)}</span>
+                {columns.length > 2 ? (
+                  <>
+                    {c.title.toUpperCase()}
+                    <div style={{ color: IMG.ink, letterSpacing: 0, marginTop: 1 }}>{formatInr(c.amount)}</div>
+                  </>
+                ) : (
+                  <>
+                    {c.title.toUpperCase()} <span style={{ color: IMG.ink, letterSpacing: 0 }}>· {formatInr(c.amount)}</span>
+                  </>
+                )}
               </div>
             ))}
           </div>
@@ -1795,9 +1824,9 @@ function PortingImage({
         {note && <div style={{ fontSize: 11, color: IMG.muted, marginTop: 1 }}>{note}</div>}
       </div>
     );
-    const legend = (colour: string, label: string, amount: number, note?: string) => (
-      <div style={{ display: "flex", alignItems: "center", gap: 6, fontSize: 12.5, color: IMG.ink }}>
-        <span style={{ width: 10, height: 10, borderRadius: 3, background: colour, display: "inline-block", flexShrink: 0 }} data-h2c-lift="-7" />
+    const legend = (colour: string, label: string, amount: number, note?: string, opacity = 1) => (
+      <div key={label} style={{ display: "flex", alignItems: "center", gap: 6, fontSize: 12.5, color: IMG.ink }}>
+        <span style={{ width: 10, height: 10, borderRadius: 3, background: colour, opacity, display: "inline-block", flexShrink: 0 }} data-h2c-lift="-7" />
         <span style={{ fontWeight: 600 }}>{label}</span>
         <span style={{ fontWeight: 800 }}>{formatInr(amount)}</span>
         {note && <span style={{ color: IMG.muted }}>{note}</span>}
@@ -1850,7 +1879,17 @@ function PortingImage({
             ))}
           </div>
           <div style={{ display: "flex", flexWrap: "wrap", gap: "6px 18px", marginTop: 8 }}>
-            {legend(COLOURS.existing, base.length > 1 ? "Existing sum insured" : "Existing cover", baseTotal, show.years ? `(${yearsText(base[0]?.completedYears ?? result.completedYears)})` : undefined)}
+            {base.length > 1
+              ? base.map((p, i) =>
+                  legend(
+                    COLOURS.existing,
+                    i === 0 ? `Since ${yearName(p.effectiveFromPolicyYear ?? result.joinedInPolicyYear)}` : `Added ${yearName(p.effectiveFromPolicyYear ?? 1)}`,
+                    p.amount,
+                    undefined,
+                    Math.max(0.6, 1 - i * 0.18),
+                  ),
+                )
+              : legend(COLOURS.existing, "Existing cover", baseTotal, show.years ? `(${yearsText(base[0]?.completedYears ?? result.completedYears)})` : undefined)}
             {bonus > 0 && legend(COLOURS.bonus, "Accrued bonus", bonus)}
             {result.enhancedAmount > 0 && legend(COLOURS.enhanced, "Enhanced cover", result.enhancedAmount)}
           </div>
@@ -1878,6 +1917,28 @@ function PortingImage({
     );
   };
 
+  /**
+   * Advanced details the tables can't show: insurer overrides and waiting periods
+   * longer than the current plan's. The override reason stays off the image
+   * (it is often an internal reference).
+   */
+  const imageNotes: string[] = (() => {
+    const notes: string[] = [];
+    outcomes.forEach((o) => {
+      const who = many ? `${o.label} – ` : "";
+      const r = o.result;
+      for (const i of [r.specificGeneral, ...r.specificNamed, ...r.peds]) {
+        if (i.override) notes.push(`${who}${itemTitle(i)}: the insurer recognises ${yearsText(i.override.creditYears)} already served.`);
+      }
+      for (const i of [r.specificGeneral, ...r.specificNamed]) {
+        if (i.longerByYears) notes.push(`${itemTitle(i)}: the new plan's wait is ${yearsText(i.longerByYears)} longer than your current plan. The extra time is included above.`);
+      }
+      const pedLonger = r.peds.find((i) => i.longerByYears);
+      if (pedLonger) notes.push(`Pre-existing diseases: the new plan's wait is ${yearsText(pedLonger.longerByYears!)} longer than your current plan. The extra time is included above.`);
+    });
+    return [...new Set(notes)];
+  })();
+
   /** One general waiting period that differs between members: a titled table with a row per member. */
   const byMemberTable = (key: string, columns: Column[], first: boolean) => {
     const t = generalTitle(outcomes[0].result, key);
@@ -1893,7 +1954,16 @@ function PortingImage({
             <div style={head}>MEMBER</div>
             {columns.map((c) => (
               <div key={c.key} style={head}>
-                {c.title.toUpperCase()} <span style={{ color: IMG.ink, letterSpacing: 0 }}>· {formatInr(c.amount)}</span>
+                {columns.length > 2 ? (
+                  <>
+                    {c.title.toUpperCase()}
+                    <div style={{ color: IMG.ink, letterSpacing: 0, marginTop: 1 }}>{formatInr(c.amount)}</div>
+                  </>
+                ) : (
+                  <>
+                    {c.title.toUpperCase()} <span style={{ color: IMG.ink, letterSpacing: 0 }}>· {formatInr(c.amount)}</span>
+                  </>
+                )}
               </div>
             ))}
           </div>
@@ -1964,6 +2034,17 @@ function PortingImage({
             <>
               {memberSection(outcomes[0], { cover: true, waiting: true, header: false, years: true })}
             </>
+          )}
+          {imageNotes.length > 0 && (
+            <div style={{ padding: "14px 26px 16px", borderTop: `1px solid ${IMG.line}` }}>
+              <div style={{ fontSize: 13.5, fontWeight: 800, color: IMG.ink, marginBottom: 6 }}>Good to know</div>
+              {imageNotes.map((n) => (
+                <div key={n} style={{ display: "flex", gap: 8, fontSize: 12.5, color: IMG.ink, marginTop: 3 }}>
+                  <span style={{ color: IMG.muted }}>•</span>
+                  <span>{n}</span>
+                </div>
+              ))}
+            </div>
           )}
           <div style={{ background: IMG.soft, borderTop: `1px solid ${IMG.line}`, padding: "10px 26px", fontSize: 11, color: IMG.muted }}>
             Time already served on existing cover is recognised; waiting periods on enhanced cover start fresh. Illustration only — final terms depend on the new insurer&apos;s acceptance,
