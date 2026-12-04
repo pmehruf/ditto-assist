@@ -1235,14 +1235,14 @@ const IMG = {
   headerBg: "#0b1b3a",
   headerRule: "#17a58c",
   ink: "#0f172a",
-  muted: "#64748b",
-  line: "#e2e8f0",
+  muted: "#334155",
+  line: "#cbd5e1",
   soft: "#f6f8fb",
   tone: {
-    done: { bg: "#e7f6ef", fg: "#047857" },
-    left: { bg: "#e8f0fe", fg: "#1d4ed8" },
-    fresh: { bg: "#fff3dc", fg: "#b45309" },
-    neutral: { bg: "#eef1f5", fg: "#475569" },
+    done: { bg: "#e7f6ef", fg: "#065f46" },
+    left: { bg: "#e8f0fe", fg: "#1e40af" },
+    fresh: { bg: "#fff3dc", fg: "#92400e" },
+    neutral: { bg: "#eef1f5", fg: "#334155" },
   } as Record<Tone, { bg: string; fg: string }>,
 };
 
@@ -1342,7 +1342,7 @@ function PortingImage({
   };
 
   const pill = (tone: Tone, text: string) => (
-    <span style={{ display: "inline-block", background: IMG.tone[tone].bg, color: IMG.tone[tone].fg, fontSize: 12, fontWeight: 800, padding: "3px 8px", borderRadius: 6, lineHeight: "16px" }}>
+    <span style={{ display: "inline-block", background: IMG.tone[tone].bg, color: IMG.tone[tone].fg, fontSize: 14, fontWeight: 800, padding: "3px 9px", borderRadius: 6, lineHeight: "19px" }}>
       <span data-h2c-lift="6">{text}</span>
     </span>
   );
@@ -1360,7 +1360,7 @@ function PortingImage({
     const bonus = result.portions.find((p) => p.kind === "bonus")?.amount ?? 0;
     const generalRows: (WaitingItemResult | null)[] = [...(!show.rows || show.rows.includes(INITIAL_ROW) ? [null] : []), ...items.filter((i) => i.kind !== "ped")];
     const pedItems = items.filter((i) => i.kind === "ped");
-    const headCell = { padding: "8px 12px", fontSize: 11, fontWeight: 800, color: IMG.muted, letterSpacing: 0.4 } as const;
+    const headCell = { padding: "8px 12px", fontSize: 13, fontWeight: 800, color: IMG.muted, letterSpacing: 0.4 } as const;
     const renderTable = (rowsIn: (WaitingItemResult | null)[], peds: boolean) => {
       const gridCols = `minmax(0,1.25fr) ${peds ? "minmax(0,0.55fr) " : ""}${columns.map(() => "minmax(0,1fr)").join(" ")}`;
       return (
@@ -1377,11 +1377,11 @@ function PortingImage({
           </div>
           {rowsIn.map((item, idx) => (
             <div key={item ? item.key : "initial"} style={{ display: "grid", gridTemplateColumns: gridCols, borderTop: idx > 0 ? `1px solid ${IMG.line}` : undefined }}>
-              <div style={{ padding: "9px 12px" }}>
-                <div style={{ fontSize: 13, fontWeight: 800, color: IMG.ink }}>{item ? itemTitle(item) : "Initial waiting period"}</div>
-                {!peds && <div style={{ fontSize: 11, color: IMG.muted, marginTop: 2 }}>{item ? `${yearsText(item.waitingYears)} wait` : `${result.initialWaitingDays} days`}</div>}
+              <div style={{ padding: "4px 12px 14px" }}>
+                <div style={{ fontSize: 15, fontWeight: 800, color: IMG.ink }}>{item ? itemTitle(item) : "Initial waiting period"}</div>
+                {!peds && <div style={{ fontSize: 13, color: IMG.muted, marginTop: 2 }}>{item ? `${yearsText(item.waitingYears)} wait` : `${result.initialWaitingDays} days`}</div>}
               </div>
-              {peds && <div style={{ padding: "9px 12px", fontSize: 13, fontWeight: 700, color: IMG.ink }}>{declaredLabel(item, yearName)}</div>}
+              {peds && <div style={{ padding: "4px 12px 14px", fontSize: 15, fontWeight: 700, color: IMG.ink }}>{declaredLabel(item, yearName)}</div>}
               {columns.map((c) => {
                 const s = cellStatus(c, item, result);
                 return (
@@ -1397,13 +1397,13 @@ function PortingImage({
     };
     const figure = (label: string, value: string, colour: string, note?: string) => (
       <div style={{ flex: 1, background: IMG.soft, borderRadius: 10, padding: "10px 12px", borderTop: `3px solid ${colour}` }}>
-        <div style={{ fontSize: 11.5, color: IMG.muted, fontWeight: 700 }}>{label}</div>
-        <div style={{ fontSize: 22, fontWeight: 800, color: IMG.ink, marginTop: 2 }}>{value}</div>
-        {note && <div style={{ fontSize: 11, color: IMG.muted, marginTop: 1 }}>{note}</div>}
+        <div style={{ fontSize: 13, color: IMG.muted, fontWeight: 700 }}>{label}</div>
+        <div style={{ fontSize: 25, fontWeight: 800, color: IMG.ink, marginTop: 2 }}>{value}</div>
+        {note && <div style={{ fontSize: 13, color: IMG.muted, marginTop: 1 }}>{note}</div>}
       </div>
     );
     const legend = (colour: string, label: string, amount: number, note?: string, opacity = 1) => (
-      <div key={label} style={{ display: "flex", alignItems: "center", gap: 6, fontSize: 12.5, color: IMG.ink }}>
+      <div key={label} style={{ display: "flex", alignItems: "center", gap: 6, fontSize: 14, color: IMG.ink }}>
         <span style={{ width: 10, height: 10, borderRadius: 3, background: colour, opacity, display: "inline-block", flexShrink: 0 }} data-h2c-lift="-7" />
         <span style={{ fontWeight: 600 }}>{label}</span>
         <span style={{ fontWeight: 800 }}>{formatInr(amount)}</span>
@@ -1415,8 +1415,8 @@ function PortingImage({
       <div key={`${o.id}-${show.cover ? "c" : ""}${show.waiting ? "w" : ""}${show.heading ? "h" : ""}`} style={{ padding: show.cover ? "18px 26px 20px" : show.grouped ? "6px 26px 14px" : "16px 26px 18px", borderTop: show.grouped ? undefined : `1px solid ${IMG.line}` }}>
         {show.header && (
           <div style={{ display: "flex", alignItems: "baseline", gap: 8, marginBottom: 12 }}>
-            <span style={{ fontSize: 16, fontWeight: 800, color: IMG.ink }}>{show.heading ? show.heading.label : o.label}</span>
-            <span style={{ fontSize: 12, color: IMG.muted }}>
+            <span style={{ fontSize: 18, fontWeight: 800, color: IMG.ink }}>{show.heading ? show.heading.label : o.label}</span>
+            <span style={{ fontSize: 14, color: IMG.muted }}>
               {show.heading ? show.heading.note : `${o.coveredNote} · will have served ${yearsText(result.completedYears)} by the renewal`}
               {show.emptyNote ? ` · ${show.emptyNote}` : ""}
             </span>
@@ -1442,8 +1442,8 @@ function PortingImage({
                   backgroundImage: BAR_MATTE,
                   opacity: p.kind === "base" ? Math.max(0.6, 1 - i * 0.18) : 1,
                   borderRight: i < result.portions.length - 1 ? "2px solid #ffffff" : undefined,
-                  color: "#ffffff",
-                  fontSize: 11.5,
+                  color: p.kind === "enhanced" ? "#3b2300" : "#ffffff",
+                  fontSize: 13,
                   fontWeight: 800,
                   display: "flex",
                   alignItems: "center",
@@ -1472,7 +1472,7 @@ function PortingImage({
             {result.enhancedAmount > 0 && legend(COLOURS.enhanced, "Enhanced cover", result.enhancedAmount)}
           </div>
           {result.notCarriedAmount > 0 && (
-            <div style={{ fontSize: 11.5, color: IMG.muted, marginTop: 6 }}>The new sum insured is lower than the eligible cover, so {formatInr(result.notCarriedAmount)} is not carried.</div>
+            <div style={{ fontSize: 13, color: IMG.muted, marginTop: 6 }}>The new sum insured is lower than the eligible cover, so {formatInr(result.notCarriedAmount)} is not carried.</div>
           )}
         </div>
         </>
@@ -1484,7 +1484,7 @@ function PortingImage({
         {show.waiting && pedItems.length > 0 && (
           <div style={{ marginTop: show.cover || generalRows.length > 0 ? 16 : 0 }}>
             {!show.grouped && (
-              <div style={{ fontSize: 13.5, fontWeight: 800, color: IMG.ink, marginBottom: 8 }}>
+              <div style={{ fontSize: 15.5, fontWeight: 800, color: IMG.ink, marginBottom: 8 }}>
                 Pre-existing diseases <span style={{ fontWeight: 600, color: IMG.muted }}>· waiting period {yearsText(pedItems[0].waitingYears)}</span>
               </div>
             )}
@@ -1520,12 +1520,12 @@ function PortingImage({
   /** One general waiting period that differs between members: a titled table with a row per member. */
   const byMemberTable = (key: string, columns: Column[], first: boolean) => {
     const t = generalTitle(outcomes[0].result, key);
-    const head = { padding: "8px 12px", fontSize: 11, fontWeight: 800, color: IMG.muted, letterSpacing: 0.4 } as const;
+    const head = { padding: "8px 12px", fontSize: 13, fontWeight: 800, color: IMG.muted, letterSpacing: 0.4 } as const;
     const gridCols = `minmax(0,1.25fr) ${columns.map(() => "minmax(0,1fr)").join(" ")}`;
     return (
       <div key={key} style={{ marginTop: first ? 0 : 16 }}>
-        <div style={{ fontSize: 16, fontWeight: 800, color: IMG.ink, marginBottom: 10 }}>
-          {t.name} <span style={{ fontSize: 13, fontWeight: 600, color: IMG.muted }}>· {t.detail}</span>
+        <div style={{ fontSize: 18, fontWeight: 800, color: IMG.ink, marginBottom: 10 }}>
+          {t.name} <span style={{ fontSize: 15, fontWeight: 600, color: IMG.muted }}>· {t.detail}</span>
         </div>
         <div style={{ border: `1px solid ${IMG.line}`, borderRadius: 10, overflow: "hidden" }}>
           <div style={{ display: "grid", gridTemplateColumns: gridCols, background: IMG.soft, borderBottom: `1px solid ${IMG.line}` }}>
@@ -1539,7 +1539,7 @@ function PortingImage({
           </div>
           {outcomes.map((o, idx) => (
             <div key={o.id} style={{ display: "grid", gridTemplateColumns: gridCols, borderTop: idx > 0 ? `1px solid ${IMG.line}` : undefined }}>
-              <div style={{ padding: "9px 12px", fontSize: 13, fontWeight: 800, color: IMG.ink }}>{o.label}</div>
+              <div style={{ padding: "4px 12px 14px", fontSize: 15, fontWeight: 800, color: IMG.ink }}>{o.label}</div>
               {columns.map((c) => {
                 const st = cellStatus(c, generalItemOf(o.result, key), o.result);
                 return (
@@ -1570,11 +1570,11 @@ function PortingImage({
         <div ref={ref} style={{ width: 760, background: "#ffffff", borderRadius: 16, overflow: "hidden", fontFamily: "Manrope, sans-serif", border: `1px solid ${IMG.line}` }}>
           <div style={{ backgroundColor: IMG.headerBg, borderBottom: `3px solid ${IMG.headerRule}`, padding: "20px 26px 18px", display: "flex", justifyContent: "space-between", alignItems: "flex-start", gap: 16 }}>
             <div>
-              <div style={{ fontSize: 11, fontWeight: 800, letterSpacing: 1.2, color: "rgba(255,255,255,0.85)" }}>PORTING SUMMARY</div>
-              <div style={{ fontSize: 22, fontWeight: 800, color: "#ffffff", marginTop: 4, lineHeight: 1.25 }}>
+              <div style={{ fontSize: 13, fontWeight: 800, letterSpacing: 1.2, color: "rgba(255,255,255,0.92)" }}>PORTING SUMMARY</div>
+              <div style={{ fontSize: 25, fontWeight: 800, color: "#ffffff", marginTop: 4, lineHeight: 1.25 }}>
                 {currentPlanName || "Current policy"} <span style={{ color: "#7dd3fc" }}>→</span> {portingPlanName || "New plan"}
               </div>
-              <div style={{ fontSize: 13, color: "rgba(255,255,255,0.82)", marginTop: 5 }}>
+              <div style={{ fontSize: 15, color: "rgba(255,255,255,0.92)", marginTop: 5 }}>
                 Holding since {holdingSince} · Renewal on {portingRenewal}
               </div>
             </div>
@@ -1591,8 +1591,8 @@ function PortingImage({
               )}
               {splitKeys.length > 0 && outcomes.map((o) => memberSection(o, { cover: false, waiting: true, header: true, years: true, rows: splitKeys }))}
               {pedSource && (
-                <div style={{ padding: "16px 26px 4px", borderTop: `1px solid ${IMG.line}`, fontSize: 16, fontWeight: 800, color: IMG.ink }}>
-                  Pre-existing diseases <span style={{ fontSize: 13, fontWeight: 600, color: IMG.muted }}>· waiting period {yearsText(pedSource.waitingYears)}</span>
+                <div style={{ padding: "16px 26px 4px", borderTop: `1px solid ${IMG.line}`, fontSize: 18, fontWeight: 800, color: IMG.ink }}>
+                  Pre-existing diseases <span style={{ fontSize: 15, fontWeight: 600, color: IMG.muted }}>· waiting period {yearsText(pedSource.waitingYears)}</span>
                 </div>
               )}
               {outcomes.map((o) => {
@@ -1607,16 +1607,16 @@ function PortingImage({
           )}
           {imageNotes.length > 0 && (
             <div style={{ padding: "14px 26px 16px", borderTop: `1px solid ${IMG.line}` }}>
-              <div style={{ fontSize: 13.5, fontWeight: 800, color: IMG.ink, marginBottom: 6 }}>Good to know</div>
+              <div style={{ fontSize: 15.5, fontWeight: 800, color: IMG.ink, marginBottom: 6 }}>Good to know</div>
               {imageNotes.map((n) => (
-                <div key={n} style={{ display: "flex", gap: 8, fontSize: 12.5, color: IMG.ink, marginTop: 3 }}>
+                <div key={n} style={{ display: "flex", gap: 8, fontSize: 14, color: IMG.ink, marginTop: 3 }}>
                   <span style={{ color: IMG.muted }}>•</span>
                   <span>{n}</span>
                 </div>
               ))}
             </div>
           )}
-          <div style={{ background: IMG.soft, borderTop: `1px solid ${IMG.line}`, padding: "10px 26px", fontSize: 11, color: IMG.muted }}>
+          <div style={{ background: IMG.soft, borderTop: `1px solid ${IMG.line}`, padding: "10px 26px", fontSize: 13, color: IMG.muted }}>
             Time already served on existing cover is recognised; waiting periods on enhanced cover start fresh. Illustration only — final terms depend on the new insurer&apos;s acceptance,
             underwriting and the plan&apos;s wording.
           </div>
