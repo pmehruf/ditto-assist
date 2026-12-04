@@ -29,6 +29,9 @@
   </head>
   <body>
     <div id="root"></div>
+    <!-- Server-decided feature switches (staging-only tools). Must load
+         before the app bundle; see src/server/deploymentFeatures.ts. -->
+    <script src="/deployment-features.js"></script>
     <script type="module" src="/src/main.tsx"></script>
   </body>
 </html>

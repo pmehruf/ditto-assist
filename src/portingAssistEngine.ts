@@ -3,174 +3,288 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
-// Porting Assist — waiting-period carry-forward calculation engine.
+// Porting Assist — waiting-period carry-forward calculator for ONE insured
+// individual (rebuilt Dec 2026 from the owner's portability concept note).
 //
-// Entirely deterministic and input-driven (see Porting Assist's product
-// spec): no AI/LLM calls, no medical classification of PED conditions (a
-// condition is only ever a free-text label carried through verbatim — this
-// file never inspects the TEXT of a condition, only the advisor-entered
-// declaration year/flag attached to it), and no mid-term/day-level date
-// arithmetic — every cover change and every PED declaration is pinned to a
-// POLICY YEAR (a renewal boundary), never a calendar date. Policy Inception
-// Date is used only to LABEL policy years with a calendar year for display;
-// it never enters a calculation.
+// Plain, deterministic arithmetic. No AI, no medical classification, and no
+// calendar dates: everything is counted in WHOLE POLICY YEARS. The advisor
+// enters the policy year the customer is currently in; "Year 4" means 3
+// completed policy years. The date the calculator is run never matters.
 //
-// COVER-TRANCHE MODEL (the core of this file): the advisor enters one total
-// cover amount per policy year. Reading that sequence year over year, any
-// INCREASE in cover creates a new "tranche" of money dated to the year it
-// first appeared — the original amount keeps its own, earlier vintage. A
-// DECREASE (not covered by the product spec's own examples, but handled
-// defensively so the engine never throws on it) gives up the MOST RECENTLY
-// added tranche(s) first, LIFO, on the reasoning that older money is more
-// "vested" and the newest addition is the first thing a reduction would
-// plausibly represent giving up.
-//
-// BONUS: deliberately has no waiting-period clock of its own (product
-// requirement — see "IMPORTANT: DO NOT MISINTERPRET BONUS" in the spec).
-// It is modelled as simply enlarging the MOST RECENT real cover tranche by
-// its own amount, so it inherits that tranche's own vintage rather than
-// being fabricated a vintage of its own. This is a deliberate design choice
-// documented here because the product spec's own worked examples (bonus
-// fully/partially covering a porting enhancement) never combine bonus with
-// more than one pre-existing tranche, so they don't by themselves settle
-// which tranche bonus should attach to — attaching it to the newest tranche
-// is the more conservative of the two plausible readings (it can never
-// overstate how long the bonus-extended money has actually been around).
-//
-// PED (pre-existing disease) WAITING PERIOD: computed once per declared PED
-// group, from the policy year it was declared through to the current policy
-// year — completely independent of which cover tranche it's checked
-// against (the product spec's own worked example gives the identical
-// remaining-years figure for a 3-year-old tranche and a 1-year-old tranche
-// alike). That single remaining-years figure applies to any cover that has
-// SOME carry-forward-eligible history at all (any real or bonus-extended
-// tranche); the portion of porting cover beyond that capacity has zero
-// prior history of any kind and always gets a fresh 3-year PED clock,
-// declared or not.
+// THE MODEL
+//  1. Existing cover is split into portions by when each part became
+//     effective: the original base sum insured (from Year 1) plus each later
+//     increase (from the year it became effective). A decrease gives up the
+//     most recently added money first.
+//  2. Accrued cumulative bonus also counts towards the amount eligible for
+//     continuity credit. It carries the credit of the NEWEST base portion
+//     (the conservative choice: it can never overstate the credit).
+//  3. Eligible amount = existing base sum insured + accrued bonus. Anything
+//     the new plan adds beyond that is ENHANCED cover: no prior history, so
+//     every waiting period starts fresh on it.
+//  4. If the new sum insured is lower than the eligible amount, the oldest
+//     portions (most credit) are carried first.
+//  5. Each waiting period is worked out separately on every portion:
+//     remaining = new plan's waiting period − credit, never below 0.
+//     - Specific illness credit = completed years that portion has been held.
+//     - PED credit = completed years since THAT PED was declared (its own
+//       declaration policy year), capped by the years the portion has been
+//       held. An advisor override (with a reason) replaces the
+//       years-since-declaration figure, still capped by the portion.
+//     - A longer waiting period in the new plan simply leaves more to serve;
+//       it is also flagged so it can be disclosed.
+//  6. The initial waiting period (in days) is kept separate and never turned
+//     into policy years. It is product-specific, so the result only says
+//     whether prior cover exists and asks the advisor to confirm.
 
-export const INITIAL_WAITING_PERIOD_DAYS = 30;
-export const SPECIFIC_ILLNESS_WAITING_PERIOD_YEARS = 2;
-export const PED_WAITING_PERIOD_YEARS = 3;
+export const DEFAULT_INITIAL_WAITING_DAYS = 30;
+export const DEFAULT_SPECIFIC_ILLNESS_WAITING_YEARS = 2;
+export const DEFAULT_PED_WAITING_YEARS = 3;
+export const MAX_POLICY_YEAR = 60;
+export const MAX_WAITING_YEARS = 10;
 
-export interface CoverHistoryEntry {
-  policyYear: number;
-  coverAmount: number;
+// ─── Inputs ─────────────────────────────────────────────────────────────────
+
+export interface SumInsuredStep {
+  /** Policy year this base sum insured became effective (1 = inception). */
+  fromPolicyYear: number;
+  baseSumInsured: number;
 }
 
-export interface CoverTranche {
-  amount: number;
-  /** The policy year this tranche first appeared in. */
-  sinceYear: number;
-  /** Policy years held as of the LATEST policy year in coverHistory — not
-   * yet adjusted for any individual member's own join year. */
-  heldYears: number;
-}
-
-export type WaitingPeriodStatus = "completed" | "partial" | "fresh";
-
-/** One priced slice of the porting cover amount, carrying one uniform
- * waiting-period status. `sinceYear: null` marks the portion of porting
- * cover that exceeds every eligible tranche's capacity — brand new money
- * with no prior policy history of any kind. */
-export interface TranchePortion {
-  amount: number;
-  sinceYear: number | null;
-  heldYears: number;
-  initialCompleted: boolean;
-  specificIllnessRemainingYears: number;
-  specificIllnessCompleted: boolean;
-}
-
-export interface PedGroupInput {
+export interface NamedIllnessInput {
   id: string;
-  /** Free-text, comma-separated condition list — never inspected, only
-   * carried through verbatim (see NO MEDICAL VALIDATION in the spec). */
-  conditions: string;
-  /** false = treated identically to an Undeclared PED: fresh 3-year clock,
-   * no declaration year needed. */
-  declared: boolean;
-  declaredSinceInception: boolean;
-  /** Required when declared && !declaredSinceInception. Must fall within
-   * the owning member's own [memberSinceYear, policyYears] range. */
-  declaredYear: number | null;
+  name: string;
+  /** New plan's waiting period for this illness, in years. */
+  waitingYears: number;
+  /** Existing plan's waiting period for it, if known (only used to flag a longer new-plan wait). */
+  existingPlanWaitingYears?: number | null;
 }
 
-export interface PedResult {
+export interface PedOverride {
+  /** Years of PED waiting-period credit the insurer recognises. */
+  creditYears: number;
+  /** Why the default was overridden (insurer letter, reference number…). */
+  reason: string;
+}
+
+export interface PedInput {
   id: string;
-  conditions: string;
-  declaredLabel: string;
-  declared: boolean;
-  servedYears: number;
+  name: string;
+  /** Policy year the PED was declared in; null = first disclosed now, at porting. */
+  declaredInPolicyYear: number | null;
+  override?: PedOverride | null;
+}
+
+export interface PortingInput {
+  /** Policy year the customer is currently in. Completed years = this − 1. */
+  currentPolicyYear: number;
+  /** Policy year this person was first covered under the policy (1 = from inception; later if added mid-way). */
+  joinedInPolicyYear?: number;
+  /** Base sum insured over time. One entry from Year 1 if it never changed. */
+  sumInsuredSteps: SumInsuredStep[];
+  accruedBonus: number;
+  newSumInsured: number;
+  newPlanWaiting: {
+    initialDays: number;
+    specificIllnessYears: number;
+    pedYears: number;
+  };
+  existingPlanWaiting?: {
+    specificIllnessYears?: number | null;
+    pedYears?: number | null;
+  };
+  illnesses: NamedIllnessInput[];
+  peds: PedInput[];
+}
+
+// ─── Results ────────────────────────────────────────────────────────────────
+
+export type PortionKind = "base" | "bonus" | "enhanced";
+
+export interface CoverPortion {
+  key: string;
+  kind: PortionKind;
+  label: string;
+  amount: number;
+  /** Policy year this money became effective; null for bonus/enhanced. */
+  effectiveFromPolicyYear: number | null;
+  /** Whole policy years this money has been held (credit available on it). */
+  completedYears: number;
+}
+
+export type WaitingStatus = "completed" | "partial" | "fresh";
+
+export interface WaitingRow {
+  portionKey: string;
+  portionKind: PortionKind;
+  portionLabel: string;
+  amount: number;
+  creditYears: number;
   remainingYears: number;
-  completed: boolean;
+  status: WaitingStatus;
 }
 
-export interface MemberInput {
-  id: string;
-  /** Resolved display label — e.g. "Self", "Spouse", or the advisor's own
-   * custom text when "Other" was picked. */
-  relationship: string;
-  /** The policy year this member joined. 1 = same as policy inception. */
-  memberSinceYear: number;
-  hasPeds: boolean;
-  pedGroups: PedGroupInput[];
-  /** Free-text condition labels from the separate "Undeclared PEDs"
-   * section — always a fresh 3-year clock, no declaration year at all. */
-  undeclaredPedConditions: string[];
+export interface WaitingItemResult {
+  key: string;
+  kind: "specific_general" | "specific_named" | "ped";
+  name: string;
+  waitingYears: number;
+  existingPlanWaitingYears: number | null;
+  /** Years by which the new plan's wait exceeds the existing plan's, when it does. */
+  longerByYears: number | null;
+  rows: WaitingRow[];
+  /** PED only. */
+  declaredInPolicyYear?: number | null;
+  yearsSinceDeclaration?: number | null;
+  override?: PedOverride | null;
 }
 
-export interface MemberResult {
-  id: string;
-  relationship: string;
-  memberSinceYear: number;
-  /** Ordered oldest-history-first, ending with the fresh portion (if any). */
-  tranches: TranchePortion[];
-  carryForwardAmount: number;
-  freshAmount: number;
-  initialStatus: WaitingPeriodStatus;
-  specificIllnessStatus: WaitingPeriodStatus;
-  pedResults: PedResult[];
-  pedStatus: WaitingPeriodStatus | "none";
+export type InitialStatus = "prior_cover" | "confirm" | "fresh";
+
+export interface InitialRow {
+  portionKey: string;
+  portionKind: PortionKind;
+  portionLabel: string;
+  amount: number;
+  status: InitialStatus;
 }
 
-export interface PortingAssistInput {
-  coverHistory: CoverHistoryEntry[];
-  availableBonus: number;
-  portingCoverAmount: number;
-  members: MemberInput[];
+export interface PortingResult {
+  currentPolicyYear: number;
+  joinedInPolicyYear: number;
+  /** Completed policy years this person has been covered. */
+  completedYears: number;
+  currentBaseSumInsured: number;
+  accruedBonus: number;
+  /** Existing base sum insured + accrued bonus. */
+  eligibleAmount: number;
+  /** Part of the new sum insured that carries continuity credit. */
+  carriedAmount: number;
+  /** Part of the new sum insured with no prior history (fresh waiting periods). */
+  enhancedAmount: number;
+  /** Eligible amount NOT carried because the new sum insured is lower. */
+  notCarriedAmount: number;
+  newSumInsured: number;
+  /** Portions making up the NEW sum insured, oldest first, enhanced last. */
+  portions: CoverPortion[];
+  initialWaitingDays: number;
+  initialRows: InitialRow[];
+  specificGeneral: WaitingItemResult;
+  specificNamed: WaitingItemResult[];
+  peds: WaitingItemResult[];
 }
 
-export interface PortingAssistResult {
-  policyYears: number;
-  currentCoverAmount: number;
-  eligibleCarryForwardCapacity: number;
-  /** min(eligibleCarryForwardCapacity, portingCoverAmount) */
-  totalCarryForwardAmount: number;
-  totalFreshAmount: number;
-  /** Owner-level tranche breakdown (no member-specific join-year capping) —
-   * drives the policy-level "Waiting-Period Carry-Forward" summary. */
-  ownerTranches: TranchePortion[];
-  members: MemberResult[];
+// ─── Validation ─────────────────────────────────────────────────────────────
+
+const isWhole = (n: unknown): n is number => typeof n === "number" && Number.isFinite(n) && Number.isInteger(n);
+const isAmount = (n: unknown): n is number => typeof n === "number" && Number.isFinite(n) && n >= 0;
+
+/** Returns plain-language problems with the input; empty when it can be calculated. */
+export function validatePortingInput(input: PortingInput): string[] {
+  const errors: string[] = [];
+  const y = input.currentPolicyYear;
+  if (!isWhole(y) || y < 1 || y > MAX_POLICY_YEAR) {
+    errors.push(`Current policy year must be a whole number from 1 to ${MAX_POLICY_YEAR}.`);
+  }
+  const yearOk = isWhole(y) && y >= 1 && y <= MAX_POLICY_YEAR;
+
+  const steps = input.sumInsuredSteps;
+  const join = input.joinedInPolicyYear ?? 1;
+  if (!isWhole(join) || join < 1 || (yearOk && join > y)) {
+    errors.push("The year this person joined the policy must be between Year 1 and the current policy year.");
+  }
+  const joinOk = isWhole(join) && join >= 1 && (!yearOk || join <= y);
+
+  if (!steps.length) {
+    errors.push("Enter the current base sum insured.");
+  } else {
+    const sorted = [...steps].sort((a, b) => a.fromPolicyYear - b.fromPolicyYear);
+    if (sorted[0].fromPolicyYear !== 1) errors.push("The sum insured history must start from Policy Year 1.");
+    const seen = new Set<number>();
+    for (const s of sorted) {
+      if (!isWhole(s.fromPolicyYear) || s.fromPolicyYear < 1) {
+        errors.push("Every sum insured change needs a policy year of 1 or more.");
+        break;
+      }
+      if (yearOk && s.fromPolicyYear > y) {
+        errors.push(`A sum insured change is dated Year ${s.fromPolicyYear}, after the current policy year (Year ${y}).`);
+        break;
+      }
+      if (seen.has(s.fromPolicyYear)) {
+        errors.push(`Policy Year ${s.fromPolicyYear} appears twice in the sum insured history.`);
+        break;
+      }
+      seen.add(s.fromPolicyYear);
+      if (!isAmount(s.baseSumInsured) || s.baseSumInsured <= 0) {
+        errors.push("Every base sum insured must be more than ₹0.");
+        break;
+      }
+    }
+  }
+
+  if (!isAmount(input.accruedBonus)) errors.push("Accrued bonus must be ₹0 or more.");
+  if (!isAmount(input.newSumInsured) || input.newSumInsured <= 0) errors.push("New plan sum insured must be more than ₹0.");
+
+  const w = input.newPlanWaiting;
+  if (!isWhole(w.initialDays) || w.initialDays < 0 || w.initialDays > 365) errors.push("Initial waiting period must be 0 to 365 days.");
+  if (!isWhole(w.specificIllnessYears) || w.specificIllnessYears < 0 || w.specificIllnessYears > MAX_WAITING_YEARS)
+    errors.push(`Specific illness waiting period must be 0 to ${MAX_WAITING_YEARS} whole years.`);
+  if (!isWhole(w.pedYears) || w.pedYears < 0 || w.pedYears > MAX_WAITING_YEARS)
+    errors.push(`PED waiting period must be 0 to ${MAX_WAITING_YEARS} whole years.`);
+
+  const ex = input.existingPlanWaiting;
+  for (const [label, v] of [["Existing plan specific illness waiting period", ex?.specificIllnessYears], ["Existing plan PED waiting period", ex?.pedYears]] as const) {
+    if (v != null && (!isWhole(v) || v < 0 || v > MAX_WAITING_YEARS)) errors.push(`${label} must be 0 to ${MAX_WAITING_YEARS} whole years.`);
+  }
+
+  input.illnesses.forEach((ill, i) => {
+    const name = ill.name.trim() || `Illness ${i + 1}`;
+    if (!ill.name.trim()) errors.push(`Illness ${i + 1} needs a name.`);
+    if (!isWhole(ill.waitingYears) || ill.waitingYears < 0 || ill.waitingYears > MAX_WAITING_YEARS)
+      errors.push(`${name}: waiting period must be 0 to ${MAX_WAITING_YEARS} whole years.`);
+    if (ill.existingPlanWaitingYears != null && (!isWhole(ill.existingPlanWaitingYears) || ill.existingPlanWaitingYears < 0 || ill.existingPlanWaitingYears > MAX_WAITING_YEARS))
+      errors.push(`${name}: existing plan waiting period must be 0 to ${MAX_WAITING_YEARS} whole years.`);
+  });
+
+  input.peds.forEach((ped, i) => {
+    const name = ped.name.trim() || `PED ${i + 1}`;
+    if (!ped.name.trim()) errors.push(`PED ${i + 1} needs a name.`);
+    if (ped.declaredInPolicyYear !== null) {
+      if (!isWhole(ped.declaredInPolicyYear) || ped.declaredInPolicyYear < 1) errors.push(`${name}: choose the policy year it was declared in.`);
+      else if (yearOk && ped.declaredInPolicyYear > y) errors.push(`${name}: declared in Year ${ped.declaredInPolicyYear}, after the current policy year (Year ${y}).`);
+      else if (joinOk && ped.declaredInPolicyYear < join) errors.push(`${name}: declared in Year ${ped.declaredInPolicyYear}, before this person joined the policy (Year ${join}).`);
+    }
+    if (ped.override) {
+      if (!isWhole(ped.override.creditYears) || ped.override.creditYears < 0 || ped.override.creditYears > MAX_POLICY_YEAR)
+        errors.push(`${name}: override credit must be a whole number of years.`);
+      if (!ped.override.reason.trim()) errors.push(`${name}: give a reason or reference for the credit override.`);
+    }
+  });
+
+  return errors;
 }
 
-/** Reshapes a plain per-year cover total sequence into cover tranches, each
- * dated to the policy year its own amount first appeared. See this file's
- * module comment for the increase/decrease handling rules. */
-export function deriveCoverTranches(coverHistory: CoverHistoryEntry[]): CoverTranche[] {
-  const sorted = [...coverHistory].sort((a, b) => a.policyYear - b.policyYear);
-  const policyYears = sorted.length;
-  const tranches: { amount: number; sinceYear: number }[] = [];
-  let runningTotal = 0;
+// ─── Calculation ────────────────────────────────────────────────────────────
 
-  for (const entry of sorted) {
-    const target = Math.max(0, entry.coverAmount);
-    if (target > runningTotal + 1e-9) {
-      tranches.push({ amount: target - runningTotal, sinceYear: entry.policyYear });
-    } else if (target < runningTotal - 1e-9) {
-      let toRemove = runningTotal - target;
-      while (toRemove > 1e-9 && tranches.length > 0) {
+interface BaseTranche {
+  amount: number;
+  fromYear: number;
+}
+
+/** Builds base-cover tranches from the sum insured history (increases add, decreases remove newest first). */
+function buildBaseTranches(steps: SumInsuredStep[]): BaseTranche[] {
+  const sorted = [...steps].sort((a, b) => a.fromPolicyYear - b.fromPolicyYear);
+  const tranches: BaseTranche[] = [];
+  let total = 0;
+  for (const step of sorted) {
+    const delta = step.baseSumInsured - total;
+    if (delta > 0) {
+      tranches.push({ amount: delta, fromYear: step.fromPolicyYear });
+    } else if (delta < 0) {
+      let toRemove = -delta;
+      while (toRemove > 0 && tranches.length) {
         const last = tranches[tranches.length - 1];
-        if (last.amount <= toRemove + 1e-9) {
+        if (last.amount <= toRemove) {
           toRemove -= last.amount;
           tranches.pop();
         } else {
@@ -179,324 +293,258 @@ export function deriveCoverTranches(coverHistory: CoverHistoryEntry[]): CoverTra
         }
       }
     }
-    runningTotal = target;
+    total = step.baseSumInsured;
   }
-
-  return tranches.map((t) => ({ ...t, heldYears: policyYears - t.sinceYear + 1 }));
+  return tranches;
 }
 
-/** Bonus has no waiting-period clock of its own — it simply enlarges the
- * most recently added real tranche by its own amount (see module comment).
- * A bonus amount with no existing cover at all to attach to contributes
- * nothing (there is no history for it to inherit). */
-export function mergeBonusIntoTranches(tranches: CoverTranche[], availableBonus: number): CoverTranche[] {
-  const bonus = Math.max(0, availableBonus);
-  if (bonus <= 0 || tranches.length === 0) return tranches;
-  const copy = tranches.map((t) => ({ ...t }));
-  const last = copy[copy.length - 1];
-  copy[copy.length - 1] = { ...last, amount: last.amount + bonus };
-  return copy;
-}
+const statusFor = (credit: number, remaining: number): WaitingStatus =>
+  remaining === 0 ? "completed" : credit === 0 ? "fresh" : "partial";
 
-/** Re-dates every tranche relative to one member's own join year: a tranche
- * that already existed before the member joined is capped to the member's
- * own tenure; a tranche created after the member joined keeps its own
- * (unchanged) vintage, since the member was already present for it. */
-export function computeEffectiveTranchesForMember(
-  tranches: CoverTranche[],
-  policyYears: number,
-  memberSinceYear: number
-): CoverTranche[] {
-  return tranches.map((t) => {
-    const effSinceYear = Math.max(t.sinceYear, memberSinceYear);
-    return { amount: t.amount, sinceYear: effSinceYear, heldYears: Math.max(0, policyYears - effSinceYear + 1) };
+function waitingRows(portions: CoverPortion[], waitingYears: number, creditCap: number): WaitingRow[] {
+  return portions.map((p) => {
+    const credit = p.kind === "enhanced" ? 0 : Math.max(0, Math.min(p.completedYears, creditCap));
+    const remaining = Math.max(0, waitingYears - credit);
+    return {
+      portionKey: p.key,
+      portionKind: p.kind,
+      portionLabel: p.label,
+      amount: p.amount,
+      creditYears: credit,
+      remainingYears: remaining,
+      status: statusFor(credit, remaining),
+    };
   });
 }
 
-/** Allocates a porting cover amount across tranches oldest-first (so the
- * best-seasoned money is credited first), then reports any leftover porting
- * amount beyond every tranche's combined capacity as one fresh, no-history
- * portion. */
-export function allocatePortingCover(tranches: CoverTranche[], portingCoverAmount: number): TranchePortion[] {
-  let remaining = Math.max(0, portingCoverAmount);
-  const portions: TranchePortion[] = [];
+const longerBy = (newYears: number, existing: number | null | undefined): number | null =>
+  existing != null && newYears > existing ? newYears - existing : null;
 
-  for (const t of tranches) {
-    if (remaining <= 1e-9) break;
-    const alloc = Math.min(t.amount, remaining);
-    if (alloc > 1e-9) {
-      portions.push({
-        amount: alloc,
-        sinceYear: t.sinceYear,
-        heldYears: t.heldYears,
-        initialCompleted: true, // every real/bonus-extended tranche has existed >=1 full policy year
-        specificIllnessRemainingYears: Math.max(0, SPECIFIC_ILLNESS_WAITING_PERIOD_YEARS - t.heldYears),
-        specificIllnessCompleted: t.heldYears >= SPECIFIC_ILLNESS_WAITING_PERIOD_YEARS,
-      });
-      remaining -= alloc;
-    }
+export function calculatePorting(input: PortingInput): PortingResult {
+  const errors = validatePortingInput(input);
+  if (errors.length) throw new Error(errors.join(" "));
+
+  const y = input.currentPolicyYear;
+  const join = input.joinedInPolicyYear ?? 1;
+  const completedYears = y - join;
+  // Money that existed before this person joined only covers them from their join year.
+  const heldYears = (fromYear: number) => Math.max(0, y - Math.max(fromYear, join));
+
+  // Everything in force by the join year counts as one "original" portion for this person.
+  const tranches: BaseTranche[] = [];
+  for (const t of buildBaseTranches(input.sumInsuredSteps)) {
+    const from = Math.max(t.fromYear, join);
+    const last = tranches[tranches.length - 1];
+    if (last && last.fromYear === from) last.amount += t.amount;
+    else tranches.push({ amount: t.amount, fromYear: from });
   }
+  const currentBase = tranches.reduce((sum, t) => sum + t.amount, 0);
+  const newestHeld = tranches.length ? heldYears(tranches[tranches.length - 1].fromYear) : 0;
 
-  if (remaining > 1e-9) {
-    portions.push({
-      amount: remaining,
-      sinceYear: null,
-      heldYears: 0,
-      initialCompleted: false,
-      specificIllnessRemainingYears: SPECIFIC_ILLNESS_WAITING_PERIOD_YEARS,
-      specificIllnessCompleted: false,
+  // Existing money, oldest first, then bonus.
+  const existing: CoverPortion[] = tranches.map((t, i) => ({
+    key: `base-${i}`,
+    kind: "base",
+    label: t.fromYear <= join ? `Original sum insured (from Year ${join})` : `Increase effective Year ${t.fromYear}`,
+    amount: t.amount,
+    effectiveFromPolicyYear: Math.max(t.fromYear, join),
+    completedYears: heldYears(t.fromYear),
+  }));
+  if (input.accruedBonus > 0) {
+    existing.push({
+      key: "bonus",
+      kind: "bonus",
+      label: "Accrued cumulative bonus",
+      amount: input.accruedBonus,
+      effectiveFromPolicyYear: null,
+      completedYears: newestHeld,
     });
   }
 
-  return portions;
-}
+  const eligibleAmount = currentBase + input.accruedBonus;
+  const newSI = input.newSumInsured;
 
-/** A declared PED group's waiting-period clock runs from its own declared
- * policy year through to the current policy year — never from the main
- * policy's own inception date (see PED WAITING PERIOD in the spec).
- *
- * The two declaration paths use deliberately different formulas, pinned
- * down from the product spec's own worked numbers (3-year policy):
- *   - "Declared at inception" -> 3 years served (0 remaining, completed).
- *   - "Declared in Year 2"    -> 1 year served (2 remaining).
- *   - "Declared in Year 3"    -> 0 years served (3 remaining).
- * A cover tranche dated to policy year X has held years = N - X + 1 (the
- * year it first appeared already counts fully towards it — see
- * deriveCoverTranches). A PED behaves that same inclusive way ONLY when
- * declared at inception (present from before Year 1 even starts, so all N
- * years count). An EXPLICITLY chosen declaration year is a disclosure made
- * AT that year's renewal — the waiting period clock starts running from
- * that renewal, so year X itself is the renewal boundary, not a served
- * year, and only the (N - X) full years after it count: servedYears = N -
- * declaredYear, one less than the inclusive formula. The UI only offers
- * declaredYear starting the year AFTER a member's own join year — "at
- * inception" is the one, unambiguous way to represent that member's own
- * first policy year. */
-export function computePedGroupResult(group: PedGroupInput, policyYears: number, memberSinceYear: number): PedResult {
-  if (!group.declared) {
+  // Fill the new sum insured with the oldest existing money first.
+  const portions: CoverPortion[] = [];
+  let room = newSI;
+  for (const p of existing) {
+    if (room <= 0) break;
+    const take = Math.min(p.amount, room);
+    portions.push({ ...p, amount: take });
+    room -= take;
+  }
+  const carriedAmount = newSI - room;
+  const enhancedAmount = Math.max(0, room);
+  if (enhancedAmount > 0) {
+    portions.push({
+      key: "enhanced",
+      kind: "enhanced",
+      label: "Enhanced cover (new at porting)",
+      amount: enhancedAmount,
+      effectiveFromPolicyYear: null,
+      completedYears: 0,
+    });
+  }
+
+  const w = input.newPlanWaiting;
+  const ex = input.existingPlanWaiting ?? {};
+
+  const initialRows: InitialRow[] = portions.map((p) => ({
+    portionKey: p.key,
+    portionKind: p.kind,
+    portionLabel: p.label,
+    amount: p.amount,
+    status: p.kind === "enhanced" ? "fresh" : p.completedYears >= 1 ? "prior_cover" : "confirm",
+  }));
+
+  const specificGeneral: WaitingItemResult = {
+    key: "specific-general",
+    kind: "specific_general",
+    name: "Specific illnesses (general)",
+    waitingYears: w.specificIllnessYears,
+    existingPlanWaitingYears: ex.specificIllnessYears ?? null,
+    longerByYears: longerBy(w.specificIllnessYears, ex.specificIllnessYears),
+    rows: waitingRows(portions, w.specificIllnessYears, Infinity),
+  };
+
+  const specificNamed: WaitingItemResult[] = input.illnesses.map((ill) => ({
+    key: `illness-${ill.id}`,
+    kind: "specific_named",
+    name: ill.name.trim(),
+    waitingYears: ill.waitingYears,
+    existingPlanWaitingYears: ill.existingPlanWaitingYears ?? null,
+    longerByYears: longerBy(ill.waitingYears, ill.existingPlanWaitingYears),
+    rows: waitingRows(portions, ill.waitingYears, Infinity),
+  }));
+
+  const peds: WaitingItemResult[] = input.peds.map((ped) => {
+    const sinceDeclaration = ped.declaredInPolicyYear === null ? 0 : heldYears(ped.declaredInPolicyYear);
+    const override = ped.override && ped.override.reason.trim() ? { creditYears: ped.override.creditYears, reason: ped.override.reason.trim() } : null;
+    const cap = override ? override.creditYears : sinceDeclaration;
     return {
-      id: group.id,
-      conditions: group.conditions,
-      declaredLabel: "Undeclared",
-      declared: false,
-      servedYears: 0,
-      remainingYears: PED_WAITING_PERIOD_YEARS,
-      completed: false,
+      key: `ped-${ped.id}`,
+      kind: "ped",
+      name: ped.name.trim(),
+      waitingYears: w.pedYears,
+      existingPlanWaitingYears: ex.pedYears ?? null,
+      longerByYears: longerBy(w.pedYears, ex.pedYears),
+      rows: waitingRows(portions, w.pedYears, cap),
+      declaredInPolicyYear: ped.declaredInPolicyYear,
+      yearsSinceDeclaration: ped.declaredInPolicyYear === null ? null : sinceDeclaration,
+      override,
     };
+  });
+
+  return {
+    currentPolicyYear: y,
+    joinedInPolicyYear: join,
+    completedYears,
+    currentBaseSumInsured: currentBase,
+    accruedBonus: input.accruedBonus,
+    eligibleAmount,
+    carriedAmount,
+    enhancedAmount,
+    notCarriedAmount: Math.max(0, eligibleAmount - newSI),
+    newSumInsured: newSI,
+    portions,
+    initialWaitingDays: w.initialDays,
+    initialRows,
+    specificGeneral,
+    specificNamed,
+    peds,
+  };
+}
+
+// ─── Formatting & customer explanation ──────────────────────────────────────
+
+const trimNum = (n: number) => (Math.round(n * 100) / 100).toString();
+
+/** ₹ amount in Indian style: "₹15 lakh", "₹1.5 crore", "₹75,000". */
+export function formatInr(amount: number): string {
+  if (amount >= 1_00_00_000) return `₹${trimNum(amount / 1_00_00_000)} crore`;
+  if (amount >= 1_00_000) return `₹${trimNum(amount / 1_00_000)} lakh`;
+  return `₹${Math.round(amount).toLocaleString("en-IN")}`;
+}
+
+export const yearsText = (n: number) => `${n} year${n === 1 ? "" : "s"}`;
+
+/** Groups an item's rows by remaining years, adding up the amounts. */
+export function groupByRemaining(rows: WaitingRow[]): { remainingYears: number; amount: number }[] {
+  const map = new Map<number, number>();
+  for (const r of rows) map.set(r.remainingYears, (map.get(r.remainingYears) ?? 0) + r.amount);
+  return [...map.entries()].sort((a, b) => a[0] - b[0]).map(([remainingYears, amount]) => ({ remainingYears, amount }));
+}
+
+function itemSentence(item: WaitingItemResult): string {
+  const groups = groupByRemaining(item.rows);
+  if (groups.length === 1) {
+    const g = groups[0];
+    return g.remainingYears === 0
+      ? `fully served on the whole ${formatInr(g.amount)}`
+      : `${yearsText(g.remainingYears)} still to serve on the whole ${formatInr(g.amount)}`;
   }
-
-  let servedYears: number;
-  let declaredLabel: string;
-  if (group.declaredSinceInception) {
-    servedYears = Math.max(0, policyYears - memberSinceYear + 1);
-    declaredLabel = "Declared at inception";
-  } else {
-    const declaredYear = group.declaredYear ?? memberSinceYear;
-    servedYears = Math.max(0, policyYears - declaredYear);
-    declaredLabel = `Declared in Year ${declaredYear}`;
-  }
-
-  const remainingYears = Math.max(0, PED_WAITING_PERIOD_YEARS - servedYears);
-  return {
-    id: group.id,
-    conditions: group.conditions,
-    declaredLabel,
-    declared: true,
-    servedYears,
-    remainingYears,
-    completed: remainingYears === 0,
-  };
+  return groups
+    .map((g) => (g.remainingYears === 0 ? `already served on ${formatInr(g.amount)}` : `${yearsText(g.remainingYears)} to serve on ${formatInr(g.amount)}`))
+    .join("; ");
 }
 
-/** An Undeclared PEDs section entry — always a fresh, full 3-year clock; no
- * declaration year is ever asked for or used (see UNDECLARED PEDs). */
-export function computeUndeclaredPedResult(id: string, conditions: string): PedResult {
-  return {
-    id,
-    conditions,
-    declaredLabel: "Undeclared",
-    declared: false,
-    servedYears: 0,
-    remainingYears: PED_WAITING_PERIOD_YEARS,
-    completed: false,
-  };
-}
-
-/** Summarizes a set of tranche portions into one of the three states the
- * product spec calls for (Completed / Partially remaining / Fresh) for a
- * given waiting-period category. */
-export function aggregateTrancheStatus(
-  portions: TranchePortion[],
-  field: "initial" | "specificIllness"
-): WaitingPeriodStatus {
-  if (portions.length === 0) return "fresh";
-  const completedFlags = portions.map((p) => (field === "initial" ? p.initialCompleted : p.specificIllnessCompleted));
-  if (completedFlags.every((c) => c)) return "completed";
-  if (completedFlags.every((c) => !c)) return "fresh";
-  return "partial";
-}
-
-/** Same three-state summary, applied across every PED result for one
- * member. "none" is a 4th, PED-specific case (the member declared no PEDs
- * at all, so there is nothing to summarize). */
-export function aggregatePedStatus(pedResults: PedResult[]): WaitingPeriodStatus | "none" {
-  if (pedResults.length === 0) return "none";
-  if (pedResults.every((p) => p.completed)) return "completed";
-  if (pedResults.every((p) => p.servedYears === 0)) return "fresh";
-  return "partial";
-}
-
-function calculateMemberResult(
-  member: MemberInput,
-  ownerTranchesWithBonus: CoverTranche[],
-  policyYears: number,
-  portingCoverAmount: number
-): MemberResult {
-  const effectiveTranches = computeEffectiveTranchesForMember(ownerTranchesWithBonus, policyYears, member.memberSinceYear);
-  const tranches = allocatePortingCover(effectiveTranches, portingCoverAmount);
-  const carryForwardAmount = tranches.filter((t) => t.sinceYear !== null).reduce((sum, t) => sum + t.amount, 0);
-  const freshAmount = tranches.filter((t) => t.sinceYear === null).reduce((sum, t) => sum + t.amount, 0);
-
-  const pedResults: PedResult[] = member.hasPeds
-    ? [
-        ...member.pedGroups.map((g) => computePedGroupResult(g, policyYears, member.memberSinceYear)),
-        ...member.undeclaredPedConditions
-          .filter((c) => c.trim().length > 0)
-          .map((c, i) => computeUndeclaredPedResult(`${member.id}-undeclared-${i}`, c)),
-      ]
-    : [];
-
-  return {
-    id: member.id,
-    relationship: member.relationship,
-    memberSinceYear: member.memberSinceYear,
-    tranches,
-    carryForwardAmount,
-    freshAmount,
-    initialStatus: aggregateTrancheStatus(tranches, "initial"),
-    specificIllnessStatus: aggregateTrancheStatus(tranches, "specificIllness"),
-    pedResults,
-    pedStatus: aggregatePedStatus(pedResults),
-  };
-}
-
-/** Top-level entry point — pure function, deterministic: the same input
- * always produces the same output (see CALCULATION ARCHITECTURE in the
- * spec). No AI/LLM calls, no fuzzy matching, no medical reasoning. */
-export function calculatePortingAssist(input: PortingAssistInput): PortingAssistResult {
-  const policyYears = input.coverHistory.length;
-  const ownerTranches = deriveCoverTranches(input.coverHistory);
-  const ownerTranchesWithBonus = mergeBonusIntoTranches(ownerTranches, input.availableBonus);
-  const currentCoverAmount = ownerTranches.reduce((sum, t) => sum + t.amount, 0);
-  const eligibleCarryForwardCapacity = ownerTranchesWithBonus.reduce((sum, t) => sum + t.amount, 0);
-
-  const ownerPortions = allocatePortingCover(ownerTranchesWithBonus, input.portingCoverAmount);
-  const totalCarryForwardAmount = ownerPortions.filter((t) => t.sinceYear !== null).reduce((s, t) => s + t.amount, 0);
-  const totalFreshAmount = ownerPortions.filter((t) => t.sinceYear === null).reduce((s, t) => s + t.amount, 0);
-
-  const members = input.members.map((m) =>
-    calculateMemberResult(m, ownerTranchesWithBonus, policyYears, input.portingCoverAmount)
+/** Plain-language summary an advisor can copy and share with the customer. */
+export function buildCustomerExplanation(result: PortingResult, opts: { newPlanName?: string; existingPlanName?: string } = {}): string {
+  const plan = opts.newPlanName?.trim() || "the new plan";
+  const lines: string[] = [];
+  lines.push(`Porting summary${opts.newPlanName?.trim() ? ` – ${opts.newPlanName.trim()}` : ""}`);
+  lines.push("");
+  lines.push(
+    result.joinedInPolicyYear > 1
+      ? `You joined your current policy in Policy Year ${result.joinedInPolicyYear} and it is now in Policy Year ${result.currentPolicyYear}, so you have ${yearsText(result.completedYears)} of continuous cover that can count towards waiting periods.`
+      : `You are in Policy Year ${result.currentPolicyYear} of your current policy, so you have ${yearsText(result.completedYears)} of continuous cover that can count towards waiting periods.`,
   );
+  const bonusPart = result.accruedBonus > 0 ? ` (${formatInr(result.currentBaseSumInsured)} sum insured + ${formatInr(result.accruedBonus)} accrued bonus)` : "";
+  lines.push(`Cover that keeps its waiting-period credit: up to ${formatInr(result.eligibleAmount)}${bonusPart}.`);
+  if (result.enhancedAmount > 0) {
+    lines.push(
+      `Your new sum insured is ${formatInr(result.newSumInsured)}. Of this, ${formatInr(result.carriedAmount)} carries your existing credit and the extra ${formatInr(result.enhancedAmount)} is new (enhanced) cover, where all waiting periods start fresh.`,
+    );
+  } else if (result.notCarriedAmount > 0) {
+    lines.push(
+      `Your new sum insured is ${formatInr(result.newSumInsured)}, which is lower than your eligible cover, so the whole ${formatInr(result.newSumInsured)} carries your existing credit.`,
+    );
+  } else {
+    lines.push(`Your new sum insured is ${formatInr(result.newSumInsured)}, and all of it carries your existing credit.`);
+  }
+  lines.push("");
+  lines.push("Waiting periods under " + plan + ":");
 
-  return {
-    policyYears,
-    currentCoverAmount,
-    eligibleCarryForwardCapacity,
-    totalCarryForwardAmount,
-    totalFreshAmount,
-    ownerTranches: ownerPortions,
-    members,
-  };
-}
+  const hasPrior = result.initialRows.some((r) => r.status === "prior_cover");
+  const enhancedInitial = result.initialRows.find((r) => r.status === "fresh");
+  let initial = `• Initial waiting period (${result.initialWaitingDays} days): `;
+  initial += hasPrior ? "you already have continuous cover, so this normally does not apply again to your existing cover" : "to be confirmed with the insurer";
+  if (enhancedInitial) initial += `; it applies afresh to the extra ${formatInr(enhancedInitial.amount)}`;
+  initial += ". This depends on the plan's terms and should be confirmed with the insurer.";
+  lines.push(initial);
 
-/** A member result stripped of its own identity fields, for equality
- * comparison — two members "have the same result" when everything BUT who
- * they are matches. */
-type ComparableMemberResult = Omit<MemberResult, "id" | "relationship" | "memberSinceYear"> & { memberSinceYear: number };
-
-function toComparable(m: MemberResult): ComparableMemberResult {
-  const { id: _id, relationship: _relationship, ...rest } = m;
-  return rest;
-}
-
-export interface ConsolidatedMemberGroup {
-  memberIds: string[];
-  relationships: string[];
-  result: MemberResult;
-}
-
-/** Groups members whose full calculated result is identical, so the UI can
- * say "Self and Spouse: same waiting-period status" instead of repeating
- * identical detail twice (see FAMILY OUTPUT in the spec). Order-preserving:
- * groups appear in the order their first member appears in `members`. */
-export function groupMembersByIdenticalResult(members: MemberResult[]): ConsolidatedMemberGroup[] {
-  const groups: { key: string; group: ConsolidatedMemberGroup }[] = [];
-  for (const member of members) {
-    const key = JSON.stringify(toComparable(member));
-    const existing = groups.find((g) => g.key === key);
-    if (existing) {
-      existing.group.memberIds.push(member.id);
-      existing.group.relationships.push(member.relationship);
-    } else {
-      groups.push({ key, group: { memberIds: [member.id], relationships: [member.relationship], result: member } });
+  lines.push(`• Specific illnesses (${yearsText(result.specificGeneral.waitingYears)}): ${itemSentence(result.specificGeneral)}.`);
+  for (const ill of result.specificNamed) {
+    lines.push(`• ${ill.name} (${yearsText(ill.waitingYears)}): ${itemSentence(ill)}.`);
+  }
+  for (const ped of result.peds) {
+    lines.push(`• ${ped.name} – pre-existing condition (${yearsText(ped.waitingYears)}): ${itemSentence(ped)}.`);
+  }
+  // PEDs share one new-plan PED waiting period, so they get one note.
+  const firstLongerPed = result.peds.find((i) => i.longerByYears);
+  const longer = [result.specificGeneral, ...result.specificNamed, ...(firstLongerPed ? [firstLongerPed] : [])].filter((i) => i.longerByYears);
+  if (longer.length) {
+    lines.push("");
+    for (const i of longer) {
+      const what = i.kind === "ped" ? "pre-existing conditions" : i.kind === "specific_named" ? i.name : "specific illnesses";
+      lines.push(
+        `Note: ${plan}'s waiting period for ${what} is ${yearsText(i.waitingYears)}, longer than your current plan's ${yearsText(i.existingPlanWaitingYears ?? 0)}. The extra time is included above.`,
+      );
     }
   }
-  return groups.map((g) => g.group);
-}
-
-/** Full Indian-numbering rupee format for the results view, e.g. 2000000 ->
- * "20,00,000". Deliberately full figures, not Lakh/Crore-abbreviated —
- * Porting Assist's own reference layout shows amounts this way, unlike
- * Cover Projection Assist's formatINR (Lakh/Crore short form). */
-export function formatRupees(amount: number): string {
-  return Math.round(amount).toLocaleString("en-IN");
-}
-
-/** Basic, non-medical input validation (see VALIDATION in the spec) — only
- * structural checks, never anything about whether a condition is really a
- * PED. Returns a flat list of human-readable error messages; empty means
- * valid. */
-export function validatePortingAssistInput(input: PortingAssistInput): string[] {
-  const errors: string[] = [];
-  const policyYears = input.coverHistory.length;
-
-  if (policyYears < 1) errors.push("Enter at least one policy year of cover history.");
-  for (const entry of input.coverHistory) {
-    if (!Number.isFinite(entry.coverAmount) || entry.coverAmount < 0) {
-      errors.push(`Enter a valid cover amount for Year ${entry.policyYear}.`);
-    }
-  }
-  if (!Number.isFinite(input.availableBonus) || input.availableBonus < 0) {
-    errors.push("Enter a valid available bonus amount (0 or more).");
-  }
-  if (!Number.isFinite(input.portingCoverAmount) || input.portingCoverAmount <= 0) {
-    errors.push("Enter a valid porting cover amount.");
-  }
-  if (input.members.length === 0) {
-    errors.push("Add at least one member.");
-  }
-
-  for (const member of input.members) {
-    if (member.memberSinceYear < 1 || member.memberSinceYear > policyYears) {
-      errors.push(`${member.relationship || "A member"}'s "Member Since" year must fall within the policy's ${policyYears}-year history.`);
-    }
-    if (member.hasPeds) {
-      for (const group of member.pedGroups) {
-        if (!group.conditions.trim()) {
-          errors.push(`${member.relationship || "A member"} has a PED group with no condition entered.`);
-        }
-        if (group.declared && !group.declaredSinceInception) {
-          if (group.declaredYear === null) {
-            errors.push(`${member.relationship || "A member"} has a declared PED with no declaration year selected.`);
-          } else if (group.declaredYear <= member.memberSinceYear || group.declaredYear > policyYears) {
-            errors.push(
-              `${member.relationship || "A member"}'s PED declaration year must fall after when they joined (Year ${member.memberSinceYear}) and no later than the current policy year (Year ${policyYears}) — use "Declared since inception" for their own first policy year.`
-            );
-          }
-        }
-      }
-    }
-  }
-
-  return errors;
+  lines.push("");
+  lines.push(
+    "This is an estimate based on the details shared. The final waiting periods depend on the new insurer's acceptance, underwriting and the plan's terms.",
+  );
+  return lines.join("\n");
 }

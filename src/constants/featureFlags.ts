@@ -6,8 +6,21 @@
  * rules or backend. Set it back to `true` and redeploy to bring it back.
  */
 
-/** Porting Assist — on hold indefinitely (Dec 2026). Flip to `true` to restore. */
-export const PORTING_ASSIST_ENABLED = false;
+/**
+ * Porting Assist — rebuilt for one individual (Dec 2026) and shown on the
+ * STAGING deployment only. The decision is made by the server from the
+ * Cloud Run service it runs as (src/server/deploymentFeatures.ts) and
+ * handed over by /deployment-features.js before the app loads. Production,
+ * local runs and tests all read `false` here unless the server says
+ * otherwise.
+ */
+declare global {
+  interface Window {
+    __DITTO_DEPLOYMENT__?: { portingAssist?: boolean };
+  }
+}
+export const PORTING_ASSIST_ENABLED: boolean =
+  typeof window !== "undefined" && window.__DITTO_DEPLOYMENT__?.portingAssist === true;
 
 /** Feature ids currently switched off above. */
 const SWITCHED_OFF_FEATURE_IDS: ReadonlySet<string> = new Set(PORTING_ASSIST_ENABLED ? [] : ["porting_assist"]);

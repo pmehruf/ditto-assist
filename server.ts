@@ -151,6 +151,7 @@ import { ruleMatchesCaller, levelAllows, type ActionType as AccessActionType } f
 import { evaluateAccess, getGroupFeatureLevels } from "./src/server/accessControl/evaluateAccess.js";
 import { countCatalogDependencies, blocksDeletion, needsConfirmation, describeDependencies } from "./src/server/accessControl/catalogDependencies.js";
 import { describeUserAccessChanges } from "./src/server/accessControl/describeUserAccessChanges.js";
+import { resolveDeploymentFeatures, deploymentFeaturesScript } from "./src/server/deploymentFeatures.js";
 
 dotenv.config();
 
@@ -250,6 +251,17 @@ app.use(express.json());
 app.use(cookieParser());
 app.use(attachUser);
 app.use("/assets", express.static(path.join(process.cwd(), "assets")));
+
+// Deployment-level feature switches (see src/server/deploymentFeatures.ts).
+// Decided once at startup from this Cloud Run service's own name, then
+// handed to the browser by a tiny script index.html loads before the app.
+// Porting Assist is on for the staging service only.
+const DEPLOYMENT_FEATURES = resolveDeploymentFeatures(process.env);
+console.log(`[Features] Porting Assist: ${DEPLOYMENT_FEATURES.portingAssist ? "ON" : "off"} (service: ${process.env.K_SERVICE || "local"})`);
+app.get("/deployment-features.js", (_req, res) => {
+  res.set("Cache-Control", "no-store");
+  res.type("application/javascript").send(deploymentFeaturesScript(DEPLOYMENT_FEATURES));
+});
 
 const PORT = Number(process.env.PORT) || 3000;
 // Lazy initialization of GoogleGenAI as suggested in Environment constraints
