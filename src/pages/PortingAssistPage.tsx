@@ -1043,6 +1043,36 @@ function buildCombinedExplanation(outcomes: { label: string; result: PortingResu
   return out.join("\n");
 }
 
+/** Row keys of the waiting-period table: "initial" plus each item's key. */
+const INITIAL_ROW = "initial";
+
+/**
+ * Waiting-period rows (initial, specific diseases, individual illnesses)
+ * that come out exactly the same for every member, so they can be shown
+ * once. PEDs are personal and always stay with their member.
+ */
+function commonRowKeys(outcomes: MemberOutcome[], yearName: (y: number) => string): string[] {
+  if (outcomes.length < 2) return [];
+  const signature = (o: MemberOutcome, key: string): string => {
+    const r = o.result;
+    const item = key === INITIAL_ROW ? null : [r.specificGeneral, ...r.specificNamed].find((i) => i.key === key);
+    if (key !== INITIAL_ROW && !item) return "";
+    const cols = buildColumns(r, item ? [item] : [], yearName);
+    return JSON.stringify([item ? itemNote(item, r, yearName) : r.initialWaitingDays, item?.longerByYears ?? null, cols.map((c) => {
+      const st = cellStatus(c, item, r);
+      return [c.title, c.amount, st.tone, st.text];
+    })]);
+  };
+  const first = outcomes[0].result;
+  const keys = [INITIAL_ROW, first.specificGeneral.key, ...first.specificNamed.map((i) => i.key)];
+  return keys.filter((k) => {
+    const sig = signature(outcomes[0], k);
+    return sig !== "" && outcomes.every((o) => signature(o, k) === sig);
+  });
+}
+
+const rowKeysOf = (r: PortingResult): string[] => [INITIAL_ROW, r.specificGeneral.key, ...r.specificNamed.map((i) => i.key), ...r.peds.map((i) => i.key)];
+
 type Tone = "done" | "left" | "fresh" | "neutral";
 /** Status of one waiting period on one column of the table (shared by the result card and the image). */
 function cellStatus(c: Column, item: WaitingItemResult | null, result: PortingResult): { tone: Tone; text: string; note: string } {
@@ -1079,6 +1109,9 @@ function MemberResult({
   showHeader,
   part,
   showYears = true,
+  rows,
+  heading,
+  common = false,
   dark,
   divider,
   textMain,
@@ -1091,6 +1124,12 @@ function MemberResult({
   part: "cover" | "waiting" | "all";
   /** Show "(n years)" next to the base sum insured (hidden when members have different years). */
   showYears?: boolean;
+  /** Only these table rows ("initial" and item keys); all rows when left out. */
+  rows?: string[];
+  /** Replaces the member name line, e.g. for the "All members" table. */
+  heading?: { label: string; note: string };
+  /** Shared table: members served different lengths of time, so the "already served" notes are left out. */
+  common?: boolean;
   dark: boolean;
   divider: string;
   textMain: string;
@@ -1098,9 +1137,12 @@ function MemberResult({
   yearName: (y: number) => string;
 }) {
   const { result } = outcome;
-  const items: WaitingItemResult[] = [result.specificGeneral, ...result.specificNamed, ...result.peds];
+  const allItems: WaitingItemResult[] = [result.specificGeneral, ...result.specificNamed, ...result.peds];
+  const items = rows ? allItems.filter((i) => rows.includes(i.key)) : allItems;
+  const showInitial = !rows || rows.includes(INITIAL_ROW);
   const columns = buildColumns(result, items, yearName);
-  const flagged = [result.specificGeneral, ...result.specificNamed, ...result.peds.slice(0, 1)].filter((i) => i.longerByYears);
+  const flaggedPed = items.find((i) => i.kind === "ped" && i.longerByYears);
+  const flagged = [...items.filter((i) => i.kind !== "ped" && i.longerByYears), ...(flaggedPed ? [flaggedPed] : [])];
   const baseParts = result.portions.filter((p) => p.kind === "base");
   const bonusPart = result.portions.find((p) => p.kind === "bonus");
 
@@ -1130,9 +1172,9 @@ function MemberResult({
     <div className="space-y-4">
       {showHeader && (
         <div className="flex flex-wrap items-baseline gap-2">
-          <h3 className={`text-[14px] font-extrabold ${textMain}`}>{outcome.label}</h3>
+          <h3 className={`text-[14px] font-extrabold ${textMain}`}>{heading ? heading.label : outcome.label}</h3>
           <span className={`text-[12px] ${textMuted}`}>
-            {outcome.coveredNote} · {yearsText(result.completedYears)} by the porting renewal
+            {heading ? heading.note : `${outcome.coveredNote} · ${yearsText(result.completedYears)} by the porting renewal`}
           </span>
         </div>
       )}
@@ -1236,6 +1278,7 @@ function MemberResult({
               </tr>
             </thead>
             <tbody>
+              {showInitial && (
               <tr className={`border-b ${divider}`}>
                 <td className={tdCls}>
                   <div className="font-bold">Initial waiting period</div>
@@ -1250,6 +1293,7 @@ function MemberResult({
                   );
                 })}
               </tr>
+              )}
               {items.map((item) => (
                 <tr key={item.key} className={`border-b ${divider}`}>
                   <td className={tdCls}>
@@ -1267,7 +1311,7 @@ function MemberResult({
                     return (
                       <td key={c.key} className={tdCls}>
                         {chip(s.tone, s.text)}
-                        <div className={`text-[11px] mt-0.5 ${textMuted}`}>{s.note}</div>
+                        <div className={`text-[11px] mt-0.5 ${textMuted}`}>{common && !c.enhanced ? "" : s.note}</div>
                       </td>
                     );
                   })}
@@ -1318,6 +1362,7 @@ function ResultView({
 }) {
   const [copied, setCopied] = useState(false);
   const many = outcomes.length > 1;
+  const common = commonRowKeys(outcomes, yearName);
   const sameYears = outcomes.every((o) => o.result.completedYears === outcomes[0].result.completedYears);
   const explanation = buildCombinedExplanation(outcomes, { newPlanName: portingPlanName, existingPlanName: currentPlanName });
 
@@ -1369,11 +1414,38 @@ function ResultView({
               {outcomes[0].result.enhancedAmount > 0 ? "Waiting periods on the enhanced cover start fresh, subject to the new plan's terms." : ""}
             </p>
           </div>
-          {outcomes.map((o) => (
-            <div key={o.id}>
-              <MemberResult outcome={o} showHeader part="waiting" dark={dark} divider={divider} textMain={textMain} textMuted={textMuted} yearName={yearName} />
-            </div>
-          ))}
+          {common.length > 0 && (
+            <MemberResult
+              outcome={outcomes[0]}
+              showHeader
+              part="waiting"
+              rows={common}
+              heading={{ label: "All members", note: "the same for everyone on this policy" }}
+              common
+              dark={dark}
+              divider={divider}
+              textMain={textMain}
+              textMuted={textMuted}
+              yearName={yearName}
+            />
+          )}
+          {outcomes.map((o) => {
+            const own = rowKeysOf(o.result).filter((k) => !common.includes(k));
+            return (
+              <div key={o.id}>
+                {own.length ? (
+                  <MemberResult outcome={o} showHeader part="waiting" rows={own} dark={dark} divider={divider} textMain={textMain} textMuted={textMuted} yearName={yearName} />
+                ) : (
+                  <p className={`text-[13px] ${textMain}`}>
+                    <b>{o.label}</b>{" "}
+                    <span className={textMuted}>
+                      {o.coveredNote} · {yearsText(o.result.completedYears)} by the porting renewal · no pre-existing diseases, waiting periods as above
+                    </span>
+                  </p>
+                )}
+              </div>
+            );
+          })}
         </>
       )}
 
@@ -1415,6 +1487,9 @@ function ResultView({
 
 const IMG = {
   navy: "#0f2a4a",
+  // Cover Projection Assist's image-frame colours, run left to right so the
+  // title sits on the dark end and the logo on the teal end.
+  headerGradient: "linear-gradient(105deg, #0b1b3a 0%, #0d2747 38%, #0f4a5c 68%, #13897f 88%, #17a58c 100%)",
   ink: "#0f172a",
   muted: "#64748b",
   line: "#e2e8f0",
@@ -1447,6 +1522,7 @@ function PortingImage({
   const ref = useRef<HTMLDivElement>(null);
   const [status, setStatus] = useState<{ text: string; error: boolean }>({ text: "", error: false });
   const many = outcomes.length > 1;
+  const common = commonRowKeys(outcomes, yearName);
 
   // Same capture path (and web-font guard) as Cover Projection Assist's image export.
   const capture = async (): Promise<Blob | null> => {
@@ -1519,9 +1595,14 @@ function PortingImage({
     </span>
   );
 
-  const memberSection = (o: MemberOutcome, show: { cover: boolean; waiting: boolean; header: boolean; years: boolean }) => {
+  const memberSection = (
+    o: MemberOutcome,
+    show: { cover: boolean; waiting: boolean; header: boolean; years: boolean; rows?: string[]; heading?: { label: string; note: string }; emptyNote?: string; common?: boolean },
+  ) => {
     const { result } = o;
-    const items: WaitingItemResult[] = [result.specificGeneral, ...result.specificNamed, ...result.peds];
+    const allItems: WaitingItemResult[] = [result.specificGeneral, ...result.specificNamed, ...result.peds];
+    const items = show.rows ? allItems.filter((i) => show.rows!.includes(i.key)) : allItems;
+    const tableRows: (WaitingItemResult | null)[] = [...(!show.rows || show.rows.includes(INITIAL_ROW) ? [null] : []), ...items];
     const columns = buildColumns(result, items, yearName);
     const base = result.portions.filter((p) => p.kind === "base");
     const baseTotal = base.reduce((s, p) => s + p.amount, 0);
@@ -1544,12 +1625,13 @@ function PortingImage({
     );
 
     return (
-      <div key={`${o.id}-${show.cover ? "c" : ""}${show.waiting ? "w" : ""}`} style={{ padding: show.cover ? "18px 26px 20px" : "16px 26px 18px", borderTop: `1px solid ${IMG.line}` }}>
+      <div key={`${o.id}-${show.cover ? "c" : ""}${show.waiting ? "w" : ""}${show.heading ? "h" : ""}`} style={{ padding: show.cover ? "18px 26px 20px" : "16px 26px 18px", borderTop: `1px solid ${IMG.line}` }}>
         {show.header && (
           <div style={{ display: "flex", alignItems: "baseline", gap: 8, marginBottom: 12 }}>
-            <span style={{ fontSize: 16, fontWeight: 800, color: IMG.ink }}>{o.label}</span>
+            <span style={{ fontSize: 16, fontWeight: 800, color: IMG.ink }}>{show.heading ? show.heading.label : o.label}</span>
             <span style={{ fontSize: 12, color: IMG.muted }}>
-              {o.coveredNote} · {yearsText(result.completedYears)} of cover by the porting renewal
+              {show.heading ? show.heading.note : `${o.coveredNote} · ${yearsText(result.completedYears)} of cover by the porting renewal`}
+              {show.emptyNote ? ` · ${show.emptyNote}` : ""}
             </span>
           </div>
         )}
@@ -1598,7 +1680,7 @@ function PortingImage({
         </>
         )}
 
-        {show.waiting && (
+        {show.waiting && tableRows.length > 0 && (
         <div style={{ marginTop: show.cover ? 16 : 0, border: `1px solid ${IMG.line}`, borderRadius: 10, overflow: "hidden" }}>
           <div style={{ display: "grid", gridTemplateColumns: gridCols, background: IMG.soft, borderBottom: `1px solid ${IMG.line}` }}>
             <div style={{ padding: "8px 12px", fontSize: 11, fontWeight: 800, color: IMG.muted, letterSpacing: 0.4 }}>WAITING PERIOD</div>
@@ -1608,7 +1690,7 @@ function PortingImage({
               </div>
             ))}
           </div>
-          {[null, ...items].map((item, idx) => (
+          {tableRows.map((item, idx) => (
             <div key={item ? item.key : "initial"} style={{ display: "grid", gridTemplateColumns: gridCols, borderTop: idx > 0 ? `1px solid ${IMG.line}` : undefined }}>
               <div style={{ padding: "9px 12px" }}>
                 <div style={{ fontSize: 13, fontWeight: 800, color: IMG.ink }}>{item ? itemTitle(item) : "Initial waiting period"}</div>
@@ -1619,7 +1701,7 @@ function PortingImage({
                 return (
                   <div key={c.key} style={{ padding: "9px 12px" }}>
                     {pill(s.tone, s.text)}
-                    {s.note && <div style={{ fontSize: 11, color: IMG.muted, marginTop: 3 }}>{s.note}</div>}
+                    {s.note && !(show.common && !c.enhanced) && <div style={{ fontSize: 11, color: IMG.muted, marginTop: 3 }}>{s.note}</div>}
                   </div>
                 );
               })}
@@ -1644,7 +1726,7 @@ function PortingImage({
       </div>
       <div className="overflow-x-auto">
         <div ref={ref} style={{ width: 760, background: "#ffffff", borderRadius: 16, overflow: "hidden", fontFamily: "Manrope, sans-serif", border: `1px solid ${IMG.line}` }}>
-          <div style={{ background: IMG.navy, padding: "20px 26px 18px", display: "flex", justifyContent: "space-between", alignItems: "flex-start", gap: 16 }}>
+          <div style={{ backgroundColor: IMG.navy, backgroundImage: IMG.headerGradient, padding: "20px 26px 18px", display: "flex", justifyContent: "space-between", alignItems: "flex-start", gap: 16 }}>
             <div>
               <div style={{ fontSize: 11, fontWeight: 800, letterSpacing: 1.2, color: "#7dd3fc" }}>PORTING SUMMARY</div>
               <div style={{ fontSize: 22, fontWeight: 800, color: "#ffffff", marginTop: 4, lineHeight: 1.25 }}>
@@ -1660,7 +1742,11 @@ function PortingImage({
           {many ? (
             <>
               {memberSection(outcomes[0], { cover: true, waiting: false, header: false, years: outcomes.every((o) => o.result.completedYears === outcomes[0].result.completedYears) })}
-              {outcomes.map((o) => memberSection(o, { cover: false, waiting: true, header: true, years: true }))}
+              {common.length > 0 && memberSection(outcomes[0], { cover: false, waiting: true, header: true, years: true, rows: common, common: true, heading: { label: "All members", note: "the same for everyone on this policy" } })}
+              {outcomes.map((o) => {
+                const own = rowKeysOf(o.result).filter((k) => !common.includes(k));
+                return memberSection(o, { cover: false, waiting: own.length > 0, header: true, years: true, rows: own, emptyNote: own.length ? undefined : "no pre-existing diseases, waiting periods as above" });
+              })}
             </>
           ) : (
             memberSection(outcomes[0], { cover: true, waiting: true, header: false, years: true })
