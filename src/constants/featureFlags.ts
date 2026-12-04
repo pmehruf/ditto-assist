@@ -23,7 +23,7 @@ export const PORTING_ASSIST_ENABLED: boolean =
   typeof window !== "undefined" && window.__DITTO_DEPLOYMENT__?.portingAssist === true;
 
 /** Feature ids currently switched off above. */
-const SWITCHED_OFF_FEATURE_IDS: ReadonlySet<string> = new Set(PORTING_ASSIST_ENABLED ? [] : ["porting_assist"]);
+const SWITCHED_OFF_FEATURE_IDS: ReadonlySet<string> = new Set(PORTING_ASSIST_ENABLED ? [] : ["porting_assist", "porting_plan_config"]);
 
 /**
  * True when a feature is switched off and should not appear anywhere on

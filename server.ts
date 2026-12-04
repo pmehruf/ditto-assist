@@ -3201,7 +3201,7 @@ const isMissingTableError = (err: any) => /porting_plan_options/.test(String(err
 app.get("/api/porting-assist/plan-options", requireAuth, async (req: any, res) => {
   if (!portingAssistRoutesOn(res)) return;
   if (!(await requireFeatureAccess(req, res, "porting_assist", "Viewer", "Viewing Porting Assist plan lists"))) return;
-  const { level } = await evaluateAccess(getDb(), req.user?.email, "porting_assist");
+  const { level } = await evaluateAccess(getDb(), req.user?.email, "porting_plan_config");
   const canEdit = levelAllows(level, "Editor" as AccessActionType);
   try {
     const { portingPlanOptions } = createRepositories(getDb());
@@ -3226,7 +3226,7 @@ app.get("/api/porting-assist/plan-options", requireAuth, async (req: any, res) =
 
 app.post("/api/porting-assist/plan-options", requireAuth, async (req: any, res) => {
   if (!portingAssistRoutesOn(res)) return;
-  if (!(await requireFeatureAccess(req, res, "porting_assist", "Editor", "Adding a Porting Assist plan name"))) return;
+  if (!(await requireFeatureAccess(req, res, "porting_plan_config", "Editor", "Adding a Porting Assist plan name"))) return;
   const listType = req.body?.listType as PortingPlanListType;
   const name = cleanPlanName(req.body?.name);
   if (!PORTING_PLAN_LIST_TYPES.includes(listType)) return res.status(400).json({ error: "Choose which list the plan belongs to." });
@@ -3244,7 +3244,7 @@ app.post("/api/porting-assist/plan-options", requireAuth, async (req: any, res) 
 
 app.patch("/api/porting-assist/plan-options/:id", requireAuth, async (req: any, res) => {
   if (!portingAssistRoutesOn(res)) return;
-  if (!(await requireFeatureAccess(req, res, "porting_assist", "Editor", "Editing a Porting Assist plan name"))) return;
+  if (!(await requireFeatureAccess(req, res, "porting_plan_config", "Editor", "Editing a Porting Assist plan name"))) return;
   const id = Number(req.params.id);
   if (!Number.isInteger(id) || id <= 0) return res.status(400).json({ error: "Unknown plan." });
   const changes: { name?: string; active?: boolean } = {};

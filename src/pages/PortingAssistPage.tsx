@@ -3,18 +3,21 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
-// Porting Assist — one insured individual, Basic / Advanced.
+// Porting Assist — Basic / Advanced, one or more members.
 //
-// Compact single-card form (current policy → porting plan → PEDs), then a
-// short result: three figures, how the new sum insured is made up, the
-// waiting periods under the new plan, a customer explanation and a
-// shareable image. Policy years come from the policy start date and the
-// NEXT renewal (src/portingPolicyYear.ts); all waiting-period arithmetic is
-// in src/portingAssistEngine.ts. Plan names come from the editable lists
-// (Manage plan lists), which never change the calculation.
+// Policy-level details (current plan, start date, porting plan, waiting
+// periods) are entered once; each member then has their own cover and PEDs
+// (tabs, like QIP Exception Request's advisors). One combined result covers
+// every member: figures, how the new sum insured is made up, the waiting
+// periods under the new plan, a shareable image and a customer explanation.
+// Policy years come from the policy start date and the NEXT renewal
+// (src/portingPolicyYear.ts); all waiting-period arithmetic is in
+// src/portingAssistEngine.ts, run once per member. Plan names come from the
+// editable lists (Configure — porting_plan_config permission), which never
+// change the calculation.
 
 import { useEffect, useRef, useState, type ReactNode } from "react";
-import { Plus, Trash2, Copy, Check, AlertTriangle, ChevronDown, Settings2, Pencil, EyeOff, Eye, Download, ImageIcon, X } from "lucide-react";
+import { Plus, Trash2, Copy, Check, AlertTriangle, ChevronDown, Settings2, Pencil, EyeOff, Eye, Download, X, User } from "lucide-react";
 import { CustomSelect, type CustomSelectOption } from "../components/CustomSelect";
 import { DateInputDMY } from "../components/DateInputDMY";
 import { PrimaryCtaButton } from "../components/PrimaryCtaButton";
@@ -75,6 +78,29 @@ interface PedRow {
   overrideYears: string;
   overrideReason: string;
 }
+interface MemberForm {
+  id: string;
+  name: string;
+  /** Ticked when this member's details were copied from the member before. */
+  sameAsPrevious: boolean;
+  coveredSince: "inception" | "other";
+  coveredSinceYear: string;
+  baseSi: string;
+  bonus: string;
+  siChanged: boolean;
+  siChanges: SiChangeRow[];
+  newSi: string;
+  hasPed: "no" | "yes";
+  peds: PedRow[];
+}
+/** One member's calculated result, as shown in the result card and image. */
+interface MemberOutcome {
+  id: string;
+  label: string;
+  result: PortingResult;
+  /** "since inception" or "since 2025". */
+  coveredNote: string;
+}
 
 const CUSTOM = "__custom";
 let idCounter = 0;
@@ -83,6 +109,34 @@ const digitsOnly = (v: string) => v.replace(/[^\d]/g, "");
 const toNum = (v: string): number => (v.trim() === "" ? NaN : Number(v));
 const toOptNum = (v: string): number | null => (v.trim() === "" ? null : Number(v));
 const newPed = (): PedRow => ({ id: newId(), name: "", declared: "", overrideOn: false, overrideYears: "", overrideReason: "" });
+const newMember = (): MemberForm => ({
+  id: newId(),
+  name: "",
+  sameAsPrevious: false,
+  coveredSince: "inception",
+  coveredSinceYear: "",
+  baseSi: "",
+  bonus: "",
+  siChanged: false,
+  siChanges: [],
+  newSi: "",
+  hasPed: "no",
+  peds: [newPed()],
+});
+/** Copies every detail except the member's own id and name; all copied fields stay editable. */
+const copyMemberDetails = (from: MemberForm, to: MemberForm): MemberForm => ({
+  ...to,
+  coveredSince: from.coveredSince,
+  coveredSinceYear: from.coveredSinceYear,
+  baseSi: from.baseSi,
+  bonus: from.bonus,
+  siChanged: from.siChanged,
+  siChanges: from.siChanges.map((c) => ({ ...c, id: newId() })),
+  newSi: from.newSi,
+  hasPed: from.hasPed,
+  peds: from.peds.map((p) => ({ ...p, id: newId() })),
+});
+const memberLabel = (m: MemberForm, i: number) => m.name.trim() || `Member ${i + 1}`;
 
 const COLOURS = { existing: "#2563eb", bonus: "#0d9488", enhanced: "#f59e0b" };
 
@@ -139,22 +193,12 @@ export function PortingAssistPage({ theme }: PortingAssistPageProps) {
   const [plansError, setPlansError] = useState("");
   const [manageOpen, setManageOpen] = useState(false);
 
-  // Current policy
+  // Policy (shared by every member)
   const [currentPlan, setCurrentPlan] = useState("");
   const [currentPlanCustom, setCurrentPlanCustom] = useState("");
   const [startDate, setStartDate] = useState("");
-  const [coveredSince, setCoveredSince] = useState<"inception" | "other">("inception");
-  const [coveredSinceYear, setCoveredSinceYear] = useState("");
-  const [baseSi, setBaseSi] = useState("");
-  const [bonus, setBonus] = useState("");
-  // Advanced: sum insured history
-  const [siChanged, setSiChanged] = useState(false);
-  const [siChanges, setSiChanges] = useState<SiChangeRow[]>([]);
-
-  // Porting plan
   const [portingPlan, setPortingPlan] = useState("");
   const [portingPlanCustom, setPortingPlanCustom] = useState("");
-  const [newSi, setNewSi] = useState("");
   const [wpOpen, setWpOpen] = useState(false);
   const [initialDays, setInitialDays] = useState(String(DEFAULT_INITIAL_WAITING_DAYS));
   const [specificYears, setSpecificYears] = useState(String(DEFAULT_SPECIFIC_ILLNESS_WAITING_YEARS));
@@ -163,11 +207,11 @@ export function PortingAssistPage({ theme }: PortingAssistPageProps) {
   const [exPedYears, setExPedYears] = useState("");
   const [illnesses, setIllnesses] = useState<IllnessRow[]>([]);
 
-  // PEDs
-  const [hasPed, setHasPed] = useState<"no" | "yes">("no");
-  const [peds, setPeds] = useState<PedRow[]>([newPed()]);
+  // Members
+  const [members, setMembers] = useState<MemberForm[]>(() => [newMember()]);
+  const [activeId, setActiveId] = useState<string>(() => members[0].id);
 
-  const [result, setResult] = useState<PortingResult | null>(null);
+  const [outcomes, setOutcomes] = useState<MemberOutcome[] | null>(null);
   const [resultKey, setResultKey] = useState("");
   const [errors, setErrors] = useState<string[]>([]);
 
@@ -192,9 +236,6 @@ export function PortingAssistPage({ theme }: PortingAssistPageProps) {
   const today = todayLocal();
   const pyRaw = startDate ? getPolicyYearInfo(startDate, today) : null;
   const py: PolicyYearInfo | null = pyRaw && typeof pyRaw === "object" ? pyRaw : null;
-  const joinYear = coveredSince === "inception" ? 1 : toNum(coveredSinceYear);
-  const joinIsValid = Number.isInteger(joinYear) && joinYear >= 1;
-  const joinLabel = py && coveredSince === "other" ? py.commencedYears.find((y) => y.policyYear === joinYear) : undefined;
 
   const planChoices = (list: ListType): CustomSelectOption[] => [
     { value: "", label: "-- Select plan --" },
@@ -204,71 +245,83 @@ export function PortingAssistPage({ theme }: PortingAssistPageProps) {
   const currentPlanName = currentPlan === CUSTOM ? currentPlanCustom.trim() : currentPlan;
   const portingPlanName = portingPlan === CUSTOM ? portingPlanCustom.trim() : portingPlan;
 
-  const useHistory = advanced && siChanged;
-  const latestBase = (() => {
-    if (!useHistory) return toNum(baseSi);
-    const rows = [{ y: 1, a: toNum(baseSi) }, ...siChanges.map((c) => ({ y: toNum(c.year), a: toNum(c.amount) }))].filter((r) => Number.isFinite(r.y) && Number.isFinite(r.a));
+  const joinYearOf = (m: MemberForm) => (m.coveredSince === "inception" ? 1 : toNum(m.coveredSinceYear));
+  const usesHistory = (m: MemberForm) => advanced && m.siChanged;
+  const latestBaseOf = (m: MemberForm) => {
+    if (!usesHistory(m)) return toNum(m.baseSi);
+    const rows = [{ y: 1, a: toNum(m.baseSi) }, ...m.siChanges.map((c) => ({ y: toNum(c.year), a: toNum(c.amount) }))].filter((r) => Number.isFinite(r.y) && Number.isFinite(r.a));
     rows.sort((a, b) => a.y - b.y);
     return rows.length ? rows[rows.length - 1].a : NaN;
-  })();
-  const bonusNum = bonus.trim() === "" ? 0 : toNum(bonus);
-  const eligiblePreview = Number.isFinite(latestBase) ? latestBase + bonusNum : NaN;
-  const newSiNum = toNum(newSi);
-  const enhancedPreview = Number.isFinite(eligiblePreview) && Number.isFinite(newSiNum) ? Math.max(0, newSiNum - eligiblePreview) : NaN;
+  };
+  const bonusOf = (m: MemberForm) => (m.bonus.trim() === "" ? 0 : toNum(m.bonus));
 
-  const buildInput = (): PortingInput => ({
-    currentPolicyYear: py ? engineYearAtPorting(py) : NaN,
-    joinedInPolicyYear: joinYear,
-    sumInsuredSteps: useHistory
-      ? [{ fromPolicyYear: 1, baseSumInsured: toNum(baseSi) }, ...siChanges.map((c) => ({ fromPolicyYear: toNum(c.year), baseSumInsured: toNum(c.amount) }))]
-      : [{ fromPolicyYear: 1, baseSumInsured: toNum(baseSi) }],
-    accruedBonus: bonusNum,
-    newSumInsured: newSiNum,
-    newPlanWaiting: { initialDays: toNum(initialDays), specificIllnessYears: toNum(specificYears), pedYears: toNum(pedYears) },
-    existingPlanWaiting: advanced ? { specificIllnessYears: toOptNum(exSpecificYears), pedYears: toOptNum(exPedYears) } : {},
-    illnesses: (advanced ? illnesses : []).map((i) => ({ id: i.id, name: i.name, waitingYears: toNum(i.years), existingPlanWaitingYears: toOptNum(i.existingYears) })),
-    peds: (hasPed === "yes" ? peds : []).map((p) => ({
-      id: p.id,
-      name: p.name,
-      declaredInPolicyYear: p.declared === "new" ? null : p.declared === "join" ? joinYear : advanced ? toNum(p.declared) : NaN,
-      override: advanced && p.overrideOn ? { creditYears: toNum(p.overrideYears), reason: p.overrideReason } : null,
-    })),
-  });
+  const buildInput = (m: MemberForm): PortingInput => {
+    const joinYear = joinYearOf(m);
+    return {
+      currentPolicyYear: py ? engineYearAtPorting(py) : NaN,
+      joinedInPolicyYear: joinYear,
+      sumInsuredSteps: usesHistory(m)
+        ? [{ fromPolicyYear: 1, baseSumInsured: toNum(m.baseSi) }, ...m.siChanges.map((c) => ({ fromPolicyYear: toNum(c.year), baseSumInsured: toNum(c.amount) }))]
+        : [{ fromPolicyYear: 1, baseSumInsured: toNum(m.baseSi) }],
+      accruedBonus: bonusOf(m),
+      newSumInsured: toNum(m.newSi),
+      newPlanWaiting: { initialDays: toNum(initialDays), specificIllnessYears: toNum(specificYears), pedYears: toNum(pedYears) },
+      existingPlanWaiting: advanced ? { specificIllnessYears: toOptNum(exSpecificYears), pedYears: toOptNum(exPedYears) } : {},
+      illnesses: (advanced ? illnesses : []).map((i) => ({ id: i.id, name: i.name, waitingYears: toNum(i.years), existingPlanWaitingYears: toOptNum(i.existingYears) })),
+      peds: (m.hasPed === "yes" ? m.peds : []).map((p) => ({
+        id: p.id,
+        name: p.name,
+        declaredInPolicyYear: p.declared === "new" ? null : p.declared === "join" ? joinYear : advanced ? toNum(p.declared) : NaN,
+        override: advanced && p.overrideOn ? { creditYears: toNum(p.overrideYears), reason: p.overrideReason } : null,
+      })),
+    };
+  };
 
-  const currentKey = JSON.stringify([mode, startDate, buildInput(), currentPlanName, portingPlanName]);
-  const stale = result !== null && currentKey !== resultKey;
+  const currentKey = JSON.stringify([mode, startDate, members.map((m) => [m.name, buildInput(m)]), currentPlanName, portingPlanName]);
+  const stale = outcomes !== null && currentKey !== resultKey;
+
+  const yearLabel = (policyYear: number) => py?.commencedYears.find((c) => c.policyYear === policyYear)?.label;
+  /** Calendar-year label for a policy year, e.g. "2025". */
+  const yearName = (policyYear: number) => yearLabel(policyYear) ?? `Year ${policyYear}`;
 
   const calculate = () => {
     const problems: string[] = [];
     if (!startDate) problems.push("Enter the current policy start date.");
     else if (pyRaw === "invalid") problems.push("The policy start date is not a valid date.");
     else if (pyRaw === "future") problems.push("The policy start date can't be in the future.");
-    if (coveredSince === "other" && !coveredSinceYear) problems.push("Choose the year this person was added to the policy.");
-    if (hasPed === "yes" && peds.some((p) => p.declared === "")) problems.push("Choose when each PED was declared.");
-    if (py) problems.push(...validatePortingInput(buildInput()).filter((e) => !e.includes("choose the policy year it was declared")));
+    const many = members.length > 1;
+    members.forEach((m, i) => {
+      const who = many ? `${memberLabel(m, i)}: ` : "";
+      const own: string[] = [];
+      if (m.coveredSince === "other" && !m.coveredSinceYear) own.push("Choose the year this person was added to the policy.");
+      if (m.hasPed === "yes" && m.peds.some((p) => p.declared === "")) own.push("Choose when each PED was declared.");
+      if (py) own.push(...validatePortingInput(buildInput(m)).filter((e) => !e.includes("choose the policy year it was declared")));
+      problems.push(...[...new Set(own)].map((e) => who + e));
+    });
     const unique = [...new Set(problems)];
     setErrors(unique);
     if (unique.length || !py) {
-      setResult(null);
+      setOutcomes(null);
       return;
     }
-    setResult(calculatePorting(buildInput()));
+    setOutcomes(
+      members.map((m, i) => ({
+        id: m.id,
+        label: memberLabel(m, i),
+        result: calculatePorting(buildInput(m)),
+        coveredNote: m.coveredSince === "inception" ? "covered since inception" : `covered since ${yearName(joinYearOf(m))}`,
+      })),
+    );
     setResultKey(currentKey);
   };
 
   const resetAll = () => {
+    const fresh = newMember();
     setCurrentPlan("");
     setCurrentPlanCustom("");
     setStartDate("");
-    setCoveredSince("inception");
-    setCoveredSinceYear("");
-    setBaseSi("");
-    setBonus("");
-    setSiChanged(false);
-    setSiChanges([]);
     setPortingPlan("");
     setPortingPlanCustom("");
-    setNewSi("");
     setWpOpen(false);
     setInitialDays(String(DEFAULT_INITIAL_WAITING_DAYS));
     setSpecificYears(String(DEFAULT_SPECIFIC_ILLNESS_WAITING_YEARS));
@@ -276,11 +329,29 @@ export function PortingAssistPage({ theme }: PortingAssistPageProps) {
     setExSpecificYears("");
     setExPedYears("");
     setIllnesses([]);
-    setHasPed("no");
-    setPeds([newPed()]);
-    setResult(null);
+    setMembers([fresh]);
+    setActiveId(fresh.id);
+    setOutcomes(null);
     setErrors([]);
   };
+
+  // Member helpers
+  const updateMember = (id: string, patch: Partial<MemberForm> | ((m: MemberForm) => Partial<MemberForm>)) =>
+    setMembers((list) => list.map((m) => (m.id === id ? { ...m, ...(typeof patch === "function" ? patch(m) : patch) } : m)));
+  const addMember = () => {
+    const m = newMember();
+    setMembers((list) => [...list, m]);
+    setActiveId(m.id);
+  };
+  const removeMember = (id: string) => {
+    const idx = members.findIndex((m) => m.id === id);
+    const rest = members.filter((m) => m.id !== id);
+    const list = rest.length ? rest : [newMember()];
+    setMembers(list);
+    if (activeId === id) setActiveId(list[Math.max(0, Math.min(idx - 1, list.length - 1))].id);
+  };
+  const activeIdx = Math.max(0, members.findIndex((m) => m.id === activeId));
+  const active = members[activeIdx];
 
   // ─── Styles ───────────────────────────────────────────────────────────────
   const cardCls = `rounded-2xl border ${dark ? "bg-white/[0.03] border-white/[0.08]" : "bg-surface-elevated border-[var(--border-strong)] shadow-card"}`;
@@ -296,173 +367,131 @@ export function PortingAssistPage({ theme }: PortingAssistPageProps) {
   const iconBtnCls = `p-1.5 rounded-lg cursor-pointer ${dark ? "text-red-300 hover:bg-red-500/10" : "text-red-600 hover:bg-red-50"}`;
   const textMain = dark ? "text-white" : "text-[#111827]";
   const textMuted = dark ? "text-stone-400" : "text-stone-500";
+  const checkLabelCls = `inline-flex items-center gap-2 cursor-pointer text-[12px] font-bold ${dark ? "text-blue-300" : "text-blue-700"}`;
 
   const amountHint = (v: string) => {
     const n = toNum(v);
     return Number.isFinite(n) && n > 0 ? `= ${formatInr(n)}` : undefined;
   };
-  /** Calendar-year label for a policy year, e.g. "2025". */
-  const yearName = (policyYear: number) => py?.commencedYears.find((c) => c.policyYear === policyYear)?.label ?? `Year ${policyYear}`;
 
-  const otherYearOptions: CustomSelectOption[] = [
-    { value: "", label: py ? "-- Select year --" : "Enter start date first" },
-    ...(py ? py.commencedYears.filter((y) => y.policyYear > 1).map((y) => ({ value: String(y.policyYear), label: `${y.label} (from ${formatDate(y.start)})` })) : []),
-  ];
-  const pedDeclaredOptions: CustomSelectOption[] = [
-    { value: "", label: "-- When declared --" },
-    { value: "join", label: coveredSince === "inception" ? "At inception" : `When added${joinLabel ? ` (${joinLabel.label})` : ""}` },
-    ...(advanced && py && joinIsValid ? py.commencedYears.filter((y) => y.policyYear > joinYear).map((y) => ({ value: String(y.policyYear), label: `Mid-policy, ${y.label}` })) : []),
-    { value: "new", label: "Disclosing now, at porting" },
-  ];
-  const siYearOptions: CustomSelectOption[] = [
-    { value: "", label: py ? "-- From year --" : "Start date first" },
+  const laterYearOptions = (placeholder: string): CustomSelectOption[] => [
+    { value: "", label: py ? placeholder : "Enter start date first" },
     ...(py ? py.commencedYears.filter((y) => y.policyYear > 1).map((y) => ({ value: String(y.policyYear), label: `${y.label} (from ${formatDate(y.start)})` })) : []),
   ];
 
   const wpIsDefault =
     initialDays === String(DEFAULT_INITIAL_WAITING_DAYS) && specificYears === String(DEFAULT_SPECIFIC_ILLNESS_WAITING_YEARS) && pedYears === String(DEFAULT_PED_WAITING_YEARS);
   const wpSummary = `${wpIsDefault ? "defaults: " : ""}${initialDays || "–"} days · ${specificYears || "–"} yrs specific · ${pedYears || "–"} yrs PED`;
-  const yearsAtPorting = py && joinIsValid ? py.runningPolicyYear - joinYear + 1 : null;
 
-  return (
-    <>
-      <div className="flex flex-wrap items-end justify-between gap-3 pb-3 border-b border-stone-200 dark:border-stone-800">
-        <div>
-          <h1 className={`text-page-title tracking-tight flex items-center gap-2 ${textMain}`}>
-            <div className="w-8 h-0.5 flex-shrink-0" style={{ backgroundColor: dark ? "#00D3F3" : "#4673a9" }} />
-            <span>Porting Assist</span>
-          </h1>
-          <p className="text-xs mt-1 font-semibold text-content-muted">Waiting-period carry-forward for one insured person.</p>
-        </div>
-        <div className="flex flex-wrap items-center gap-2">
-          <Segmented
-            dark={dark}
-            value={mode}
-            onChange={setMode}
-            options={[
-              { value: "basic", label: "Basic" },
-              { value: "advanced", label: "Advanced" },
-            ]}
-          />
-          {canEditPlans && (
-            <button
-              type="button"
-              className={`${ghostBtnCls} !py-1.5 !text-[12px]`}
-              onClick={() => {
-                const open = !manageOpen;
-                setManageOpen(open);
-                void loadPlans(open);
-              }}
-            >
-              <Settings2 className="w-3.5 h-3.5" /> Manage plan lists
-            </button>
-          )}
-        </div>
-      </div>
+  // ─── Member panel ─────────────────────────────────────────────────────────
+  const memberPanel = (m: MemberForm, idx: number) => {
+    const joinYear = joinYearOf(m);
+    const joinIsValid = Number.isInteger(joinYear) && joinYear >= 1;
+    const joinLabel = m.coveredSince === "other" && joinIsValid ? yearLabel(joinYear) : undefined;
+    const latestBase = latestBaseOf(m);
+    const eligible = Number.isFinite(latestBase) ? latestBase + bonusOf(m) : NaN;
+    const newSiNum = toNum(m.newSi);
+    const enhanced = Number.isFinite(eligible) && Number.isFinite(newSiNum) ? Math.max(0, newSiNum - eligible) : NaN;
+    const history = usesHistory(m);
+    const setPeds = (fn: (rows: PedRow[]) => PedRow[]) => updateMember(m.id, (cur) => ({ peds: fn(cur.peds) }));
+    const setSiChanges = (fn: (rows: SiChangeRow[]) => SiChangeRow[]) => updateMember(m.id, (cur) => ({ siChanges: fn(cur.siChanges) }));
+    const pedDeclaredOptions: CustomSelectOption[] = [
+      { value: "", label: "-- When declared --" },
+      { value: "join", label: m.coveredSince === "inception" ? "At inception" : `When added${joinLabel ? ` (${joinLabel})` : ""}` },
+      ...(advanced && py && joinIsValid ? py.commencedYears.filter((y) => y.policyYear > joinYear).map((y) => ({ value: String(y.policyYear), label: `Mid-policy, ${y.label}` })) : []),
+      { value: "new", label: "Disclosing now, at porting" },
+    ];
+    const prev = idx > 0 ? members[idx - 1] : null;
 
-      <div className="space-y-4 pb-8 pt-3 max-w-5xl">
-        {advanced && (
-          <p className={`text-[12px] ${textMuted}`}>
-            Advanced adds: sum insured changes during the policy, PEDs declared mid-policy, insurer overrides, individual illnesses and existing-plan waiting periods.
-          </p>
-        )}
-        {plansError && <p className="text-[12px] text-red-500">{plansError}</p>}
-
-        {manageOpen && canEditPlans && (
-          <ManagePlanLists
-            dark={dark}
-            options={planOptions}
-            storageReady={plansReady}
-            onChanged={() => loadPlans(true)}
-            onClose={() => {
-              setManageOpen(false);
-              void loadPlans(false);
-            }}
-            inputCls={inputCls}
-            linkBtnCls={linkBtnCls}
-            cardCls={cardCls}
-          />
-        )}
-
-        <section className={`${cardCls} divide-y ${dark ? "divide-white/[0.08]" : "divide-stone-200"}`}>
-          {/* CURRENT POLICY */}
-          <div className="p-4 sm:p-5">
-            <SectionTitle dark={dark}>Current policy</SectionTitle>
-            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
-              <Field dark={dark} label="Current policy">
-                <CustomSelect value={currentPlan} onChange={setCurrentPlan} options={planChoices("current")} theme={theme} searchable />
-                {currentPlan === CUSTOM && (
-                  <input className={`${inputCls} mt-1.5`} value={currentPlanCustom} onChange={(e) => setCurrentPlanCustom(e.target.value)} placeholder="Type the plan name" />
-                )}
-              </Field>
-              <Field dark={dark} label="Policy start date" req>
-                <DateInputDMY theme={theme} value={startDate} onChange={setStartDate} max={toIso(today)} displayClassName={`${inputCls} flex items-center justify-between gap-2 cursor-pointer`} wrapperClassName="relative w-full" />
-              </Field>
-              <Field dark={dark} label="Covered under this policy">
-                <Segmented
-                  dark={dark}
-                  value={coveredSince}
-                  onChange={(v) => {
-                    setCoveredSince(v);
-                    if (v === "inception") setCoveredSinceYear("");
+    return (
+      <div className="space-y-4">
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3 items-start">
+          <Field dark={dark} label="Member name">
+            <input className={inputCls} value={m.name} onChange={(e) => updateMember(m.id, { name: e.target.value })} placeholder={idx === 0 ? "e.g., Self" : "e.g., Spouse"} />
+          </Field>
+          <Field dark={dark} label="Covered under this policy">
+            <div className="flex flex-wrap items-center gap-2">
+              <Segmented
+                dark={dark}
+                value={m.coveredSince}
+                onChange={(v) => updateMember(m.id, v === "inception" ? { coveredSince: v, coveredSinceYear: "" } : { coveredSince: v })}
+                options={[
+                  { value: "inception", label: "Since inception" },
+                  { value: "other", label: "Another year" },
+                ]}
+              />
+            </div>
+            {m.coveredSince === "other" && (
+              <div className="mt-1.5">
+                <CustomSelect value={m.coveredSinceYear} onChange={(v) => updateMember(m.id, { coveredSinceYear: v })} options={laterYearOptions("-- Select year --")} theme={theme} />
+              </div>
+            )}
+          </Field>
+          <div className="flex flex-wrap items-center justify-between gap-2 sm:col-span-2 lg:col-span-1 lg:pt-6">
+            {prev ? (
+              <label className={checkLabelCls}>
+                <input
+                  type="checkbox"
+                  checked={m.sameAsPrevious}
+                  onChange={(e) => {
+                    const on = e.target.checked;
+                    updateMember(m.id, (cur) => (on ? { ...copyMemberDetails(prev, cur), sameAsPrevious: true } : { sameAsPrevious: false }));
                   }}
-                  options={[
-                    { value: "inception", label: "Since inception" },
-                    { value: "other", label: "Another year" },
-                  ]}
                 />
-                {coveredSince === "other" && (
-                  <div className="mt-1.5">
-                    <CustomSelect value={coveredSinceYear} onChange={setCoveredSinceYear} options={otherYearOptions} theme={theme} />
-                  </div>
-                )}
+                Same details as {memberLabel(prev, idx - 1)}
+              </label>
+            ) : (
+              <span />
+            )}
+            {members.length > 1 && (
+              <button type="button" className={`${linkBtnCls} !text-red-600 dark:!text-red-300`} onClick={() => removeMember(m.id)}>
+                <Trash2 className="w-3.5 h-3.5" /> Remove member
+              </button>
+            )}
+          </div>
+        </div>
+        {m.sameAsPrevious && prev && <p className={`text-[11px] -mt-2 ${textMuted}`}>Copied from {memberLabel(prev, idx - 1)}. You can still change any field.</p>}
+
+        <div className={`grid grid-cols-1 lg:grid-cols-[minmax(0,1.35fr)_minmax(0,1fr)] gap-x-6 gap-y-4 pt-3 border-t ${divider}`}>
+          {/* COVER */}
+          <div>
+            <SectionTitle dark={dark}>Cover</SectionTitle>
+            <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+              <Field dark={dark} label={history ? "Sum insured at start (₹)" : "Current sum insured (₹)"} req hint={amountHint(m.baseSi)}>
+                <input className={inputCls} inputMode="numeric" value={m.baseSi} onChange={(e) => updateMember(m.id, { baseSi: digitsOnly(e.target.value) })} placeholder="e.g., 1000000" />
               </Field>
-              <Field dark={dark} label={useHistory ? "Sum insured at start (₹)" : "Current policy sum insured (₹)"} req hint={amountHint(baseSi)}>
-                <input className={inputCls} inputMode="numeric" value={baseSi} onChange={(e) => setBaseSi(digitsOnly(e.target.value))} placeholder="e.g., 1000000" />
+              <Field dark={dark} label="Accrued bonus (₹)" hint={amountHint(m.bonus) ?? "Blank if none."}>
+                <input className={inputCls} inputMode="numeric" value={m.bonus} onChange={(e) => updateMember(m.id, { bonus: digitsOnly(e.target.value) })} placeholder="0" />
               </Field>
-              <Field dark={dark} label="Accrued bonus (₹)" hint={amountHint(bonus) ?? "Leave blank if none."}>
-                <input className={inputCls} inputMode="numeric" value={bonus} onChange={(e) => setBonus(digitsOnly(e.target.value))} placeholder="0" />
+              <Field dark={dark} label="Eligible SI + bonus">
+                <div className={autoCls}>{Number.isFinite(eligible) && eligible > 0 ? formatInr(eligible) : "—"}</div>
               </Field>
-              <Field dark={dark} label="Eligible sum insured + accrued bonus">
-                <div className={autoCls}>{Number.isFinite(eligiblePreview) && eligiblePreview > 0 ? formatInr(eligiblePreview) : "—"}</div>
+              <Field dark={dark} label="New sum insured (₹)" req hint={amountHint(m.newSi)}>
+                <input className={inputCls} inputMode="numeric" value={m.newSi} onChange={(e) => updateMember(m.id, { newSi: digitsOnly(e.target.value) })} placeholder="e.g., 2000000" />
+              </Field>
+              <Field dark={dark} label="Enhanced cover">
+                <div className={autoCls}>{Number.isFinite(enhanced) ? (enhanced > 0 ? formatInr(enhanced) : "None") : "—"}</div>
               </Field>
             </div>
 
-            {startDate && (
-              <p className={`text-[12px] mt-2.5 ${py ? textMuted : "text-red-500"}`}>
-                {py ? (
-                  <>
-                    Now in <b className={textMain}>Policy Year {py.runningPolicyYear}</b> ({formatDate(py.runningYearStart)} – {formatDate(py.runningYearEnd)}). Porting at the renewal on{" "}
-                    <b className={textMain}>{formatDate(py.portingRenewal)}</b>:{" "}
-                    <b className={textMain}>{yearsText(yearsAtPorting ?? py.completedYearsAtPorting)} completed</b>
-                    {coveredSince === "other" && joinLabel ? ` since ${joinLabel.label}` : ""}.
-                  </>
-                ) : pyRaw === "future" ? (
-                  "The start date can't be in the future."
-                ) : (
-                  "Enter a valid date."
-                )}
-              </p>
-            )}
-
             {advanced && (
               <div className="mt-3">
-                <label className={`inline-flex items-center gap-2 cursor-pointer text-[12px] font-bold ${dark ? "text-blue-300" : "text-blue-700"}`}>
+                <label className={checkLabelCls}>
                   <input
                     type="checkbox"
-                    checked={siChanged}
+                    checked={m.siChanged}
                     onChange={(e) => {
-                      setSiChanged(e.target.checked);
-                      if (e.target.checked && siChanges.length === 0) setSiChanges([{ id: newId(), year: "", amount: "" }]);
+                      const on = e.target.checked;
+                      updateMember(m.id, (cur) => ({ siChanged: on, siChanges: on && cur.siChanges.length === 0 ? [{ id: newId(), year: "", amount: "" }] : cur.siChanges }));
                     }}
                   />
                   Sum insured changed during the policy
                 </label>
-                {siChanged && (
-                  <div className="mt-2 space-y-2 max-w-2xl">
-                    {siChanges.map((c) => (
+                {m.siChanged && (
+                  <div className="mt-2 space-y-2">
+                    {m.siChanges.map((c) => (
                       <div key={c.id} className="grid grid-cols-[1fr_1fr_auto] gap-2 items-start">
-                        <CustomSelect value={c.year} onChange={(v) => setSiChanges((rows) => rows.map((r) => (r.id === c.id ? { ...r, year: v } : r)))} options={siYearOptions} theme={theme} />
+                        <CustomSelect value={c.year} onChange={(v) => setSiChanges((rows) => rows.map((r) => (r.id === c.id ? { ...r, year: v } : r)))} options={laterYearOptions("-- From year --")} theme={theme} />
                         <div>
                           <input
                             className={inputCls}
@@ -492,132 +521,26 @@ export function PortingAssistPage({ theme }: PortingAssistPageProps) {
             )}
           </div>
 
-          {/* PORTING PLAN */}
-          <div className="p-4 sm:p-5">
-            <SectionTitle dark={dark}>Porting plan</SectionTitle>
-            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
-              <Field dark={dark} label="Porting plan">
-                <CustomSelect value={portingPlan} onChange={setPortingPlan} options={planChoices("porting")} theme={theme} searchable />
-                {portingPlan === CUSTOM && (
-                  <input className={`${inputCls} mt-1.5`} value={portingPlanCustom} onChange={(e) => setPortingPlanCustom(e.target.value)} placeholder="Type the plan name" />
-                )}
-              </Field>
-              <Field dark={dark} label="New sum insured (₹)" req hint={amountHint(newSi)}>
-                <input className={inputCls} inputMode="numeric" value={newSi} onChange={(e) => setNewSi(digitsOnly(e.target.value))} placeholder="e.g., 2000000" />
-              </Field>
-              <Field dark={dark} label="Enhanced cover">
-                <div className={autoCls}>{Number.isFinite(enhancedPreview) ? (enhancedPreview > 0 ? formatInr(enhancedPreview) : "None") : "—"}</div>
-              </Field>
-            </div>
-
-            <button type="button" className={`${linkBtnCls} mt-2.5 flex-wrap text-left`} onClick={() => setWpOpen((o) => !o)} aria-expanded={wpOpen}>
-              <ChevronDown className={`w-3.5 h-3.5 transition-transform ${wpOpen ? "rotate-180" : ""}`} />
-              Customise waiting periods
-              <span className={`font-semibold ${textMuted}`}>({wpSummary})</span>
-            </button>
-            {wpOpen && (
-              <div className="mt-2 space-y-2.5">
-                <div className="grid grid-cols-3 gap-3 max-w-xl">
-                  <Field dark={dark} label="Initial (days)">
-                    <input className={inputCls} inputMode="numeric" value={initialDays} onChange={(e) => setInitialDays(digitsOnly(e.target.value).slice(0, 3))} />
-                  </Field>
-                  <Field dark={dark} label="Specific disease (yrs)">
-                    <input className={inputCls} inputMode="numeric" value={specificYears} onChange={(e) => setSpecificYears(digitsOnly(e.target.value).slice(0, 2))} />
-                  </Field>
-                  <Field dark={dark} label="PED (yrs)">
-                    <input className={inputCls} inputMode="numeric" value={pedYears} onChange={(e) => setPedYears(digitsOnly(e.target.value).slice(0, 2))} />
-                  </Field>
-                </div>
-                {advanced && (
-                  <>
-                    <div className="grid grid-cols-3 gap-3 max-w-xl">
-                      <div className={`text-[11px] self-end pb-2 ${textMuted}`}>Current plan (optional, flags a longer wait)</div>
-                      <Field dark={dark} label="Specific disease (yrs)">
-                        <input className={inputCls} inputMode="numeric" value={exSpecificYears} onChange={(e) => setExSpecificYears(digitsOnly(e.target.value).slice(0, 2))} placeholder="—" />
-                      </Field>
-                      <Field dark={dark} label="PED (yrs)">
-                        <input className={inputCls} inputMode="numeric" value={exPedYears} onChange={(e) => setExPedYears(digitsOnly(e.target.value).slice(0, 2))} placeholder="—" />
-                      </Field>
-                    </div>
-                    {illnesses.map((ill) => (
-                      <div key={ill.id} className="grid grid-cols-[2fr_1fr_1fr_auto] gap-2 items-end max-w-2xl">
-                        <Field dark={dark} label="Individual illness">
-                          <input
-                            className={inputCls}
-                            value={ill.name}
-                            placeholder="e.g., Cataract"
-                            onChange={(e) => setIllnesses((rows) => rows.map((r) => (r.id === ill.id ? { ...r, name: e.target.value } : r)))}
-                          />
-                        </Field>
-                        <Field dark={dark} label="New plan (yrs)">
-                          <input
-                            className={inputCls}
-                            inputMode="numeric"
-                            value={ill.years}
-                            onChange={(e) => setIllnesses((rows) => rows.map((r) => (r.id === ill.id ? { ...r, years: digitsOnly(e.target.value).slice(0, 2) } : r)))}
-                          />
-                        </Field>
-                        <Field dark={dark} label="Current plan (yrs)">
-                          <input
-                            className={inputCls}
-                            inputMode="numeric"
-                            value={ill.existingYears}
-                            placeholder="—"
-                            onChange={(e) => setIllnesses((rows) => rows.map((r) => (r.id === ill.id ? { ...r, existingYears: digitsOnly(e.target.value).slice(0, 2) } : r)))}
-                          />
-                        </Field>
-                        <button type="button" className={`${iconBtnCls} mb-0.5`} title="Remove" onClick={() => setIllnesses((rows) => rows.filter((r) => r.id !== ill.id))}>
-                          <Trash2 className="w-4 h-4" />
-                        </button>
-                      </div>
-                    ))}
-                    <button
-                      type="button"
-                      className={linkBtnCls}
-                      onClick={() => setIllnesses((rows) => [...rows, { id: newId(), name: "", years: specificYears || String(DEFAULT_SPECIFIC_ILLNESS_WAITING_YEARS), existingYears: "" }])}
-                    >
-                      <Plus className="w-3.5 h-3.5" /> Add individual illness
-                    </button>
-                  </>
-                )}
-                {!wpIsDefault && (
-                  <div>
-                    <button
-                      type="button"
-                      className={linkBtnCls}
-                      onClick={() => {
-                        setInitialDays(String(DEFAULT_INITIAL_WAITING_DAYS));
-                        setSpecificYears(String(DEFAULT_SPECIFIC_ILLNESS_WAITING_YEARS));
-                        setPedYears(String(DEFAULT_PED_WAITING_YEARS));
-                      }}
-                    >
-                      Reset to defaults
-                    </button>
-                  </div>
-                )}
-              </div>
-            )}
-          </div>
-
           {/* PEDs */}
-          <div className="p-4 sm:p-5">
+          <div className={`lg:pl-6 lg:border-l ${divider}`}>
+            <SectionTitle dark={dark}>Pre-existing diseases</SectionTitle>
             <div className="flex flex-wrap items-center gap-3">
-              <span className={`text-[13px] font-bold ${textMain}`}>Does the customer have any pre-existing diseases?</span>
+              <span className={`text-[13px] font-bold ${textMain}`}>Any pre-existing diseases?</span>
               <Segmented
                 dark={dark}
-                value={hasPed}
-                onChange={setHasPed}
+                value={m.hasPed}
+                onChange={(v) => updateMember(m.id, { hasPed: v })}
                 options={[
                   { value: "no", label: "No" },
                   { value: "yes", label: "Yes" },
                 ]}
               />
             </div>
-            {hasPed === "yes" && (
-              <div className="mt-3 space-y-2 max-w-3xl">
-                {peds.map((p) => (
+            {m.hasPed === "yes" && (
+              <div className="mt-3 space-y-2">
+                {m.peds.map((p) => (
                   <div key={p.id} className="space-y-1.5">
-                    <div className={`grid grid-cols-1 gap-2 items-center ${advanced ? "sm:grid-cols-[1.3fr_1fr_auto_auto]" : "sm:grid-cols-[1.3fr_1fr_auto]"}`}>
+                    <div className="grid grid-cols-[1fr_1fr_auto] gap-2 items-center">
                       <input
                         className={inputCls}
                         value={p.name}
@@ -625,29 +548,24 @@ export function PortingAssistPage({ theme }: PortingAssistPageProps) {
                         aria-label="Condition"
                         onChange={(e) => setPeds((rows) => rows.map((r) => (r.id === p.id ? { ...r, name: e.target.value } : r)))}
                       />
-                      <CustomSelect
-                        value={p.declared}
-                        onChange={(v) => setPeds((rows) => rows.map((r) => (r.id === p.id ? { ...r, declared: v } : r)))}
-                        options={pedDeclaredOptions}
-                        theme={theme}
-                      />
-                      {advanced && (
-                        <label className={`inline-flex items-center gap-1.5 cursor-pointer text-[12px] font-bold whitespace-nowrap ${dark ? "text-blue-300" : "text-blue-700"}`}>
-                          <input type="checkbox" checked={p.overrideOn} onChange={(e) => setPeds((rows) => rows.map((r) => (r.id === p.id ? { ...r, overrideOn: e.target.checked } : r)))} />
-                          Insurer override
-                        </label>
-                      )}
+                      <CustomSelect value={p.declared} onChange={(v) => setPeds((rows) => rows.map((r) => (r.id === p.id ? { ...r, declared: v } : r)))} options={pedDeclaredOptions} theme={theme} />
                       <button
                         type="button"
-                        className={`${iconBtnCls} justify-self-start`}
+                        className={iconBtnCls}
                         title="Remove PED"
                         onClick={() => setPeds((rows) => (rows.length > 1 ? rows.filter((r) => r.id !== p.id) : [newPed()]))}
                       >
                         <Trash2 className="w-4 h-4" />
                       </button>
                     </div>
+                    {advanced && (
+                      <label className={`${checkLabelCls} !text-[11px]`}>
+                        <input type="checkbox" checked={p.overrideOn} onChange={(e) => setPeds((rows) => rows.map((r) => (r.id === p.id ? { ...r, overrideOn: e.target.checked } : r)))} />
+                        Insurer override
+                      </label>
+                    )}
                     {advanced && p.overrideOn && (
-                      <div className="grid grid-cols-[110px_1fr] gap-2 sm:pl-4">
+                      <div className="grid grid-cols-[90px_1fr] gap-2">
                         <input
                           className={inputCls}
                           inputMode="numeric"
@@ -659,7 +577,7 @@ export function PortingAssistPage({ theme }: PortingAssistPageProps) {
                         <input
                           className={inputCls}
                           value={p.overrideReason}
-                          placeholder="Reason / reference, e.g. insurer porting decision ref."
+                          placeholder="Reason / reference"
                           aria-label="Reason or reference"
                           onChange={(e) => setPeds((rows) => rows.map((r) => (r.id === p.id ? { ...r, overrideReason: e.target.value } : r)))}
                         />
@@ -673,14 +591,233 @@ export function PortingAssistPage({ theme }: PortingAssistPageProps) {
               </div>
             )}
           </div>
+        </div>
+      </div>
+    );
+  };
 
-          <div className="p-4 sm:p-5 flex flex-wrap items-center gap-3">
+  const tabCls = (on: boolean) =>
+    `relative -mb-px inline-flex items-center gap-1.5 px-3 py-2 text-[12px] font-bold cursor-pointer rounded-t-lg border whitespace-nowrap ${
+      on
+        ? dark
+          ? "border-white/[0.12] border-b-transparent bg-[#142D42] text-white"
+          : "border-[var(--border-strong)] border-b-transparent bg-[var(--surface-elevated,#fff)] text-stone-900"
+        : dark
+          ? "border-transparent text-stone-400 hover:text-white"
+          : "border-transparent text-stone-500 hover:text-stone-900"
+    }`;
+
+  return (
+    <>
+      <div className="flex flex-wrap items-end justify-between gap-3 pb-3 border-b border-stone-200 dark:border-stone-800">
+        <div>
+          <h1 className={`text-page-title tracking-tight flex items-center gap-2 ${textMain}`}>
+            <div className="w-8 h-0.5 flex-shrink-0" style={{ backgroundColor: dark ? "#00D3F3" : "#4673a9" }} />
+            <span>Porting Assist</span>
+          </h1>
+          <p className="text-xs mt-1 font-semibold text-content-muted">Waiting-period carry-forward for each member when porting.</p>
+        </div>
+        <div className="flex flex-wrap items-center gap-2">
+          {canEditPlans && (
+            <button
+              type="button"
+              className={`${ghostBtnCls} !py-1.5 !text-[12px]`}
+              aria-expanded={manageOpen}
+              onClick={() => {
+                const open = !manageOpen;
+                setManageOpen(open);
+                void loadPlans(open);
+              }}
+            >
+              <Settings2 className="w-3.5 h-3.5" /> Configure
+            </button>
+          )}
+          <Segmented
+            dark={dark}
+            value={mode}
+            onChange={setMode}
+            options={[
+              { value: "basic", label: "Basic" },
+              { value: "advanced", label: "Advanced" },
+            ]}
+          />
+        </div>
+      </div>
+
+      <div className="space-y-4 pb-8 pt-3 max-w-6xl">
+        {advanced && (
+          <p className={`text-[12px] ${textMuted}`}>
+            Advanced adds: sum insured changes during the policy, PEDs declared mid-policy, insurer overrides, individual illnesses and existing-plan waiting periods.
+          </p>
+        )}
+        {plansError && <p className="text-[12px] text-red-500">{plansError}</p>}
+
+        {manageOpen && canEditPlans && (
+          <ManagePlanLists
+            dark={dark}
+            options={planOptions}
+            storageReady={plansReady}
+            onChanged={() => loadPlans(true)}
+            onClose={() => {
+              setManageOpen(false);
+              void loadPlans(false);
+            }}
+            inputCls={inputCls}
+            linkBtnCls={linkBtnCls}
+            cardCls={cardCls}
+          />
+        )}
+
+        {/* POLICY (shared) */}
+        <section className={`${cardCls} p-4 sm:p-5`}>
+          <SectionTitle dark={dark}>Policy</SectionTitle>
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
+            <Field dark={dark} label="Current policy">
+              <CustomSelect value={currentPlan} onChange={setCurrentPlan} options={planChoices("current")} theme={theme} searchable />
+              {currentPlan === CUSTOM && (
+                <input className={`${inputCls} mt-1.5`} value={currentPlanCustom} onChange={(e) => setCurrentPlanCustom(e.target.value)} placeholder="Type the plan name" />
+              )}
+            </Field>
+            <Field dark={dark} label="Policy start date" req>
+              <DateInputDMY theme={theme} value={startDate} onChange={setStartDate} max={toIso(today)} displayClassName={`${inputCls} flex items-center justify-between gap-2 cursor-pointer`} wrapperClassName="relative w-full" />
+            </Field>
+            <Field dark={dark} label="Porting plan">
+              <CustomSelect value={portingPlan} onChange={setPortingPlan} options={planChoices("porting")} theme={theme} searchable />
+              {portingPlan === CUSTOM && (
+                <input className={`${inputCls} mt-1.5`} value={portingPlanCustom} onChange={(e) => setPortingPlanCustom(e.target.value)} placeholder="Type the plan name" />
+              )}
+            </Field>
+          </div>
+
+          <div className="flex flex-wrap items-start justify-between gap-x-6 gap-y-1 mt-2.5">
+            <p className={`text-[12px] ${startDate && !py ? "text-red-500" : textMuted}`}>
+              {!startDate ? (
+                "Enter the start date to work out the policy year at the next renewal."
+              ) : py ? (
+                <>
+                  Now in <b className={textMain}>Policy Year {py.runningPolicyYear}</b> ({formatDate(py.runningYearStart)} – {formatDate(py.runningYearEnd)}). Porting at the renewal on{" "}
+                  <b className={textMain}>{formatDate(py.portingRenewal)}</b>: <b className={textMain}>{yearsText(py.completedYearsAtPorting)} completed</b> since inception.
+                </>
+              ) : pyRaw === "future" ? (
+                "The start date can't be in the future."
+              ) : (
+                "Enter a valid date."
+              )}
+            </p>
+            <button type="button" className={`${linkBtnCls} flex-wrap text-left`} onClick={() => setWpOpen((o) => !o)} aria-expanded={wpOpen}>
+              <ChevronDown className={`w-3.5 h-3.5 transition-transform ${wpOpen ? "rotate-180" : ""}`} />
+              Customise waiting periods
+              <span className={`font-semibold ${textMuted}`}>({wpSummary})</span>
+            </button>
+          </div>
+          {wpOpen && (
+            <div className={`mt-3 pt-3 border-t ${divider} space-y-2.5`}>
+              <div className="grid grid-cols-3 gap-3 max-w-xl">
+                <Field dark={dark} label="Initial (days)">
+                  <input className={inputCls} inputMode="numeric" value={initialDays} onChange={(e) => setInitialDays(digitsOnly(e.target.value).slice(0, 3))} />
+                </Field>
+                <Field dark={dark} label="Specific disease (yrs)">
+                  <input className={inputCls} inputMode="numeric" value={specificYears} onChange={(e) => setSpecificYears(digitsOnly(e.target.value).slice(0, 2))} />
+                </Field>
+                <Field dark={dark} label="PED (yrs)">
+                  <input className={inputCls} inputMode="numeric" value={pedYears} onChange={(e) => setPedYears(digitsOnly(e.target.value).slice(0, 2))} />
+                </Field>
+              </div>
+              {advanced && (
+                <>
+                  <div className="grid grid-cols-3 gap-3 max-w-xl">
+                    <div className={`text-[11px] self-end pb-2 ${textMuted}`}>Current plan (optional, flags a longer wait)</div>
+                    <Field dark={dark} label="Specific disease (yrs)">
+                      <input className={inputCls} inputMode="numeric" value={exSpecificYears} onChange={(e) => setExSpecificYears(digitsOnly(e.target.value).slice(0, 2))} placeholder="—" />
+                    </Field>
+                    <Field dark={dark} label="PED (yrs)">
+                      <input className={inputCls} inputMode="numeric" value={exPedYears} onChange={(e) => setExPedYears(digitsOnly(e.target.value).slice(0, 2))} placeholder="—" />
+                    </Field>
+                  </div>
+                  {illnesses.map((ill) => (
+                    <div key={ill.id} className="grid grid-cols-[2fr_1fr_1fr_auto] gap-2 items-end max-w-2xl">
+                      <Field dark={dark} label="Individual illness">
+                        <input
+                          className={inputCls}
+                          value={ill.name}
+                          placeholder="e.g., Cataract"
+                          onChange={(e) => setIllnesses((rows) => rows.map((r) => (r.id === ill.id ? { ...r, name: e.target.value } : r)))}
+                        />
+                      </Field>
+                      <Field dark={dark} label="New plan (yrs)">
+                        <input
+                          className={inputCls}
+                          inputMode="numeric"
+                          value={ill.years}
+                          onChange={(e) => setIllnesses((rows) => rows.map((r) => (r.id === ill.id ? { ...r, years: digitsOnly(e.target.value).slice(0, 2) } : r)))}
+                        />
+                      </Field>
+                      <Field dark={dark} label="Current plan (yrs)">
+                        <input
+                          className={inputCls}
+                          inputMode="numeric"
+                          value={ill.existingYears}
+                          placeholder="—"
+                          onChange={(e) => setIllnesses((rows) => rows.map((r) => (r.id === ill.id ? { ...r, existingYears: digitsOnly(e.target.value).slice(0, 2) } : r)))}
+                        />
+                      </Field>
+                      <button type="button" className={`${iconBtnCls} mb-0.5`} title="Remove" onClick={() => setIllnesses((rows) => rows.filter((r) => r.id !== ill.id))}>
+                        <Trash2 className="w-4 h-4" />
+                      </button>
+                    </div>
+                  ))}
+                  <button
+                    type="button"
+                    className={linkBtnCls}
+                    onClick={() => setIllnesses((rows) => [...rows, { id: newId(), name: "", years: specificYears || String(DEFAULT_SPECIFIC_ILLNESS_WAITING_YEARS), existingYears: "" }])}
+                  >
+                    <Plus className="w-3.5 h-3.5" /> Add individual illness
+                  </button>
+                </>
+              )}
+              {!wpIsDefault && (
+                <div>
+                  <button
+                    type="button"
+                    className={linkBtnCls}
+                    onClick={() => {
+                      setInitialDays(String(DEFAULT_INITIAL_WAITING_DAYS));
+                      setSpecificYears(String(DEFAULT_SPECIFIC_ILLNESS_WAITING_YEARS));
+                      setPedYears(String(DEFAULT_PED_WAITING_YEARS));
+                    }}
+                  >
+                    Reset to defaults
+                  </button>
+                </div>
+              )}
+            </div>
+          )}
+        </section>
+
+        {/* MEMBERS */}
+        <section className={cardCls}>
+          <div role="tablist" aria-label="Members" className={`flex flex-wrap items-end gap-1 px-3 sm:px-4 pt-3 border-b ${dark ? "border-white/[0.12]" : "border-[var(--border-strong)]"}`}>
+            {members.map((m, i) => (
+              <button key={m.id} type="button" role="tab" aria-selected={i === activeIdx} className={tabCls(i === activeIdx)} onClick={() => setActiveId(m.id)}>
+                <User className="w-3.5 h-3.5" />
+                <span className="max-w-[160px] truncate">{memberLabel(m, i)}</span>
+              </button>
+            ))}
+            <button type="button" className={`${tabCls(false)} ${dark ? "!text-blue-300" : "!text-blue-700"}`} onClick={addMember} id="portingAddMember">
+              <Plus className="w-3.5 h-3.5" /> Add member
+            </button>
+          </div>
+          <div role="tabpanel" className="p-4 sm:p-5">
+            {active ? memberPanel(active, activeIdx) : null}
+          </div>
+          <div className={`px-4 sm:px-5 py-3.5 border-t ${divider} flex flex-wrap items-center gap-3`}>
             <PrimaryCtaButton theme={theme} onClick={calculate}>
               Calculate
             </PrimaryCtaButton>
             <button type="button" className={ghostBtnCls} onClick={resetAll}>
               Reset
             </button>
+            {members.length > 1 && <span className={`text-[12px] ${textMuted}`}>Calculates all {members.length} members together.</span>}
           </div>
         </section>
 
@@ -695,9 +832,9 @@ export function PortingAssistPage({ theme }: PortingAssistPageProps) {
           </div>
         )}
 
-        {result && py && (
+        {outcomes && py && (
           <ResultView
-            result={result}
+            outcomes={outcomes}
             stale={stale}
             dark={dark}
             cardCls={cardCls}
@@ -829,7 +966,7 @@ function ManagePlanLists({
   return (
     <section className={`${cardCls} p-4 sm:p-5`}>
       <div className="flex items-center justify-between gap-2 mb-2">
-        <p className={`text-[13px] font-bold ${dark ? "text-white" : "text-[#111827]"}`}>Manage plan lists</p>
+        <p className={`text-[13px] font-bold ${dark ? "text-white" : "text-[#111827]"}`}>Configure plan lists</p>
         <button type="button" className={linkBtnCls} onClick={onClose}>
           <X className="w-3.5 h-3.5" /> Close
         </button>
@@ -886,53 +1023,77 @@ function buildColumns(result: PortingResult, items: WaitingItemResult[], yearNam
   return cols;
 }
 
-function ResultView({
-  result,
-  stale,
+/** One explanation for every member: a single member keeps the plain wording; several members each get their own section under one heading and one closing note. */
+function buildCombinedExplanation(outcomes: { label: string; result: PortingResult }[], opts: { newPlanName?: string; existingPlanName?: string }): string {
+  if (outcomes.length === 1) return buildCustomerExplanation(outcomes[0].result, opts);
+  const texts = outcomes.map((o) => buildCustomerExplanation(o.result, opts).split("\n"));
+  const header = texts[0][0];
+  const closing = texts[0][texts[0].length - 1];
+  const parts = outcomes.map((o, i) => {
+    // Drop each member's own heading line, the blank after it, and the shared closing note.
+    const body = texts[i].slice(2, texts[i].length - 1);
+    while (body.length && body[body.length - 1] === "") body.pop();
+    return [`${o.label}:`, ...body].join("\n");
+  });
+  return [header, "", parts.join("\n\n"), "", closing].join("\n");
+}
+
+type Tone = "done" | "left" | "fresh" | "neutral";
+/** Status of one waiting period on one column of the table (shared by the result card and the image). */
+function cellStatus(c: Column, item: WaitingItemResult | null, result: PortingResult): { tone: Tone; text: string; note: string } {
+  if (!item) {
+    const st = result.initialRows.find((r) => r.portionKey === c.portionKeys[0])?.status;
+    if (st === "prior_cover") return { tone: "done", text: "Already served", note: "" };
+    if (st === "fresh") return { tone: "fresh", text: `${result.initialWaitingDays} days apply`, note: "" };
+    return { tone: "neutral", text: "Check with insurer", note: "" };
+  }
+  const r = item.rows.find((x) => x.portionKey === c.portionKeys[0])!;
+  const note = c.enhanced ? "Starts fresh" : r.creditYears > 0 ? `${yearsText(r.creditYears)} already served` : "Nothing served yet";
+  if (r.remainingYears === 0) return { tone: "done", text: "Completed", note };
+  if (c.enhanced || r.creditYears === 0) return { tone: "fresh", text: `${yearsText(r.remainingYears)} apply`, note };
+  return { tone: "left", text: `${yearsText(r.remainingYears)} left`, note };
+}
+
+function itemTitle(item: WaitingItemResult): string {
+  return item.kind === "specific_general" ? "Specific diseases" : item.name;
+}
+function itemNote(item: WaitingItemResult, result: PortingResult, yearName: (y: number) => string): string {
+  let note = `${yearsText(item.waitingYears)} wait`;
+  if (item.kind === "ped")
+    note +=
+      item.declaredInPolicyYear == null
+        ? " · PED disclosed at porting"
+        : item.declaredInPolicyYear === result.joinedInPolicyYear
+          ? " · PED declared from the start"
+          : ` · PED declared ${yearName(item.declaredInPolicyYear)}`;
+  return note;
+}
+
+function MemberResult({
+  outcome,
+  showHeader,
   dark,
-  cardCls,
   divider,
   textMain,
   textMuted,
-  ghostBtnCls,
-  currentPlanName,
-  portingPlanName,
   yearName,
-  portingRenewal,
 }: {
-  result: PortingResult;
-  stale: boolean;
+  outcome: MemberOutcome;
+  showHeader: boolean;
   dark: boolean;
-  cardCls: string;
   divider: string;
   textMain: string;
   textMuted: string;
-  ghostBtnCls: string;
-  currentPlanName: string;
-  portingPlanName: string;
   yearName: (y: number) => string;
-  portingRenewal: string;
 }) {
-  const [copied, setCopied] = useState(false);
-  const [showImage, setShowImage] = useState(false);
+  const { result } = outcome;
   const items: WaitingItemResult[] = [result.specificGeneral, ...result.specificNamed, ...result.peds];
   const columns = buildColumns(result, items, yearName);
-  const explanation = buildCustomerExplanation(result, { newPlanName: portingPlanName, existingPlanName: currentPlanName });
   const flagged = [result.specificGeneral, ...result.specificNamed, ...result.peds.slice(0, 1)].filter((i) => i.longerByYears);
   const baseParts = result.portions.filter((p) => p.kind === "base");
   const bonusPart = result.portions.find((p) => p.kind === "bonus");
 
-  const copyExplanation = async () => {
-    try {
-      await navigator.clipboard.writeText(explanation);
-      setCopied(true);
-      setTimeout(() => setCopied(false), 2000);
-    } catch {
-      setCopied(false);
-    }
-  };
-
-  const chip = (tone: "done" | "left" | "fresh" | "neutral", text: string) => {
+  const chip = (tone: Tone, text: string) => {
     const cls =
       tone === "done"
         ? dark ? "bg-emerald-500/15 text-emerald-300" : "bg-emerald-50 text-emerald-700"
@@ -943,10 +1104,8 @@ function ResultView({
             : dark ? "bg-white/10 text-stone-200" : "bg-stone-100 text-stone-700";
     return <span className={`inline-block rounded-md px-2 py-0.5 text-[12px] font-bold ${cls}`}>{text}</span>;
   };
-
   const thCls = `text-left text-[11px] font-black uppercase tracking-wider px-3 py-2 ${textMuted}`;
   const tdCls = `px-3 py-2 text-[13px] align-top ${textMain}`;
-
   const stat = (label: string, value: string, colour?: string) => (
     <div className={`rounded-xl border px-3 py-2.5 ${divider}`}>
       <div className={`text-[11px] font-bold ${textMuted}`}>{label}</div>
@@ -957,29 +1116,23 @@ function ResultView({
   );
 
   return (
-    <section className={`${cardCls} p-4 sm:p-5 space-y-5`} id="porting-result">
-      <div className="flex flex-wrap items-baseline justify-between gap-2">
-        <h2 className={`text-[15px] font-extrabold ${textMain}`}>Result</h2>
-        <span className={`text-[12px] ${textMuted}`}>
-          {currentPlanName || "Current policy"} → {portingPlanName || "new plan"} · porting on {portingRenewal}
-        </span>
-      </div>
-
-      {stale && (
-        <div className={`rounded-lg border p-2.5 text-[13px] font-semibold flex gap-2 ${dark ? "bg-amber-500/10 border-amber-500/30 text-amber-300" : "bg-amber-50 border-amber-200 text-amber-800"}`}>
-          <AlertTriangle className="w-4 h-4 flex-shrink-0 mt-0.5" /> Details have changed. Press Calculate again to update this result.
+    <div className="space-y-4">
+      {showHeader && (
+        <div className="flex flex-wrap items-baseline gap-2">
+          <h3 className={`text-[14px] font-extrabold ${textMain}`}>{outcome.label}</h3>
+          <span className={`text-[12px] ${textMuted}`}>
+            {outcome.coveredNote} · {yearsText(result.completedYears)} by the porting renewal
+          </span>
         </div>
       )}
-
       <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
         {stat("Eligible sum insured + accrued bonus", formatInr(result.eligibleAmount), COLOURS.existing)}
         {stat("New sum insured", formatInr(result.newSumInsured))}
         {stat("Enhanced cover", result.enhancedAmount > 0 ? formatInr(result.enhancedAmount) : "None", result.enhancedAmount > 0 ? COLOURS.enhanced : undefined)}
       </div>
 
-      {/* How the new sum insured is calculated */}
       <div>
-        <h3 className={`text-[13px] font-extrabold mb-2 ${textMain}`}>How the new sum insured is calculated</h3>
+        <h4 className={`text-[13px] font-extrabold mb-2 ${textMain}`}>How the new sum insured is calculated</h4>
         <div className={`flex h-8 w-full overflow-hidden rounded-lg ${dark ? "bg-white/5" : "bg-stone-100"}`}>
           {result.portions.map((p, i) => (
             <div
@@ -1044,9 +1197,8 @@ function ResultView({
         )}
       </div>
 
-      {/* Waiting periods */}
       <div>
-        <h3 className={`text-[13px] font-extrabold mb-1 ${textMain}`}>Your waiting periods under the new plan</h3>
+        <h4 className={`text-[13px] font-extrabold mb-1 ${textMain}`}>Your waiting periods under the new plan</h4>
         <p className={`text-[12px] mb-2 ${textMuted}`}>
           Time already served on your existing cover is recognised. {result.enhancedAmount > 0 ? "Waiting periods on the enhanced cover start fresh, subject to the new plan's terms." : ""}
         </p>
@@ -1070,10 +1222,10 @@ function ResultView({
                   <div className={`text-[11px] ${textMuted}`}>{result.initialWaitingDays} days · confirm with the insurer</div>
                 </td>
                 {columns.map((c) => {
-                  const st = result.initialRows.find((r) => r.portionKey === c.portionKeys[0])?.status;
+                  const s = cellStatus(c, null, result);
                   return (
                     <td key={c.key} className={tdCls}>
-                      {st === "prior_cover" ? chip("done", "Already served") : st === "fresh" ? chip("fresh", `${result.initialWaitingDays} days apply`) : chip("neutral", "Check with insurer")}
+                      {chip(s.tone, s.text)}
                     </td>
                   );
                 })}
@@ -1081,16 +1233,8 @@ function ResultView({
               {items.map((item) => (
                 <tr key={item.key} className={`border-b ${divider}`}>
                   <td className={tdCls}>
-                    <div className="font-bold">{item.kind === "specific_general" ? "Specific diseases" : item.name}</div>
-                    <div className={`text-[11px] ${textMuted}`}>
-                      {yearsText(item.waitingYears)} wait
-                      {item.kind === "ped" &&
-                        (item.declaredInPolicyYear == null
-                          ? " · PED disclosed at porting"
-                          : item.declaredInPolicyYear === result.joinedInPolicyYear
-                            ? " · PED declared from the start"
-                            : ` · PED declared ${yearName(item.declaredInPolicyYear)}`)}
-                    </div>
+                    <div className="font-bold">{itemTitle(item)}</div>
+                    <div className={`text-[11px] ${textMuted}`}>{itemNote(item, result, yearName)}</div>
                     {item.override && (
                       <div className={`text-[11px] ${dark ? "text-blue-300" : "text-blue-700"}`}>
                         Insurer recognises {yearsText(item.override.creditYears)} – {item.override.reason}
@@ -1099,17 +1243,11 @@ function ResultView({
                     {item.longerByYears && <div className={`text-[11px] font-bold ${dark ? "text-amber-300" : "text-amber-700"}`}>{yearsText(item.longerByYears)} longer than the current plan</div>}
                   </td>
                   {columns.map((c) => {
-                    const r = item.rows.find((x) => x.portionKey === c.portionKeys[0])!;
+                    const s = cellStatus(c, item, result);
                     return (
                       <td key={c.key} className={tdCls}>
-                        {r.remainingYears === 0
-                          ? chip("done", "Completed")
-                          : c.enhanced || r.creditYears === 0
-                            ? chip("fresh", `${yearsText(r.remainingYears)} apply`)
-                            : chip("left", `${yearsText(r.remainingYears)} left`)}
-                        <div className={`text-[11px] mt-0.5 ${textMuted}`}>
-                          {c.enhanced ? "Starts fresh" : r.creditYears > 0 ? `${yearsText(r.creditYears)} already served` : "Nothing served yet"}
-                        </div>
+                        {chip(s.tone, s.text)}
+                        <div className={`text-[11px] mt-0.5 ${textMuted}`}>{s.note}</div>
                       </td>
                     );
                   })}
@@ -1126,30 +1264,96 @@ function ResultView({
           </p>
         )}
       </div>
+    </div>
+  );
+}
+
+function ResultView({
+  outcomes,
+  stale,
+  dark,
+  cardCls,
+  divider,
+  textMain,
+  textMuted,
+  ghostBtnCls,
+  currentPlanName,
+  portingPlanName,
+  yearName,
+  portingRenewal,
+}: {
+  outcomes: MemberOutcome[];
+  stale: boolean;
+  dark: boolean;
+  cardCls: string;
+  divider: string;
+  textMain: string;
+  textMuted: string;
+  ghostBtnCls: string;
+  currentPlanName: string;
+  portingPlanName: string;
+  yearName: (y: number) => string;
+  portingRenewal: string;
+}) {
+  const [copied, setCopied] = useState(false);
+  const many = outcomes.length > 1;
+  const explanation = buildCombinedExplanation(outcomes, { newPlanName: portingPlanName, existingPlanName: currentPlanName });
+
+  const copyExplanation = async () => {
+    try {
+      await navigator.clipboard.writeText(explanation);
+      setCopied(true);
+      setTimeout(() => setCopied(false), 2000);
+    } catch {
+      setCopied(false);
+    }
+  };
+
+  return (
+    <section className={`${cardCls} p-4 sm:p-5 space-y-5`} id="porting-result">
+      <div className="flex flex-wrap items-baseline justify-between gap-2">
+        <h2 className={`text-[15px] font-extrabold ${textMain}`}>Result{many ? ` · ${outcomes.length} members` : ""}</h2>
+        <span className={`text-[12px] ${textMuted}`}>
+          {currentPlanName || "Current policy"} → {portingPlanName || "new plan"} · porting on {portingRenewal}
+        </span>
+      </div>
+
+      {stale && (
+        <div className={`rounded-lg border p-2.5 text-[13px] font-semibold flex gap-2 ${dark ? "bg-amber-500/10 border-amber-500/30 text-amber-300" : "bg-amber-50 border-amber-200 text-amber-800"}`}>
+          <AlertTriangle className="w-4 h-4 flex-shrink-0 mt-0.5" /> Details have changed. Press Calculate again to update this result.
+        </div>
+      )}
+
+      {outcomes.map((o, i) => (
+        <div key={o.id} className={i > 0 ? `pt-5 border-t ${divider}` : undefined}>
+          <MemberResult outcome={o} showHeader={many} dark={dark} divider={divider} textMain={textMain} textMuted={textMuted} yearName={yearName} />
+        </div>
+      ))}
 
       {/* Share */}
       <div className={`pt-4 border-t ${divider} space-y-3`}>
-        <div className="flex flex-wrap items-center justify-between gap-2">
-          <h3 className={`text-[13px] font-extrabold ${textMain}`}>Share with the customer</h3>
-          <div className="flex flex-wrap gap-2">
-            <button type="button" className={ghostBtnCls} onClick={() => setShowImage((s) => !s)}>
-              <ImageIcon className="w-4 h-4" /> {showImage ? "Hide image" : "Generate image"}
-            </button>
-            <button type="button" className={ghostBtnCls} onClick={copyExplanation}>
-              {copied ? <Check className="w-4 h-4" /> : <Copy className="w-4 h-4" />}
-              {copied ? "Copied" : "Copy explanation"}
-            </button>
-          </div>
-        </div>
-        {showImage && <PortingImage result={result} currentPlanName={currentPlanName} portingPlanName={portingPlanName} ghostBtnCls={ghostBtnCls} textMuted={textMuted} />}
+        <h3 className={`text-[13px] font-extrabold ${textMain}`}>Share with the customer</h3>
+        <PortingImage
+          outcomes={outcomes}
+          currentPlanName={currentPlanName}
+          portingPlanName={portingPlanName}
+          portingRenewal={portingRenewal}
+          yearName={yearName}
+          ghostBtnCls={ghostBtnCls}
+          textMuted={textMuted}
+        />
         <div>
           <p className={`text-[11px] font-bold mb-1 ${textMuted}`}>Customer explanation (draft wording – final text to be supplied)</p>
           <textarea
             readOnly
             value={explanation}
-            rows={Math.min(14, explanation.split("\n").length + 1)}
+            rows={Math.min(16, explanation.split("\n").length + 1)}
             className={`w-full rounded-lg border px-3 py-2 text-[12.5px] leading-relaxed ${dark ? "bg-[#102236] border-[#1e3e5c] text-[#eff6ff]" : "bg-white border-stone-250 text-stone-850"}`}
           />
+          <button type="button" className={`${ghostBtnCls} mt-2`} onClick={copyExplanation}>
+            {copied ? <Check className="w-4 h-4" /> : <Copy className="w-4 h-4" />}
+            {copied ? "Copied" : "Copy explanation"}
+          </button>
         </div>
       </div>
     </section>
@@ -1157,34 +1361,45 @@ function ResultView({
 }
 
 // ─── Shareable image ───────────────────────────────────────────────────────
+// Built from the same result as the card above: the three figures, the
+// sum-insured bar with its labels, and the waiting-period table (same
+// merged columns), for every member. Inline styles only, so html2canvas
+// draws exactly what is on screen.
 
 const IMG = {
-  frame: "#0d1c3f",
-  frameGradient: "linear-gradient(200deg, #0b1b3a 0%, #0d2747 38%, #0f4a5c 68%, #13897f 88%, #17a58c 100%)",
+  navy: "#0f2a4a",
   ink: "#0f172a",
-  muted: "#5b6577",
-  line: "#e5e9f0",
+  muted: "#64748b",
+  line: "#e2e8f0",
+  soft: "#f6f8fb",
+  tone: {
+    done: { bg: "#e7f6ef", fg: "#047857" },
+    left: { bg: "#e8f0fe", fg: "#1d4ed8" },
+    fresh: { bg: "#fff3dc", fg: "#b45309" },
+    neutral: { bg: "#eef1f5", fg: "#475569" },
+  } as Record<Tone, { bg: string; fg: string }>,
 };
 
 function PortingImage({
-  result,
+  outcomes,
   currentPlanName,
   portingPlanName,
+  portingRenewal,
+  yearName,
   ghostBtnCls,
   textMuted,
 }: {
-  result: PortingResult;
+  outcomes: MemberOutcome[];
   currentPlanName: string;
   portingPlanName: string;
+  portingRenewal: string;
+  yearName: (y: number) => string;
   ghostBtnCls: string;
   textMuted: string;
 }) {
   const ref = useRef<HTMLDivElement>(null);
   const [status, setStatus] = useState<{ text: string; error: boolean }>({ text: "", error: false });
-  const base = result.portions.filter((p) => p.kind === "base").reduce((s, p) => s + p.amount, 0);
-  const bonus = result.portions.find((p) => p.kind === "bonus")?.amount ?? 0;
-  const max = Math.max(result.newSumInsured, result.eligibleAmount);
-  const pct = (n: number) => `${(n / max) * 100}%`;
+  const many = outcomes.length > 1;
 
   // Same capture path (and web-font guard) as Cover Projection Assist's image export.
   const capture = async (): Promise<Blob | null> => {
@@ -1205,10 +1420,17 @@ function PortingImage({
       const fontSpecs = collectFontSpecs(target);
       if (!(await ensureMainFontsReady(fontSpecs))) throw new ExportFontsNotReadyError();
       const canvas = await html2canvas(target, {
-        backgroundColor: IMG.frame,
+        backgroundColor: "#ffffff",
         scale: 3,
         onclone: async (cloneDoc: Document) => {
           if (!(await waitForCloneFontsToMatch(cloneDoc, fontSpecs))) throw new ExportFontsNotReadyError();
+          // html2canvas draws text a few pixels lower than the browser does,
+          // which shows inside coloured boxes (pills, bar labels). Lift
+          // those labels in the copy being drawn only; the page is unchanged.
+          cloneDoc.querySelectorAll<HTMLElement>("[data-h2c-lift]").forEach((el) => {
+            el.style.position = "relative";
+            el.style.top = `${-Number(el.dataset.h2cLift || 0)}px`;
+          });
         },
       });
       const blob = await new Promise<Blob | null>((resolve) => canvas.toBlob((b) => resolve(b), "image/png"));
@@ -1244,54 +1466,120 @@ function PortingImage({
     setStatus({ text: "Image downloaded.", error: false });
   };
 
-  const row = (label: string, amount: number, colour: string, width: string, note?: string, strong?: boolean) => (
-    <div style={{ display: "grid", gridTemplateColumns: "190px 1fr 110px", alignItems: "center", gap: 14, padding: "9px 0" }}>
-      <div>
-        <div style={{ fontSize: 14, fontWeight: strong ? 800 : 700, color: IMG.ink }}>{label}</div>
-        {note && <div style={{ fontSize: 11.5, color: IMG.muted, marginTop: 1 }}>{note}</div>}
-      </div>
-      <div style={{ height: 14, background: "#eef1f6", borderRadius: 7, overflow: "hidden" }}>
-        <div style={{ width, height: "100%", background: colour, borderRadius: 7 }} />
-      </div>
-      <div style={{ textAlign: "right", fontSize: strong ? 18 : 16, fontWeight: 800, color: IMG.ink }}>{formatInr(amount)}</div>
-    </div>
+  const pill = (tone: Tone, text: string) => (
+    <span style={{ display: "inline-block", background: IMG.tone[tone].bg, color: IMG.tone[tone].fg, fontSize: 12, fontWeight: 800, padding: "3px 8px", borderRadius: 6, lineHeight: "16px" }}>
+      <span data-h2c-lift="6">{text}</span>
+    </span>
   );
+
+  const memberSection = (o: MemberOutcome) => {
+    const { result } = o;
+    const items: WaitingItemResult[] = [result.specificGeneral, ...result.specificNamed, ...result.peds];
+    const columns = buildColumns(result, items, yearName);
+    const base = result.portions.filter((p) => p.kind === "base");
+    const baseTotal = base.reduce((s, p) => s + p.amount, 0);
+    const bonus = result.portions.find((p) => p.kind === "bonus")?.amount ?? 0;
+    const gridCols = `minmax(0,1.25fr) ${columns.map(() => "minmax(0,1fr)").join(" ")}`;
+    const figure = (label: string, value: string, colour: string, note?: string) => (
+      <div style={{ flex: 1, background: IMG.soft, borderRadius: 10, padding: "10px 12px", borderTop: `3px solid ${colour}` }}>
+        <div style={{ fontSize: 11.5, color: IMG.muted, fontWeight: 700 }}>{label}</div>
+        <div style={{ fontSize: 22, fontWeight: 800, color: IMG.ink, marginTop: 2 }}>{value}</div>
+        {note && <div style={{ fontSize: 11, color: IMG.muted, marginTop: 1 }}>{note}</div>}
+      </div>
+    );
+    const legend = (colour: string, label: string, amount: number, note?: string) => (
+      <div style={{ display: "flex", alignItems: "center", gap: 6, fontSize: 12.5, color: IMG.ink }}>
+        <span style={{ width: 10, height: 10, borderRadius: 3, background: colour, display: "inline-block", flexShrink: 0 }} data-h2c-lift="-7" />
+        <span style={{ fontWeight: 600 }}>{label}</span>
+        <span style={{ fontWeight: 800 }}>{formatInr(amount)}</span>
+        {note && <span style={{ color: IMG.muted }}>{note}</span>}
+      </div>
+    );
+
+    return (
+      <div key={o.id} style={{ padding: "18px 26px 20px", borderTop: `1px solid ${IMG.line}` }}>
+        {many && (
+          <div style={{ display: "flex", alignItems: "baseline", gap: 8, marginBottom: 12 }}>
+            <span style={{ fontSize: 16, fontWeight: 800, color: IMG.ink }}>{o.label}</span>
+            <span style={{ fontSize: 12, color: IMG.muted }}>
+              {o.coveredNote} · {yearsText(result.completedYears)} of cover by the porting renewal
+            </span>
+          </div>
+        )}
+
+        <div style={{ display: "flex", gap: 10 }}>
+          {figure("Eligible cover", formatInr(result.eligibleAmount), COLOURS.existing, bonus > 0 ? "Sum insured + accrued bonus" : "Current sum insured")}
+          {figure("New sum insured", formatInr(result.newSumInsured), IMG.navy)}
+          {figure("Enhanced cover", result.enhancedAmount > 0 ? formatInr(result.enhancedAmount) : "None", COLOURS.enhanced, result.enhancedAmount > 0 ? "Waiting periods start fresh" : undefined)}
+        </div>
+
+        <div style={{ marginTop: 16 }}>
+          <div style={{ display: "flex", height: 26, borderRadius: 7, overflow: "hidden", background: "#eef1f6" }}>
+            {result.portions.map((p, i) => (
+              <div
+                key={p.key}
+                style={{
+                  width: `${(p.amount / result.newSumInsured) * 100}%`,
+                  background: p.kind === "base" ? COLOURS.existing : p.kind === "bonus" ? COLOURS.bonus : COLOURS.enhanced,
+                  opacity: p.kind === "base" ? Math.max(0.6, 1 - i * 0.18) : 1,
+                  borderRight: i < result.portions.length - 1 ? "2px solid #ffffff" : undefined,
+                  color: "#ffffff",
+                  fontSize: 11.5,
+                  fontWeight: 800,
+                  display: "flex",
+                  alignItems: "center",
+                  justifyContent: "center",
+                  whiteSpace: "nowrap",
+                  overflow: "hidden",
+                }}
+              >
+                {p.amount / result.newSumInsured > 0.12 ? <span data-h2c-lift="5">{formatInr(p.amount)}</span> : ""}
+              </div>
+            ))}
+          </div>
+          <div style={{ display: "flex", flexWrap: "wrap", gap: "6px 18px", marginTop: 8 }}>
+            {legend(COLOURS.existing, base.length > 1 ? "Existing sum insured" : "Existing cover", baseTotal, `(${yearsText(base[0]?.completedYears ?? result.completedYears)})`)}
+            {bonus > 0 && legend(COLOURS.bonus, "Accrued bonus", bonus)}
+            {result.enhancedAmount > 0 && legend(COLOURS.enhanced, "Enhanced cover", result.enhancedAmount)}
+          </div>
+          {result.notCarriedAmount > 0 && (
+            <div style={{ fontSize: 11.5, color: IMG.muted, marginTop: 6 }}>The new sum insured is lower than the eligible cover, so {formatInr(result.notCarriedAmount)} is not carried.</div>
+          )}
+        </div>
+
+        <div style={{ marginTop: 16, border: `1px solid ${IMG.line}`, borderRadius: 10, overflow: "hidden" }}>
+          <div style={{ display: "grid", gridTemplateColumns: gridCols, background: IMG.soft, borderBottom: `1px solid ${IMG.line}` }}>
+            <div style={{ padding: "8px 12px", fontSize: 11, fontWeight: 800, color: IMG.muted, letterSpacing: 0.4 }}>WAITING PERIOD</div>
+            {columns.map((c) => (
+              <div key={c.key} style={{ padding: "8px 12px", fontSize: 11, fontWeight: 800, color: IMG.muted, letterSpacing: 0.4 }}>
+                {c.title.toUpperCase()} <span style={{ color: IMG.ink, letterSpacing: 0 }}>· {formatInr(c.amount)}</span>
+              </div>
+            ))}
+          </div>
+          {[null, ...items].map((item, idx) => (
+            <div key={item ? item.key : "initial"} style={{ display: "grid", gridTemplateColumns: gridCols, borderTop: idx > 0 ? `1px solid ${IMG.line}` : undefined }}>
+              <div style={{ padding: "9px 12px" }}>
+                <div style={{ fontSize: 13, fontWeight: 800, color: IMG.ink }}>{item ? itemTitle(item) : "Initial waiting period"}</div>
+                <div style={{ fontSize: 11, color: IMG.muted, marginTop: 1 }}>{item ? itemNote(item, result, yearName) : `${result.initialWaitingDays} days`}</div>
+              </div>
+              {columns.map((c) => {
+                const s = cellStatus(c, item, result);
+                return (
+                  <div key={c.key} style={{ padding: "9px 12px" }}>
+                    {pill(s.tone, s.text)}
+                    {s.note && <div style={{ fontSize: 11, color: IMG.muted, marginTop: 3 }}>{s.note}</div>}
+                  </div>
+                );
+              })}
+            </div>
+          ))}
+        </div>
+      </div>
+    );
+  };
 
   return (
     <div className="space-y-2">
-      <div className="overflow-x-auto">
-        <div
-          ref={ref}
-          style={{
-            width: 640,
-            backgroundColor: IMG.frame,
-            backgroundImage: IMG.frameGradient,
-            backgroundRepeat: "no-repeat",
-            backgroundSize: "104% 104%",
-            backgroundPosition: "center",
-            borderRadius: 16,
-            padding: "22px 22px 12px",
-            fontFamily: "Manrope, sans-serif",
-          }}
-        >
-          <div style={{ color: "#fff", fontSize: 20, fontWeight: 800 }}>Your cover when you port</div>
-          <div style={{ color: "rgba(255,255,255,0.8)", fontSize: 13, marginTop: 3, marginBottom: 14 }}>
-            {currentPlanName || "Current policy"} → {portingPlanName || "New plan"}
-          </div>
-          <div style={{ background: "#fff", borderRadius: 12, padding: "10px 18px" }}>
-            {row("Existing cover", base, COLOURS.existing, pct(base))}
-            {bonus > 0 && row("Accrued bonus", bonus, COLOURS.bonus, pct(bonus))}
-            <div style={{ borderTop: `1px solid ${IMG.line}` }} />
-            {row("Total eligible cover", result.eligibleAmount, COLOURS.existing, pct(result.eligibleAmount), "Waiting time already served carries forward", true)}
-            {row("New policy cover", result.newSumInsured, "#1f2d3d", pct(result.newSumInsured), undefined, true)}
-            {result.enhancedAmount > 0 && row("Enhanced cover", result.enhancedAmount, COLOURS.enhanced, pct(result.enhancedAmount), "Waiting periods start fresh on this part")}
-          </div>
-          <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", marginTop: 10 }}>
-            <div style={{ color: "rgba(255,255,255,0.75)", fontSize: 10.5, maxWidth: 470 }}>Illustration only. Final terms depend on the new insurer's acceptance and the plan's wording.</div>
-            <img src={DITTO_LOGO_DATA_URI} alt="ditto" style={{ height: 26 }} />
-          </div>
-        </div>
-      </div>
       <div className="flex flex-wrap items-center gap-2">
         <button type="button" className={ghostBtnCls} onClick={copyImage}>
           <Copy className="w-4 h-4" /> Copy image
@@ -1300,6 +1588,28 @@ function PortingImage({
           <Download className="w-4 h-4" /> Download
         </button>
         {status.text && <span className={`text-[12px] ${status.error ? "text-red-500" : textMuted}`}>{status.text}</span>}
+      </div>
+      <div className="overflow-x-auto">
+        <div ref={ref} style={{ width: 760, background: "#ffffff", borderRadius: 16, overflow: "hidden", fontFamily: "Manrope, sans-serif", border: `1px solid ${IMG.line}` }}>
+          <div style={{ background: IMG.navy, padding: "20px 26px 18px", display: "flex", justifyContent: "space-between", alignItems: "flex-start", gap: 16 }}>
+            <div>
+              <div style={{ fontSize: 11, fontWeight: 800, letterSpacing: 1.2, color: "#7dd3fc" }}>PORTING SUMMARY</div>
+              <div style={{ fontSize: 22, fontWeight: 800, color: "#ffffff", marginTop: 4, lineHeight: 1.25 }}>
+                {currentPlanName || "Current policy"} <span style={{ color: "#7dd3fc" }}>→</span> {portingPlanName || "New plan"}
+              </div>
+              <div style={{ fontSize: 13, color: "rgba(255,255,255,0.78)", marginTop: 5 }}>
+                Porting at the renewal on {portingRenewal}
+                {many ? ` · ${outcomes.length} members` : ` · ${yearsText(outcomes[0].result.completedYears)} of continuous cover`}
+              </div>
+            </div>
+            <img src={DITTO_LOGO_DATA_URI} alt="ditto" style={{ height: 28, marginTop: 2 }} />
+          </div>
+          {outcomes.map(memberSection)}
+          <div style={{ background: IMG.soft, borderTop: `1px solid ${IMG.line}`, padding: "10px 26px", fontSize: 11, color: IMG.muted }}>
+            Time already served on existing cover is recognised; waiting periods on enhanced cover start fresh. Illustration only — final terms depend on the new insurer&apos;s acceptance,
+            underwriting and the plan&apos;s wording.
+          </div>
+        </div>
       </div>
     </div>
   );
