@@ -993,7 +993,7 @@ export function CoverageProjectionStudioPage({ theme }: CoverageProjectionStudio
             }`}
           >
             <div className="w-8 h-0.5 flex-shrink-0" style={{ backgroundColor: dark ? "#00D3F3" : "#4673a9" }} />
-            <span>Coverage Projection Assist</span>
+            <span>Cover Projection Assist</span>
           </h1>
           <p className="text-xs mt-1 font-semibold text-content-muted">
             Illustrate base cover, bonus, and restoration benefit projections across policy years for supported plans.
