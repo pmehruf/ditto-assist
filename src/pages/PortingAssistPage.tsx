@@ -63,12 +63,6 @@ interface SiChangeRow {
   year: string;
   amount: string;
 }
-interface IllnessRow {
-  id: string;
-  name: string;
-  years: string;
-  existingYears: string;
-}
 interface PedRow {
   id: string;
   name: string;
@@ -190,7 +184,6 @@ export function PortingAssistPage({ theme }: PortingAssistPageProps) {
   const [pedYears, setPedYears] = useState(String(DEFAULT_PED_WAITING_YEARS));
   const [exSpecificYears, setExSpecificYears] = useState("");
   const [exPedYears, setExPedYears] = useState("");
-  const [illnesses, setIllnesses] = useState<IllnessRow[]>([]);
 
   // Cover (one plan, shared by every member)
   const [baseSi, setBaseSi] = useState("");
@@ -262,7 +255,7 @@ export function PortingAssistPage({ theme }: PortingAssistPageProps) {
       newSumInsured: newSiNum,
       newPlanWaiting: { initialDays: toNum(initialDays), specificIllnessYears: toNum(specificYears), pedYears: toNum(pedYears) },
       existingPlanWaiting: { specificIllnessYears: toOptNum(exSpecificYears), pedYears: toOptNum(exPedYears) },
-      illnesses: illnesses.map((i) => ({ id: i.id, name: i.name, waitingYears: toNum(i.years), existingPlanWaitingYears: toOptNum(i.existingYears) })),
+      illnesses: [],
       peds: (m.hasPed === "yes" ? m.peds : []).map((p) => ({
         id: p.id,
         name: p.name,
@@ -333,7 +326,6 @@ export function PortingAssistPage({ theme }: PortingAssistPageProps) {
     setPedYears(String(DEFAULT_PED_WAITING_YEARS));
     setExSpecificYears("");
     setExPedYears("");
-    setIllnesses([]);
     setBaseSi("");
     setBonus("");
     setSiChanged(false);
@@ -697,45 +689,6 @@ export function PortingAssistPage({ theme }: PortingAssistPageProps) {
                       <input className={inputCls} inputMode="numeric" value={exPedYears} onChange={(e) => setExPedYears(digitsOnly(e.target.value).slice(0, 2))} placeholder="—" />
                     </Field>
                   </div>
-                  {illnesses.map((ill) => (
-                    <div key={ill.id} className="grid grid-cols-[2fr_1fr_1fr_auto] gap-2 items-end max-w-2xl">
-                      <Field dark={dark} label="Individual illness">
-                        <input
-                          className={inputCls}
-                          value={ill.name}
-                          placeholder="e.g., Cataract"
-                          onChange={(e) => setIllnesses((rows) => rows.map((r) => (r.id === ill.id ? { ...r, name: e.target.value } : r)))}
-                        />
-                      </Field>
-                      <Field dark={dark} label="New plan (yrs)">
-                        <input
-                          className={inputCls}
-                          inputMode="numeric"
-                          value={ill.years}
-                          onChange={(e) => setIllnesses((rows) => rows.map((r) => (r.id === ill.id ? { ...r, years: digitsOnly(e.target.value).slice(0, 2) } : r)))}
-                        />
-                      </Field>
-                      <Field dark={dark} label="Current plan (yrs)">
-                        <input
-                          className={inputCls}
-                          inputMode="numeric"
-                          value={ill.existingYears}
-                          placeholder="—"
-                          onChange={(e) => setIllnesses((rows) => rows.map((r) => (r.id === ill.id ? { ...r, existingYears: digitsOnly(e.target.value).slice(0, 2) } : r)))}
-                        />
-                      </Field>
-                      <button type="button" className={`${iconBtnCls} mb-0.5`} title="Remove" onClick={() => setIllnesses((rows) => rows.filter((r) => r.id !== ill.id))}>
-                        <Trash2 className="w-4 h-4" />
-                      </button>
-                    </div>
-                  ))}
-                  <button
-                    type="button"
-                    className={linkBtnCls}
-                    onClick={() => setIllnesses((rows) => [...rows, { id: newId(), name: "", years: specificYears || String(DEFAULT_SPECIFIC_ILLNESS_WAITING_YEARS), existingYears: "" }])}
-                  >
-                    <Plus className="w-3.5 h-3.5" /> Add individual illness
-                  </button>
                 </>
               )}
               {!wpIsDefault && (
