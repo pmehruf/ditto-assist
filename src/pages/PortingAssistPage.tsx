@@ -123,7 +123,9 @@ const copyMemberDetails = (from: MemberForm, to: MemberForm): MemberForm => ({
 });
 const memberLabel = (m: MemberForm, i: number) => m.name.trim() || `Member ${i + 1}`;
 
-const COLOURS = { existing: "#2563eb", bonus: "#0d9488", enhanced: "#f59e0b" };
+const COLOURS = { existing: "#2563eb", bonus: "#0d9488", enhanced: "#d99a3a" };
+/** Thin slate wash over the sum-insured bar so the colours read matte rather than glossy. */
+const BAR_MATTE = "linear-gradient(rgba(30,41,59,0.10), rgba(30,41,59,0.10))";
 
 // ─── Small layout helpers (outside the page so inputs keep focus) ───────────
 
@@ -1244,7 +1246,7 @@ function MemberResult({
 
       <div>
         <h4 className={`text-[13px] font-extrabold mb-2 ${textMain}`}>How the new sum insured is calculated</h4>
-        <div className={`flex h-8 w-full overflow-hidden rounded-lg ${dark ? "bg-white/5" : "bg-stone-100"}`}>
+        <div className={`flex h-9 w-full overflow-hidden rounded-lg ${dark ? "bg-white/5" : "bg-stone-100"}`}>
           {result.portions.map((p, i) => (
             <div
               key={p.key}
@@ -1253,6 +1255,7 @@ function MemberResult({
               style={{
                 width: `${(p.amount / result.newSumInsured) * 100}%`,
                 backgroundColor: p.kind === "base" ? COLOURS.existing : p.kind === "bonus" ? COLOURS.bonus : COLOURS.enhanced,
+                backgroundImage: BAR_MATTE,
                 opacity: p.kind === "base" ? Math.max(0.6, 1 - i * 0.18) : 1,
                 borderRight: i < result.portions.length - 1 ? "2px solid rgba(255,255,255,0.7)" : undefined,
               }}
@@ -1704,13 +1707,14 @@ function PortingImage({
         </div>
 
         <div style={{ marginTop: 16 }}>
-          <div style={{ display: "flex", height: 26, borderRadius: 7, overflow: "hidden", background: "#eef1f6" }}>
+          <div style={{ display: "flex", height: 32, borderRadius: 8, overflow: "hidden", background: "#eef1f6" }}>
             {result.portions.map((p, i) => (
               <div
                 key={p.key}
                 style={{
                   width: `${(p.amount / result.newSumInsured) * 100}%`,
-                  background: p.kind === "base" ? COLOURS.existing : p.kind === "bonus" ? COLOURS.bonus : COLOURS.enhanced,
+                  backgroundColor: p.kind === "base" ? COLOURS.existing : p.kind === "bonus" ? COLOURS.bonus : COLOURS.enhanced,
+                  backgroundImage: BAR_MATTE,
                   opacity: p.kind === "base" ? Math.max(0.6, 1 - i * 0.18) : 1,
                   borderRight: i < result.portions.length - 1 ? "2px solid #ffffff" : undefined,
                   color: "#ffffff",
