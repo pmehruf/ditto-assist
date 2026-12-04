@@ -269,7 +269,7 @@ export function PortingAssistPage({ theme }: PortingAssistPageProps) {
         id: p.id,
         name: p.name,
         declaredInPolicyYear: p.declared === "new" ? null : p.declared === "join" ? joinYear : advanced ? toNum(p.declared) : NaN,
-        override: advanced && p.overrideOn ? { creditYears: toNum(p.overrideYears), reason: p.overrideReason } : null,
+        override: advanced && p.overrideOn && p.declared !== "new" ? { creditYears: toNum(p.overrideYears), reason: p.overrideReason } : null,
       })),
     };
   };
@@ -495,13 +495,13 @@ export function PortingAssistPage({ theme }: PortingAssistPageProps) {
                         <Trash2 className="w-4 h-4" />
                       </button>
                     </div>
-                    {advanced && (
+                    {advanced && p.declared !== "new" && (
                       <label className={`${checkLabelCls} !text-[11px]`}>
                         <input type="checkbox" checked={p.overrideOn} onChange={(e) => setPeds((rows) => rows.map((r) => (r.id === p.id ? { ...r, overrideOn: e.target.checked } : r)))} />
                         Insurer override
                       </label>
                     )}
-                    {advanced && p.overrideOn && (
+                    {advanced && p.overrideOn && p.declared !== "new" && (
                       <div className="grid grid-cols-[90px_1fr] gap-2">
                         <input
                           className={inputCls}

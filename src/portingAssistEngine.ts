@@ -254,7 +254,9 @@ export function validatePortingInput(input: PortingInput): string[] {
       else if (yearOk && ped.declaredInPolicyYear > y) errors.push(`${name}: declared in Year ${ped.declaredInPolicyYear}, after the current policy year (Year ${y}).`);
       else if (joinOk && ped.declaredInPolicyYear < join) errors.push(`${name}: declared in Year ${ped.declaredInPolicyYear}, before this person joined the policy (Year ${join}).`);
     }
-    if (ped.override) {
+    if (ped.override && ped.declaredInPolicyYear === null)
+      errors.push(`${name}: an insurer override can't be used for a PED disclosed at porting. Choose the year it was declared instead.`);
+    else if (ped.override) {
       if (!isWhole(ped.override.creditYears) || ped.override.creditYears < 0 || ped.override.creditYears > MAX_POLICY_YEAR)
         errors.push(`${name}: years recognised by the insurer must be a whole number.`);
       if (!ped.override.reason.trim()) errors.push(`${name}: give a reason or reference for the insurer override.`);
@@ -419,7 +421,7 @@ export function calculatePorting(input: PortingInput): PortingResult {
 
   const peds: WaitingItemResult[] = input.peds.map((ped) => {
     const sinceDeclaration = ped.declaredInPolicyYear === null ? 0 : heldYears(ped.declaredInPolicyYear);
-    const override = ped.override && ped.override.reason.trim() ? { creditYears: ped.override.creditYears, reason: ped.override.reason.trim() } : null;
+    const override = ped.override && ped.declaredInPolicyYear !== null && ped.override.reason.trim() ? { creditYears: ped.override.creditYears, reason: ped.override.reason.trim() } : null;
     const cap = override ? override.creditYears : sinceDeclaration;
     return {
       key: `ped-${ped.id}`,

@@ -166,6 +166,12 @@ describe("Porting Assist – owner's calculation rules", () => {
     expect(r.peds[0].override?.reason).toBe("Insurer letter ABC/123");
   });
 
+  it("an override is refused and ignored for a PED disclosed at porting", () => {
+    const input = base({ currentPolicyYear: 4, newSumInsured: 15 * L, peds: [{ id: "a", name: "Asthma", declaredInPolicyYear: null, override: { creditYears: 2, reason: "Letter" } }] });
+    expect(validatePortingInput(input).some((e) => e.includes("can't be used for a PED disclosed at porting"))).toBe(true);
+    expect(() => calculatePorting(input)).toThrow(/disclosed at porting/);
+  });
+
   it("override can also reduce credit", () => {
     const r = calculatePorting(base({ peds: [{ id: "a", name: "X", declaredInPolicyYear: 1, override: { creditYears: 1, reason: "Insurer recognises 1 year" } }] }));
     expect(r.peds[0].rows[0].remainingYears).toBe(2);
