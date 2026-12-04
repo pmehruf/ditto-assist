@@ -1078,13 +1078,14 @@ type Tone = "done" | "left" | "fresh" | "neutral";
 function cellStatus(c: Column, item: WaitingItemResult | null, result: PortingResult): { tone: Tone; text: string; note: string } {
   if (!item) {
     const st = result.initialRows.find((r) => r.portionKey === c.portionKeys[0])?.status;
-    if (st === "prior_cover") return { tone: "done", text: "Already served", note: "" };
+    if (st === "prior_cover") return { tone: "done", text: "Completed", note: "" };
     if (st === "fresh") return { tone: "fresh", text: `${result.initialWaitingDays} days apply`, note: "" };
     return { tone: "neutral", text: "Check with insurer", note: "" };
   }
   const r = item.rows.find((x) => x.portionKey === c.portionKeys[0])!;
   const note = c.enhanced ? "Starts fresh" : r.creditYears > 0 ? `${yearsText(r.creditYears)} already served` : "Nothing served yet";
-  if (r.remainingYears === 0) return { tone: "done", text: "Completed", note };
+  // Once a waiting period is served, how long ago doesn't matter: no years note.
+  if (r.remainingYears === 0) return { tone: "done", text: "Completed", note: c.enhanced ? note : "" };
   if (c.enhanced || r.creditYears === 0) return { tone: "fresh", text: `${yearsText(r.remainingYears)} apply`, note };
   return { tone: "left", text: `${yearsText(r.remainingYears)} left`, note };
 }
@@ -1487,9 +1488,9 @@ function ResultView({
 
 const IMG = {
   navy: "#0f2a4a",
-  // Cover Projection Assist's image-frame colours, run left to right so the
-  // title sits on the dark end and the logo on the teal end.
-  headerGradient: "linear-gradient(105deg, #0b1b3a 0%, #0d2747 38%, #0f4a5c 68%, #13897f 88%, #17a58c 100%)",
+  // Cover Projection Assist's image-frame colours at its own angle: dark at
+  // the top (so the blue dot on the logo stays visible), teal along the bottom.
+  headerGradient: "linear-gradient(200deg, #0b1b3a 0%, #0d2747 38%, #0f4a5c 68%, #13897f 88%, #17a58c 100%)",
   ink: "#0f172a",
   muted: "#64748b",
   line: "#e2e8f0",
