@@ -776,7 +776,7 @@ export function PortingAssistPage({ theme }: PortingAssistPageProps) {
                   "Enter a valid date."
                 )}
               </p>
-              <button type="button" className={`text-[12px] font-semibold cursor-pointer inline-flex items-center gap-1 ml-auto text-right ${dark ? "text-stone-400 hover:text-stone-200" : "text-stone-500 hover:text-stone-800"}`} onClick={() => setWpOpen((o) => !o)} aria-expanded={wpOpen}>
+              <button type="button" className={`text-[12px] font-semibold cursor-pointer inline-flex items-center gap-1 ml-auto text-right ${dark ? "text-[#8a9bb0] hover:text-[#c3cfdc]" : "text-[#5b6b80] hover:text-[#2f3d50]"}`} onClick={() => setWpOpen((o) => !o)} aria-expanded={wpOpen}>
                 <Pencil className="w-3.5 h-3.5 shrink-0" />
                 <span>Customise waiting periods</span>
               </button>
