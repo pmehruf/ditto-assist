@@ -1085,6 +1085,48 @@ html:not(.dark) .text-emerald-700, html:not(.dark) .text-emerald-805 {
 }
 
 /* --------------------------------------------------------------
+   4d-2. DARK THEME — card contrast lift (2026-12).
+   Most cards and panels sit on the page as a faint translucent white
+   wash (bg-white/[0.02]–[0.04]) over a near-black navy page, so a card
+   came out almost the same colour as the page behind it. Each faint
+   wash is lifted roughly 2.5x (larger ones get a smaller nudge) and
+   tinted toward the app's navy instead of grey, so
+   page → card → nested panel → hover keeps the same order, just with
+   clearly visible steps. Hover rules are repeated with :hover so they
+   still win over the lifted base rule on the same element.
+   -------------------------------------------------------------- */
+.dark .bg-white\/\[0\.01\] { background-color: rgb(160 200 255 / 0.034); }
+.dark .bg-white\/\[0\.015\] { background-color: rgb(160 200 255 / 0.047); }
+.dark .bg-white\/\[0\.02\] { background-color: rgb(160 200 255 / 0.068); }
+.dark .bg-white\/\[0\.03\] { background-color: rgb(160 200 255 / 0.088); }
+.dark .bg-white\/\[0\.035\] { background-color: rgb(160 200 255 / 0.095); }
+.dark .bg-white\/\[0\.04\] { background-color: rgb(160 200 255 / 0.101); }
+.dark .bg-white\/\[0\.05\] { background-color: rgb(160 200 255 / 0.115); }
+.dark .bg-white\/\[0\.06\] { background-color: rgb(160 200 255 / 0.128); }
+.dark .bg-white\/\[0\.07\] { background-color: rgb(160 200 255 / 0.142); }
+.dark .bg-white\/\[0\.08\] { background-color: rgb(160 200 255 / 0.155); }
+.dark .bg-white\/\[0\.1\] { background-color: rgb(160 200 255 / 0.176); }
+.dark .bg-white\/\[0\.10\] { background-color: rgb(160 200 255 / 0.176); }
+.dark .bg-white\/\[0\.12\] { background-color: rgb(160 200 255 / 0.203); }
+.dark .bg-white\/5 { background-color: rgb(160 200 255 / 0.115); }
+.dark .bg-white\/10 { background-color: rgb(160 200 255 / 0.176); }
+.dark .hover\:bg-white\/\[0\.01\]:hover { background-color: rgb(160 200 255 / 0.034); }
+.dark .hover\:bg-white\/\[0\.015\]:hover { background-color: rgb(160 200 255 / 0.047); }
+.dark .hover\:bg-white\/\[0\.02\]:hover { background-color: rgb(160 200 255 / 0.068); }
+.dark .hover\:bg-white\/\[0\.03\]:hover { background-color: rgb(160 200 255 / 0.088); }
+.dark .hover\:bg-white\/\[0\.035\]:hover { background-color: rgb(160 200 255 / 0.095); }
+.dark .hover\:bg-white\/\[0\.04\]:hover { background-color: rgb(160 200 255 / 0.101); }
+.dark .hover\:bg-white\/\[0\.05\]:hover { background-color: rgb(160 200 255 / 0.115); }
+.dark .hover\:bg-white\/\[0\.06\]:hover { background-color: rgb(160 200 255 / 0.128); }
+.dark .hover\:bg-white\/\[0\.07\]:hover { background-color: rgb(160 200 255 / 0.142); }
+.dark .hover\:bg-white\/\[0\.08\]:hover { background-color: rgb(160 200 255 / 0.155); }
+.dark .hover\:bg-white\/\[0\.1\]:hover { background-color: rgb(160 200 255 / 0.176); }
+.dark .hover\:bg-white\/\[0\.10\]:hover { background-color: rgb(160 200 255 / 0.176); }
+.dark .hover\:bg-white\/\[0\.12\]:hover { background-color: rgb(160 200 255 / 0.203); }
+.dark .hover\:bg-white\/5:hover { background-color: rgb(160 200 255 / 0.115); }
+.dark .hover\:bg-white\/10:hover { background-color: rgb(160 200 255 / 0.176); }
+
+/* --------------------------------------------------------------
    4e. LIGHT THEME — surface & border consolidation.
    -------------------------------------------------------------- */
 html:not(.dark) .bg-white { background-color: var(--surface); }
