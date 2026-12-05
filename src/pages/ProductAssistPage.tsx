@@ -1091,7 +1091,7 @@ export function ProductAssistPage({ theme, currentUser }: ProductAssistPageProps
                     // force horizontal overflow at any zoom level.
                     triggerClassName={`w-full flex items-center justify-between gap-2 text-xs font-bold pl-3 pr-8 py-2 rounded-lg border outline-none transition-colors relative cursor-pointer ${
                       dark
-                        ? `bg-white border-black/[0.12] text-[#020D18] hover:bg-white/90 ${selectedCategoryValue ? "" : "[&>span]:!text-[#5b6b80]"}`
+                        ? `bg-white/[0.35] border-black/[0.10] text-[#020D18] hover:bg-white/[0.5] ${selectedCategoryValue ? "" : "[&>span]:!text-[#5b6b80]"}`
                         : "bg-white/[0.08] border-white/[0.16] text-white hover:bg-white/[0.12]"
                     }`}
                   />
@@ -1119,7 +1119,7 @@ export function ProductAssistPage({ theme, currentUser }: ProductAssistPageProps
                           selectedPlanTags.includes(plan)
                             ? "bg-[#01334F] border-[#01334F] text-[#AEDCF4]"
                             : dark
-                              ? "bg-white border-black/[0.12] text-[#33445a] hover:bg-white/80"
+                              ? "bg-white/[0.35] border-black/[0.10] text-[#33445a] hover:bg-white/[0.5]"
                               : "bg-white/[0.07] border-white/[0.14] text-[#C4CDD8] hover:bg-white/[0.12]"
                         }`}
                       >
