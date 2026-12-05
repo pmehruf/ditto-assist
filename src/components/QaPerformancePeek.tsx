@@ -365,7 +365,7 @@ export function QaPerformancePeek({ theme, userEmail, onOpenQaDashboard }: QaPer
   // measures this card's real height directly instead of relying on an
   // arbitrary constant). Vertical padding still uses clamp(floor, Xvh,
   // ceiling) so the card compresses gracefully on a short viewport.
-  const cardClass = `relative rounded-2xl border px-5 py-[clamp(10px,1.4vh,18px)] flex flex-col ${
+  const cardClass = `relative rounded-2xl border px-5 py-[clamp(10px,calc(1.4vh/var(--app-zoom,1)),18px)] flex flex-col ${
     theme === "dark" ? "bg-white/[0.03] border-white/[0.08]" : "bg-white/60 border-stone-300"
   }`;
 
@@ -398,7 +398,7 @@ export function QaPerformancePeek({ theme, userEmail, onOpenQaDashboard }: QaPer
   if (state.kind === "unavailable") {
     return (
       <div className={cardClass}>
-        <div className="flex items-center gap-2 select-none mb-[clamp(6px,1vh,14px)]">
+        <div className="flex items-center gap-2 select-none mb-[clamp(6px,calc(1vh/var(--app-zoom,1)),14px)]">
           <div className="w-8 h-8 rounded-lg flex items-center justify-center shrink-0" style={{ backgroundColor: headerIconBg, color: headerIconColor }}>
             <Star className="w-4 h-4" />
           </div>

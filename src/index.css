@@ -20,6 +20,25 @@
    `dark:` utility follow that toggle instead of the OS setting. */
 @custom-variant dark (&:where(.dark, .dark *));
 
+/* Screen-size variants follow the ZOOMED viewport, not the raw window.
+   The app applies CSS `zoom` to <html> (see src/utils/autoZoom.ts), and
+   media queries ignore that zoom — so a 1536px-wide laptop at zoom 0.8
+   (1920px of room) would still get its "1536px" layout. autoZoom.ts writes
+   the breakpoints the zoomed viewport has reached into <html data-vp>, and
+   these variants read it instead. Same names and widths as Tailwind's
+   defaults (overriding them keeps their usual order), plus:
+     xs:    480px and up (was min-[480px]:)
+     3xl:   1800px and up (was min-[1800px]:)
+     short: zoomed height under 800px (was [@media(max-height:799px)]:) */
+@custom-variant xs (&:where(html[data-vp~="xs"], html[data-vp~="xs"] *));
+@custom-variant sm (&:where(html[data-vp~="sm"], html[data-vp~="sm"] *));
+@custom-variant md (&:where(html[data-vp~="md"], html[data-vp~="md"] *));
+@custom-variant lg (&:where(html[data-vp~="lg"], html[data-vp~="lg"] *));
+@custom-variant xl (&:where(html[data-vp~="xl"], html[data-vp~="xl"] *));
+@custom-variant 2xl (&:where(html[data-vp~="2xl"], html[data-vp~="2xl"] *));
+@custom-variant 3xl (&:where(html[data-vp~="3xl"], html[data-vp~="3xl"] *));
+@custom-variant short (&:where(html[data-vp~="short"], html[data-vp~="short"] *));
+
 /* ====================================================================
    1. DESIGN TOKENS
    ==================================================================== */

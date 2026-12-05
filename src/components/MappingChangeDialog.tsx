@@ -61,7 +61,7 @@ export function MappingChangeDialogHost({ theme }: { theme: "light" | "dark" }) 
 
   return (
     <div className="fixed inset-0 z-[300] flex items-center justify-center p-4 bg-black/60" role="dialog" aria-modal="true" aria-label="Review mapping change">
-      <div className={`w-full max-w-2xl max-h-[90vh] overflow-y-auto rounded-2xl shadow-2xl p-6 ${dark ? "bg-slate-800 text-slate-100" : "bg-white text-slate-900"}`}>
+      <div className={`w-full max-w-2xl max-h-[calc(90vh/var(--app-zoom,1))] overflow-y-auto rounded-2xl shadow-2xl p-6 ${dark ? "bg-slate-800 text-slate-100" : "bg-white text-slate-900"}`}>
         <div className="flex items-start justify-between gap-3 mb-3">
           <div>
             <h2 className="text-lg font-bold">Review before saving</h2>

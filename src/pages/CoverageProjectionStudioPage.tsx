@@ -1407,6 +1407,8 @@ export function CoverageProjectionStudioPage({ theme }: CoverageProjectionStudio
                   // by the scale factor (this is what broke Niva Bupa's
                   // alignment during verification -- percentage sizing is
                   // the fix).
+                  // (useInsurerRowGeometry now converts its measurements to CSS
+                  // pixels, so they match TAB_HEIGHT and this box at any zoom.)
                   position: "absolute",
                   left: 0,
                   top: 0,
