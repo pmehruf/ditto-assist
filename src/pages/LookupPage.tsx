@@ -209,7 +209,7 @@ export function LookupPage({
                   the window height). Narrower: they stack. Labels never
                   wrap, both fields are 42px, and the hint sits under the
                   search field, so the two inputs always share a top edge. */}
-              <div className="shrink-0 grid grid-cols-1 gap-3 @min-[600px]/fields:grid-cols-[minmax(200px,2fr)_minmax(380px,3fr)] @min-[600px]/fields:gap-x-4 items-start">
+              <div className="shrink-0 grid grid-cols-1 gap-3 @min-[660px]/fields:grid-cols-[minmax(200px,2fr)_minmax(440px,3fr)] @min-[660px]/fields:gap-x-4 items-start">
                 {/* BOX A: Health Insurance Plan */}
                 <div className="min-w-0 px-1 flex flex-col gap-2">
                   <label
@@ -639,7 +639,7 @@ export function LookupPage({
                   Shown only when the card has room for it AND both fields at
                   full width (container query), so it is always the first
                   thing to go; the fields are never squeezed for it. */}
-              <div className="hidden @min-[920px]/card:flex w-[24%] max-w-[220px] min-w-[120px] shrink-0 items-center justify-center self-stretch pointer-events-none select-none">
+              <div className="hidden @min-[960px]/card:flex w-[24%] max-w-[220px] min-w-[120px] shrink-0 items-center justify-center self-stretch pointer-events-none select-none">
                 <MascotWithFallback
                   src="/assets/.aistudio/doctor-mascot.png"
                   alt="Doctor Mascot"
