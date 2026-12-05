@@ -142,7 +142,7 @@ function SectionHead({ dark, step, title, desc, right }: { dark: boolean; step: 
   // Same dark navy band as Product Assist's header bar (--sidebar-bg, #020D18 in dark theme).
   return (
     <div
-      className="flex flex-wrap items-center justify-between gap-3 px-5 py-4 border-b border-white/[0.08] rounded-t-xl"
+      className="flex flex-wrap items-center justify-between gap-3 px-5 py-3 border-b border-white/[0.08] rounded-t-xl"
       style={{ backgroundColor: dark ? "#020D18" : "var(--sidebar-bg)" }}
     >
       <div className="flex items-center gap-3 min-w-0">
@@ -443,7 +443,7 @@ export function PortingAssistPage({ theme }: PortingAssistPageProps) {
       <div className="space-y-5">
         <div>
         <GroupLabel dark={dark}>Member details</GroupLabel>
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4 items-start">
+        <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 items-start">
           <Field dark={dark} label="Member name">
             <input className={inputCls} value={m.name} onChange={(e) => updateMember(m.id, { name: e.target.value })} placeholder={idx === 0 ? "e.g., Self" : "e.g., Spouse"} />
             <div className="flex flex-wrap gap-1 mt-1.5">
@@ -489,7 +489,7 @@ export function PortingAssistPage({ theme }: PortingAssistPageProps) {
               </div>
             )}
           </Field>
-          <div className="flex flex-wrap items-center justify-between gap-2 sm:col-span-2 lg:col-span-1 lg:pt-7">
+          <div className="flex flex-wrap items-center justify-between gap-2 sm:col-span-2 empty:hidden">
             {prev ? (
               <label className={checkLabelCls}>
                 <input
@@ -502,9 +502,7 @@ export function PortingAssistPage({ theme }: PortingAssistPageProps) {
                 />
                 Same details as {memberLabel(prev, idx - 1)}
               </label>
-            ) : (
-              <span />
-            )}
+            ) : null}
             {members.length > 1 && (
               <button type="button" className={`${linkBtnCls} !text-red-600 dark:!text-red-300`} onClick={() => removeMember(m.id)}>
                 <Trash2 className="w-3.5 h-3.5" /> Remove member
@@ -601,7 +599,7 @@ export function PortingAssistPage({ theme }: PortingAssistPageProps) {
         </div>
       </div>
 
-      <div className="space-y-4 pb-8 pt-3 max-w-6xl">
+      <div className="space-y-4 pb-8 pt-4">
         {plansError && (
           <div className={`text-xs font-semibold px-3 py-2 rounded-lg border flex items-center gap-2 ${dark ? "bg-red-500/10 border-red-500/30 text-red-300" : "bg-red-50 border-red-200 text-red-700"}`}>
             <AlertTriangle className="w-3.5 h-3.5 shrink-0" /> {plansError}
@@ -624,10 +622,11 @@ export function PortingAssistPage({ theme }: PortingAssistPageProps) {
           />
         )}
 
+        <div className="grid grid-cols-1 xl:grid-cols-[minmax(0,7fr)_minmax(0,5fr)] gap-4 items-stretch">
         {/* POLICY (shared) */}
-        <section className={cardCls}>
+        <section className={`${cardCls} flex flex-col`}>
           <SectionHead dark={dark} step={1} title="Policy and cover" desc="Shared by every member on the policy." />
-          <div className="p-5 space-y-5">
+          <div className="p-5 space-y-5 flex-1">
             <div>
             <GroupLabel dark={dark}>Plans</GroupLabel>
             <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
@@ -651,7 +650,7 @@ export function PortingAssistPage({ theme }: PortingAssistPageProps) {
             </div>
             <div className={`pt-5 border-t ${divider}`}>
               <GroupLabel dark={dark}>Sum insured</GroupLabel>
-              <div className="grid grid-cols-1 lg:grid-cols-[minmax(0,3fr)_minmax(0,2fr)] gap-4 items-start">
+              <div className="grid grid-cols-1 lg:grid-cols-[minmax(0,3fr)_minmax(0,2fr)] xl:grid-cols-1 2xl:grid-cols-[minmax(0,3fr)_minmax(0,2fr)] gap-4 items-start">
                 <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
                   <Field dark={dark} label={history ? "Sum insured at start (₹)" : "Current sum insured (₹)"} req hint={amountHint(baseSi)}>
                     <input className={inputCls} inputMode="numeric" value={baseSi} onChange={(e) => setBaseSi(digitsOnly(e.target.value))} placeholder="e.g., 1000000" />
@@ -663,7 +662,7 @@ export function PortingAssistPage({ theme }: PortingAssistPageProps) {
                     <input className={inputCls} inputMode="numeric" value={newSi} onChange={(e) => setNewSi(digitsOnly(e.target.value))} placeholder="e.g., 2000000" />
                   </Field>
                 </div>
-                <div className="grid grid-cols-2 gap-3 lg:pt-[20px]">
+                <div className="grid grid-cols-2 gap-3 lg:pt-[20px] xl:pt-0 2xl:pt-[20px]">
                   {stat("Eligible cover", Number.isFinite(eligiblePreview) && eligiblePreview > 0 ? formatInr(eligiblePreview) : "—", COLOURS.existing)}
                   {stat("Enhanced cover", Number.isFinite(enhancedPreview) ? (enhancedPreview > 0 ? formatInr(enhancedPreview) : "None") : "—", COLOURS.enhanced)}
                 </div>
@@ -790,7 +789,7 @@ export function PortingAssistPage({ theme }: PortingAssistPageProps) {
         </section>
 
         {/* MEMBERS */}
-        <section className={cardCls}>
+        <section className={`${cardCls} flex flex-col`}>
           <SectionHead dark={dark} step={2} title="Members" desc="Who is covered and their pre-existing diseases. One result covers everyone." />
           <div role="tablist" aria-label="Members" className={`flex flex-wrap items-end gap-1 px-4 border-b ${divider}`}>
             {members.map((m, i) => (
@@ -803,7 +802,7 @@ export function PortingAssistPage({ theme }: PortingAssistPageProps) {
               <Plus className="w-3.5 h-3.5" /> Add member
             </button>
           </div>
-          <div role="tabpanel" className="p-5">
+          <div role="tabpanel" className="p-5 flex-1">
             {active ? memberPanel(active, activeIdx) : null}
           </div>
           <div className={`px-5 py-3.5 border-t rounded-b-xl ${divider} ${dark ? "bg-white/[0.02]" : "bg-[#f7f9fc]"} flex flex-wrap items-center gap-3`}>
@@ -816,6 +815,8 @@ export function PortingAssistPage({ theme }: PortingAssistPageProps) {
             {members.length > 1 && <span className={`text-[12px] ${textMuted}`}>One result for all {members.length} members.</span>}
           </div>
         </section>
+
+        </div>
 
         {errors.length > 0 && (
           <div className={`rounded-xl border p-3 text-[13px] ${dark ? "bg-red-500/10 border-red-500/30 text-red-300" : "bg-red-50 border-red-200 text-red-700"}`}>
@@ -1252,8 +1253,8 @@ function ResultView({
         </div>
       )}
 
-      {/* Share */}
-      <div className="space-y-3">
+      {/* Share: image on the left, explanation beside it on wide screens */}
+      <div className="space-y-3 xl:space-y-0 xl:grid xl:grid-cols-[auto_minmax(0,1fr)] xl:gap-5 xl:items-start">
         <PortingImage
           outcomes={outcomes}
           currentPlanName={currentPlanName}
@@ -1269,8 +1270,8 @@ function ResultView({
           <textarea
             readOnly
             value={explanation}
-            rows={Math.min(16, explanation.split("\n").length + 1)}
-            className={`w-full rounded-lg border px-3 py-2 text-[12.5px] leading-relaxed ${dark ? "bg-[#102236] border-[#1e3e5c] text-[#eff6ff]" : "bg-white border-stone-250 text-stone-850"}`}
+            rows={Math.min(28, explanation.split("\n").length + 1)}
+            className={`w-full rounded-lg border px-3 py-2 text-[12.5px] leading-relaxed xl:min-h-[560px] ${dark ? "bg-[#102236] border-[#1e3e5c] text-[#eff6ff]" : "bg-white border-stone-250 text-stone-850"}`}
           />
           <button type="button" className={`${ghostBtnCls} mt-2`} onClick={copyExplanation}>
             {copied ? <Check className="w-4 h-4" /> : <Copy className="w-4 h-4" />}
