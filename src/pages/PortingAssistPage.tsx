@@ -128,35 +128,44 @@ const BAR_MATTE = "linear-gradient(rgba(30,41,59,0.05), rgba(30,41,59,0.05))";
 function Field({ dark, label, hint, children, req, className }: { dark: boolean; label: ReactNode; hint?: ReactNode; children: ReactNode; req?: boolean; className?: string }) {
   return (
     <div className={className}>
-      <label className={`block text-[11.5px] font-semibold mb-1.5 ${dark ? "text-stone-300" : "text-stone-600"}`}>
+      <label className={`block text-[12px] font-semibold mb-1.5 ${dark ? "text-stone-200" : "text-stone-700"}`}>
         {label}
         {req && <span className="text-red-500"> *</span>}
       </label>
       {children}
-      {hint && <p className={`text-[11px] mt-0.5 ${dark ? "text-stone-400" : "text-stone-500"}`}>{hint}</p>}
+      {hint && <p className={`text-[11px] mt-1 ${dark ? "text-stone-500" : "text-stone-400"}`}>{hint}</p>}
     </div>
   );
 }
 
 function SectionHead({ dark, step, title, desc, right }: { dark: boolean; step: number; title: string; desc?: ReactNode; right?: ReactNode }) {
   return (
-    <div className={`flex flex-wrap items-center justify-between gap-3 px-5 py-3.5 border-b ${dark ? "border-white/[0.08]" : "border-[var(--border)]"}`}>
+    <div
+      className={`flex flex-wrap items-center justify-between gap-3 px-5 py-4 border-b rounded-t-xl ${
+        dark ? "bg-white/[0.04] border-white/[0.08]" : "bg-[#f3f6fa] border-[var(--border)]"
+      }`}
+    >
       <div className="flex items-center gap-3 min-w-0">
         <span
-          className={`w-6 h-6 shrink-0 rounded-full inline-flex items-center justify-center text-[11px] font-black ${
-            dark ? "bg-[#00D3F3]/15 text-[#7fe9fa]" : "bg-[#4673a9]/10 text-[#2f5a8f]"
+          className={`w-7 h-7 shrink-0 rounded-full inline-flex items-center justify-center text-[12px] font-black ${
+            dark ? "bg-[#00D3F3] text-[#04182B]" : "bg-[#2f5a8f] text-white"
           }`}
         >
           {step}
         </span>
         <div className="min-w-0">
-          <h2 className={`text-[14px] font-bold leading-tight ${dark ? "text-white" : "text-[#111827]"}`}>{title}</h2>
+          <h2 className={`text-[16px] font-bold leading-tight tracking-tight ${dark ? "text-white" : "text-[#111827]"}`}>{title}</h2>
           {desc && <p className={`text-[12px] mt-0.5 ${dark ? "text-stone-400" : "text-stone-500"}`}>{desc}</p>}
         </div>
       </div>
       {right}
     </div>
   );
+}
+
+/** Small uppercase heading for a group of fields inside a card. */
+function GroupLabel({ dark, children, className }: { dark: boolean; children: ReactNode; className?: string }) {
+  return <h3 className={`text-[10.5px] font-black uppercase tracking-[0.08em] mb-3 ${dark ? "text-[#8CA0B3]" : "text-[#5b6b80]"} ${className ?? ""}`}>{children}</h3>;
 }
 
 function SubPanel({ dark, title, right, children }: { dark: boolean; title: ReactNode; right?: ReactNode; children?: ReactNode }) {
@@ -389,7 +398,7 @@ export function PortingAssistPage({ theme }: PortingAssistPageProps) {
   // ─── Styles ───────────────────────────────────────────────────────────────
   const cardCls = `rounded-xl border ${dark ? "bg-white/[0.03] border-white/[0.08]" : "bg-white border-[var(--border)] shadow-card"}`;
   const divider = dark ? "border-white/[0.08]" : "border-[var(--border)]";
-  const inputCls = `w-full rounded-lg border px-3 py-[7px] text-[13px] outline-none transition-colors focus:border-[#117FDA] focus:ring-2 focus:ring-[#117FDA]/15 ${
+  const inputCls = `w-full rounded-lg border px-3 py-[7px] text-[13.5px] font-medium outline-none transition-colors focus:border-[#117FDA] focus:ring-2 focus:ring-[#117FDA]/15 ${
     dark ? "bg-[#102236] border-[#1e3e5c] text-[#eff6ff] placeholder:text-stone-500" : "bg-white border-[var(--border)] text-stone-850 placeholder:text-stone-400 hover:border-stone-300"
   }`;
   const linkBtnCls = `text-[12px] font-semibold cursor-pointer inline-flex items-center gap-1 ${dark ? "text-blue-300 hover:text-blue-200" : "text-blue-700 hover:text-blue-800"}`;
@@ -400,11 +409,11 @@ export function PortingAssistPage({ theme }: PortingAssistPageProps) {
   const textMain = dark ? "text-white" : "text-[#111827]";
   const textMuted = dark ? "text-stone-400" : "text-stone-500";
   const checkLabelCls = `inline-flex items-center gap-2 cursor-pointer text-[12.5px] font-semibold ${dark ? "text-stone-200" : "text-stone-700"}`;
-  const statCls = `rounded-lg px-3.5 py-2.5 ${dark ? "bg-white/[0.04]" : "bg-[#f3f6fa]"}`;
+  const statCls = `rounded-lg px-4 py-3 ${dark ? "bg-white/[0.04]" : "bg-[#f3f6fa]"}`;
   const stat = (label: string, value: string, colour: string) => (
     <div className={statCls} style={{ boxShadow: `inset 3px 0 0 ${colour}` }}>
-      <div className={`text-[11px] font-semibold ${textMuted}`}>{label}</div>
-      <div className={`text-[16px] font-bold mt-0.5 ${textMain}`}>{value}</div>
+      <div className={`text-[11.5px] font-medium ${textMuted}`}>{label}</div>
+      <div className={`text-[20px] font-extrabold tracking-tight leading-tight mt-0.5 ${textMain}`}>{value}</div>
     </div>
   );
 
@@ -437,8 +446,10 @@ export function PortingAssistPage({ theme }: PortingAssistPageProps) {
     const prev = idx > 0 ? members[idx - 1] : null;
 
     return (
-      <div className="space-y-4">
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3 items-start">
+      <div className="space-y-5">
+        <div>
+        <GroupLabel dark={dark}>Member details</GroupLabel>
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4 items-start">
           <Field dark={dark} label="Member name">
             <input className={inputCls} value={m.name} onChange={(e) => updateMember(m.id, { name: e.target.value })} placeholder={idx === 0 ? "e.g., Self" : "e.g., Spouse"} />
             <div className="flex flex-wrap gap-1 mt-1.5">
@@ -507,7 +518,8 @@ export function PortingAssistPage({ theme }: PortingAssistPageProps) {
             )}
           </div>
         </div>
-        {m.sameAsPrevious && prev && <p className={`text-[11.5px] -mt-2 ${textMuted}`}>Copied from {memberLabel(prev, idx - 1)}. You can still change any field.</p>}
+        {m.sameAsPrevious && prev && <p className={`text-[11.5px] mt-2 ${textMuted}`}>Copied from {memberLabel(prev, idx - 1)}. You can still change any field.</p>}
+        </div>
 
         <SubPanel
           dark={dark}
@@ -622,6 +634,8 @@ export function PortingAssistPage({ theme }: PortingAssistPageProps) {
         <section className={cardCls}>
           <SectionHead dark={dark} step={1} title="Policy and cover" desc="Shared by every member on the policy." />
           <div className="p-5 space-y-5">
+            <div>
+            <GroupLabel dark={dark}>Plans</GroupLabel>
             <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
               <Field dark={dark} label="Current policy">
                 <CustomSelect value={currentPlan} onChange={setCurrentPlan} options={planChoices("current")} theme={theme} searchable />
@@ -640,7 +654,9 @@ export function PortingAssistPage({ theme }: PortingAssistPageProps) {
               </Field>
             </div>
 
+            </div>
             <div className={`pt-5 border-t ${divider}`}>
+              <GroupLabel dark={dark}>Sum insured</GroupLabel>
               <div className="grid grid-cols-1 lg:grid-cols-[minmax(0,3fr)_minmax(0,2fr)] gap-4 items-start">
                 <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
                   <Field dark={dark} label={history ? "Sum insured at start (₹)" : "Current sum insured (₹)"} req hint={amountHint(baseSi)}>
@@ -653,7 +669,7 @@ export function PortingAssistPage({ theme }: PortingAssistPageProps) {
                     <input className={inputCls} inputMode="numeric" value={newSi} onChange={(e) => setNewSi(digitsOnly(e.target.value))} placeholder="e.g., 2000000" />
                   </Field>
                 </div>
-                <div className="grid grid-cols-2 gap-3 lg:pt-[22px]">
+                <div className="grid grid-cols-2 gap-3 lg:pt-[20px]">
                   {stat("Eligible cover", Number.isFinite(eligiblePreview) && eligiblePreview > 0 ? formatInr(eligiblePreview) : "—", COLOURS.existing)}
                   {stat("Enhanced cover", Number.isFinite(enhancedPreview) ? (enhancedPreview > 0 ? formatInr(enhancedPreview) : "None") : "—", COLOURS.enhanced)}
                 </div>
