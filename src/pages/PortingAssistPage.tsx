@@ -136,11 +136,11 @@ function Field({ dark, label, hint, children, className }: { dark: boolean; labe
 }
 
 function SectionHead({ dark, step, title, desc, right }: { dark: boolean; step: number; title: string; desc?: ReactNode; right?: ReactNode }) {
-  // Subtle band: one step lighter than the card in dark theme, soft blue-grey in light theme.
+  // Colours come from the --card-header-* theme tokens (index.css).
   return (
     <div
-      className={`flex flex-wrap items-center justify-between gap-3 px-5 py-3 border-b rounded-t-xl ${dark ? "border-white/[0.08]" : "border-[var(--border)]"}`}
-      style={{ backgroundColor: dark ? "#1a3047" : "#e9eef5" }}
+      className="flex flex-wrap items-center justify-between gap-3 px-5 py-3 border-b rounded-t-xl"
+      style={{ backgroundColor: "var(--card-header-bg)", borderColor: "var(--card-header-border)" }}
     >
       <div className="flex items-center gap-3 min-w-0">
         <span
@@ -149,10 +149,10 @@ function SectionHead({ dark, step, title, desc, right }: { dark: boolean; step: 
           {step}
         </span>
         <div className="min-w-0">
-          <h2 className="text-[16px] font-bold leading-tight tracking-tight" style={{ color: dark ? "#eef4fb" : "#111827" }}>
+          <h2 className="text-[16px] font-bold leading-tight tracking-tight" style={{ color: "var(--card-header-text)" }}>
             {title}
           </h2>
-          {desc && <p className="text-[12px] mt-0.5" style={{ color: dark ? "#8CA0B3" : "#5b6b80" }}>{desc}</p>}
+          {desc && <p className="text-[12px] mt-0.5" style={{ color: "var(--card-header-muted)" }}>{desc}</p>}
         </div>
       </div>
       {right}
@@ -846,8 +846,8 @@ export function PortingAssistPage({ theme }: PortingAssistPageProps) {
               style={{
                 background: dark ? "#13263a" : "#ffffff",
                 // Same height as the Generate button next to it.
-                paddingTop: "clamp(8px, calc(1.2vh/var(--app-zoom,1)), 12px)",
-                paddingBottom: "clamp(8px, calc(1.2vh/var(--app-zoom,1)), 12px)",
+                paddingTop: "clamp(8px, 1.2vh, 12px)",
+                paddingBottom: "clamp(8px, 1.2vh, 12px)",
               }}
             >
               Reset

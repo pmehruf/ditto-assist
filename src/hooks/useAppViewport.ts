@@ -4,27 +4,24 @@
  */
 
 import { useEffect, useState } from "react";
-import { APP_VIEWPORT_EVENT, getAppViewport } from "../utils/autoZoom";
 
-/** Live viewport width/height as the app's layout sees it, i.e. after the
- * app-wide CSS zoom (see autoZoom.ts). Use this instead of
- * window.innerWidth or matchMedia("(min-width: …)") for layout decisions,
- * so JS agrees with the `sm:`/`md:`/`lg:` … classes in the same render. */
+const read = () =>
+  typeof window === "undefined" ? { width: 0, height: 0 } : { width: window.innerWidth, height: window.innerHeight };
+
+/** Live browser viewport size, for the rare layout decision that has to be
+ * made in JS. It matches the Tailwind breakpoints (sm/md/lg/xl/2xl/3xl),
+ * which are plain viewport media queries. Prefer CSS classes where possible. */
 export function useAppViewport(): { width: number; height: number } {
-  const [size, setSize] = useState(getAppViewport);
+  const [size, setSize] = useState(read);
 
   useEffect(() => {
     const update = () => {
-      const next = getAppViewport();
+      const next = read();
       setSize((prev) => (prev.width === next.width && prev.height === next.height ? prev : next));
     };
     update();
     window.addEventListener("resize", update);
-    window.addEventListener(APP_VIEWPORT_EVENT, update);
-    return () => {
-      window.removeEventListener("resize", update);
-      window.removeEventListener(APP_VIEWPORT_EVENT, update);
-    };
+    return () => window.removeEventListener("resize", update);
   }, []);
 
   return size;

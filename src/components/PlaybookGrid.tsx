@@ -12,7 +12,6 @@
  */
 
 import { useLayoutEffect, useMemo, useRef, type CSSProperties } from "react";
-import { getAppZoom } from "../utils/autoZoom";
 
 export interface Run { text: string; bold: boolean; italic: boolean; underline: boolean; strikethrough: boolean; color: string | null; link: string | null }
 export interface GridCell {
@@ -105,8 +104,7 @@ export function PlaybookGrid({ grid, theme }: { grid: PlaybookGridData; theme: "
     const place = () => {
       const base = letterRowRef.current?.getBoundingClientRect().top ?? 0;
       for (const tr of table.querySelectorAll<HTMLTableRowElement>("tr[data-head-row]")) {
-        // Screen pixels -> CSS pixels inside the zoomed page (see autoZoom.ts).
-        const top = `${Math.round((tr.getBoundingClientRect().top - base) / getAppZoom())}px`;
+        const top = `${Math.round(tr.getBoundingClientRect().top - base)}px`;
         for (const cell of tr.cells) cell.style.top = top;
       }
     };
@@ -180,7 +178,7 @@ export function PlaybookGrid({ grid, theme }: { grid: PlaybookGridData; theme: "
   return (
     <div className="space-y-2">
     {hiddenNote && <p className="text-[11px] text-content-muted">Hidden in the source sheet and not displayed: {hiddenNote}.</p>}
-    <div className={`overflow-auto max-h-[calc(70vh/var(--app-zoom,1))] border rounded-lg ${t.wrap}`}>
+    <div className={`overflow-auto max-h-[70vh] border rounded-lg ${t.wrap}`}>
       <table ref={tableRef} className="border-separate border-spacing-0 text-[11px] leading-snug">
         <thead>
           <tr ref={letterRowRef}>

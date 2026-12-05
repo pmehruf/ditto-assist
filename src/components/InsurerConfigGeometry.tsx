@@ -4,7 +4,6 @@
  */
 
 import { useLayoutEffect, useState, type RefObject } from "react";
-import { getAppZoom } from "../utils/autoZoom";
 
 /**
  * Coverage Projection Assist — insurer tab row + configuration panel
@@ -101,16 +100,11 @@ export function useInsurerRowGeometry(
       if (shellRect.width === 0 || panelRect.width === 0) return;
       const tabEls = Array.from(row.querySelectorAll<HTMLElement>('[role="tab"]'));
       if (tabEls.length === 0) return;
-      // getBoundingClientRect() is in screen pixels, but the SVG mixes these
-      // numbers with fixed CSS-pixel constants (TAB_HEIGHT), so convert to
-      // CSS pixels inside the app-wide zoom first (see autoZoom.ts). Without
-      // this the outline drifts off the tabs whenever zoom isn't 1.
-      const zoom = getAppZoom();
       const tabs = tabEls.map((el: HTMLElement) => {
         const r = el.getBoundingClientRect();
-        return { x: (r.left - shellRect.left) / zoom, width: r.width / zoom };
+        return { x: (r.left - shellRect.left), width: r.width };
       });
-      setGeometry({ width: shellRect.width / zoom, panelHeight: panelRect.height / zoom, tabs });
+      setGeometry({ width: shellRect.width, panelHeight: panelRect.height, tabs });
     };
 
     // Measure immediately -- covers the case where the active tab changed

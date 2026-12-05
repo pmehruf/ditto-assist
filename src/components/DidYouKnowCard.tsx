@@ -206,7 +206,7 @@ export function DidYouKnowCard({ theme }: { theme: "light" | "dark" }) {
               convention HomeAnnouncementCard uses. */}
           {items.length > 1 && (
             <div
-              className="flex items-center justify-between gap-2 mt-[clamp(4px,calc(0.8vh/var(--app-zoom,1)),10px)] pt-[clamp(4px,calc(0.8vh/var(--app-zoom,1)),8px)] border-t border-dashed shrink-0"
+              className="flex items-center justify-between gap-2 mt-[clamp(4px,0.8vh,10px)] pt-[clamp(4px,0.8vh,8px)] border-t border-dashed shrink-0"
               style={{ borderColor: theme === "dark" ? "rgba(255,255,255,0.08)" : "rgba(168,162,158,0.35)" }}
             >
               <div className="flex items-center gap-1 select-none">

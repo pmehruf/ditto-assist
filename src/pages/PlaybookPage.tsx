@@ -284,7 +284,7 @@ export function PlaybookPage({ theme }: Props) {
           ) : (
             <>
             {search}
-            <div ref={contentRef} className={`overflow-auto max-h-[calc(75vh/var(--app-zoom,1))] border rounded-lg ${c.cell}`}>
+            <div ref={contentRef} className={`overflow-auto max-h-[75vh] border rounded-lg ${c.cell}`}>
               {/* Fixed layout: the feature column has a set width and the plans share the rest equally. */}
               <table className="table-fixed border-separate border-spacing-0 text-xs leading-snug w-full" style={{ minWidth: 200 + selectedPlans.length * 260 }}>
                 <colgroup>

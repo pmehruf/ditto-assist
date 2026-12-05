@@ -109,24 +109,24 @@ export function ProductAssistDailyWarning({ theme, variant, onComplete }: Produc
   // lighter scale.
   const s = isFirst
     ? {
-        contentWidth: "min(calc(80vw/var(--app-zoom,1)), 1680px)",
-        rowGap: "min(calc(4.2vw/var(--app-zoom,1)), calc(5vh/var(--app-zoom,1)), 64px)",
-        mascotWidth: "min(calc(26vw/var(--app-zoom,1)), calc(44vh/var(--app-zoom,1)), 400px)",
-        ringSize: "min(calc(14vw/var(--app-zoom,1)), calc(24vh/var(--app-zoom,1)), 182px)",
-        digitFont: "min(calc(5.6vw/var(--app-zoom,1)), calc(9.6vh/var(--app-zoom,1)), 78px)",
-        eyebrowFont: "min(calc(1.3vw/var(--app-zoom,1)), calc(2.2vh/var(--app-zoom,1)), 16px)",
-        headlineFont: "min(calc(3.2vw/var(--app-zoom,1)), calc(5.6vh/var(--app-zoom,1)), 46px)",
-        bodyFont: "min(calc(1.25vw/var(--app-zoom,1)), calc(2.2vh/var(--app-zoom,1)), 17px)",
+        contentWidth: "min(80vw, 1680px)",
+        rowGap: "min(4.2vw, 5vh, 64px)",
+        mascotWidth: "min(26vw, 44vh, 400px)",
+        ringSize: "min(14vw, 24vh, 182px)",
+        digitFont: "min(5.6vw, 9.6vh, 78px)",
+        eyebrowFont: "min(1.3vw, 2.2vh, 16px)",
+        headlineFont: "min(3.2vw, 5.6vh, 46px)",
+        bodyFont: "min(1.25vw, 2.2vh, 17px)",
       }
     : {
-        contentWidth: "min(calc(56vw/var(--app-zoom,1)), 920px)",
-        rowGap: "min(calc(3vw/var(--app-zoom,1)), calc(3.4vh/var(--app-zoom,1)), 36px)",
-        mascotWidth: "min(calc(10vw/var(--app-zoom,1)), calc(16vh/var(--app-zoom,1)), 130px)",
-        ringSize: "min(calc(9vw/var(--app-zoom,1)), calc(15vh/var(--app-zoom,1)), 108px)",
-        digitFont: "min(calc(3.6vw/var(--app-zoom,1)), calc(6.5vh/var(--app-zoom,1)), 46px)",
-        eyebrowFont: "min(calc(1vw/var(--app-zoom,1)), calc(1.7vh/var(--app-zoom,1)), 13px)",
-        headlineFont: "min(calc(1.9vw/var(--app-zoom,1)), calc(3.2vh/var(--app-zoom,1)), 24px)",
-        bodyFont: "min(calc(1vw/var(--app-zoom,1)), calc(1.8vh/var(--app-zoom,1)), 14px)",
+        contentWidth: "min(56vw, 920px)",
+        rowGap: "min(3vw, 3.4vh, 36px)",
+        mascotWidth: "min(10vw, 16vh, 130px)",
+        ringSize: "min(9vw, 15vh, 108px)",
+        digitFont: "min(3.6vw, 6.5vh, 46px)",
+        eyebrowFont: "min(1vw, 1.7vh, 13px)",
+        headlineFont: "min(1.9vw, 3.2vh, 24px)",
+        bodyFont: "min(1vw, 1.8vh, 14px)",
       };
 
   const ring = (
@@ -197,8 +197,8 @@ export function ProductAssistDailyWarning({ theme, variant, onComplete }: Produc
         className="block rounded-full"
         style={{
           width: "62%",
-          height: "min(calc(1.6vw/var(--app-zoom,1)), calc(2.6vh/var(--app-zoom,1)), 16px)",
-          marginTop: "min(calc(-1.4vw/var(--app-zoom,1)), calc(-2.4vh/var(--app-zoom,1)), -14px)",
+          height: "min(1.6vw, 2.6vh, 16px)",
+          marginTop: "min(-1.4vw, -2.4vh, -14px)",
           background: isDark
             ? "radial-gradient(ellipse at center, rgba(0,0,0,0.55) 0%, rgba(0,0,0,0) 72%)"
             : "radial-gradient(ellipse at center, rgba(15,23,42,0.25) 0%, rgba(15,23,42,0) 72%)",
@@ -210,7 +210,7 @@ export function ProductAssistDailyWarning({ theme, variant, onComplete }: Produc
 
   return (
     <div
-      className={`fixed inset-0 z-[9999] flex items-center justify-center overflow-hidden px-[calc(3vw/var(--app-zoom,1))] py-[calc(3vh/var(--app-zoom,1))] ${
+      className={`fixed inset-0 z-[9999] flex items-center justify-center overflow-hidden px-[3vw] py-[3vh] ${
         isDark ? "bg-[#001322] text-[#F5F7FA]" : "bg-[#F1F6FB] text-stone-900"
       }`}
       role="alert"
@@ -247,7 +247,7 @@ export function ProductAssistDailyWarning({ theme, variant, onComplete }: Produc
         className="relative flex max-h-full flex-col items-center overflow-y-auto transition-opacity ease-out"
         style={{
           width: s.contentWidth,
-          gap: "min(calc(3vh/var(--app-zoom,1)), 28px)",
+          gap: "min(3vh, 28px)",
           transitionDuration: `${EXIT_TRANSITION_MS}ms`,
           opacity: isExiting ? 0 : 1,
         }}
@@ -258,7 +258,7 @@ export function ProductAssistDailyWarning({ theme, variant, onComplete }: Produc
             <AlertTriangle
               className={isDark ? "text-red-500" : "text-red-600"}
               strokeWidth={2.25}
-              style={{ width: "min(calc(1.8vw/var(--app-zoom,1)),calc(3vh/var(--app-zoom,1)),22px)", height: "min(calc(1.8vw/var(--app-zoom,1)),calc(3vh/var(--app-zoom,1)),22px)" }}
+              style={{ width: "min(1.8vw,3vh,22px)", height: "min(1.8vw,3vh,22px)" }}
             />
             <div className="flex w-full items-center gap-4">
               <span className={`h-px flex-1 ${isDark ? "bg-red-500/25" : "bg-red-500/30"}`} />

@@ -637,7 +637,7 @@ export function MasterAdvisorsManagement({ theme, effectiveTier, usersList, depa
                  OPAQUE per-theme background (not the translucent
                  bg-white/[0.03] it used before scrolling was possible) —
                  translucent would let scrolled-past rows show through it. */
-              <div className={`rounded-xl border overflow-auto max-h-[calc(70vh/var(--app-zoom,1))] ${dark ? "border-stone-850" : "border-stone-200"}`}>
+              <div className={`rounded-xl border overflow-auto max-h-[70vh] ${dark ? "border-stone-850" : "border-stone-200"}`}>
                 <table className="w-full border-collapse text-[11px]">
                   <thead>
                     <tr className="text-left">

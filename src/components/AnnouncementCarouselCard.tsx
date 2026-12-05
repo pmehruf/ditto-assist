@@ -143,8 +143,8 @@ export function AnnouncementCarouselCard({
   return (
     <div
       style={{
-        height: heightPx ? `${heightPx}px` : "clamp(380px, calc(55vh/var(--app-zoom,1)), 650px)",
-        maxHeight: heightPx ? `${heightPx}px` : "clamp(380px, calc(55vh/var(--app-zoom,1)), 650px)",
+        height: heightPx ? `${heightPx}px` : "clamp(380px, 55vh, 650px)",
+        maxHeight: heightPx ? `${heightPx}px` : "clamp(380px, 55vh, 650px)",
         paddingBottom: "8px",
         border: "none",
         ...(containerBg ? { background: containerBg } : {}),

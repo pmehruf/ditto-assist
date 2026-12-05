@@ -196,22 +196,24 @@ export function LookupPage({
                 and z-10, so the PED suggestion dropdown can float above the
                 guide cards below. */}
             <div
-              className={`min-w-0 min-h-0 relative z-10 rounded-2xl border p-5 short:p-4 flex items-center gap-5 ${
+              className={`@container/card min-w-0 min-h-0 relative z-10 rounded-2xl border p-5 flex items-center gap-5 ${
                 theme === "dark"
                   ? "bg-white/[0.02] border-white/[0.08]"
                   : "bg-surface-solid border-stone-300"
               }`}
             >
-              <div className="flex-1 min-w-0 flex flex-col gap-2">
-              {/* Plan, then Search & Map, stacked. On short screens (under
-                  800px tall, e.g. a laptop with browser chrome) the two sit
-                  side by side instead, so the page still fits without
-                  scrolling — text sizes are never reduced. */}
-              <div className="shrink-0 flex flex-col gap-3 short:xl:grid short:xl:grid-cols-[2fr_3fr] short:xl:gap-4">
+              <div className="@container/fields flex-1 min-w-0 flex flex-col gap-2">
+              {/* Plan and Search & Map side by side whenever the CARD is wide
+                  enough for both at their minimum widths (a container query,
+                  so it depends on the room this column actually has, never on
+                  the window height). Narrower: they stack. Labels never
+                  wrap, both fields are 42px, and the hint sits under the
+                  search field, so the two inputs always share a top edge. */}
+              <div className="shrink-0 grid grid-cols-1 gap-3 @min-[600px]/fields:grid-cols-[minmax(200px,2fr)_minmax(380px,3fr)] @min-[600px]/fields:gap-x-4 items-start">
                 {/* BOX A: Health Insurance Plan */}
-                <div className="px-1 flex flex-col gap-2">
+                <div className="min-w-0 px-1 flex flex-col gap-2">
                   <label
-                    className={`text-[10px] font-black uppercase tracking-widest flex items-center gap-1.5 select-none font-sans ${
+                    className={`text-[10px] font-black uppercase tracking-widest flex items-center gap-1.5 select-none font-sans whitespace-nowrap ${
                       theme === "dark" ? "text-stone-400" : "text-stone-500"
                     }`}
                   >
@@ -246,9 +248,9 @@ export function LookupPage({
                 </div>
 
                 {/* BOX B: Search & Map Condition */}
-                <div className="px-1 flex flex-col gap-2 relative">
+                <div className="min-w-0 px-1 flex flex-col gap-2 relative">
                   <label
-                    className={`text-[10px] font-black uppercase tracking-widest font-sans flex items-center gap-1.5 select-none ${
+                    className={`text-[10px] font-black uppercase tracking-widest font-sans flex items-center gap-1.5 select-none whitespace-nowrap ${
                       theme === "dark" ? "text-stone-400" : "text-stone-500"
                     }`}
                   >
@@ -408,7 +410,7 @@ export function LookupPage({
                         the hint reads as belonging to the field rather than
                         hanging off the container's border edge. */}
                     <p
-                      className={`mt-1.5 pl-3 text-[10px] font-medium flex items-center gap-1 ${
+                      className={`mt-1.5 pl-3 text-[10px] font-medium flex items-start gap-1 ${
                         theme === "dark" ? "text-white/75" : "text-slate-700"
                       }`}
                     >
@@ -634,14 +636,15 @@ export function LookupPage({
               </div>
 
               {/* Mascot — right end of the input card, vertically centred.
-                  Hidden below 1280px wide so the inputs keep their full width;
-                  never squeezed or overlapped. */}
-              <div className="hidden xl:flex w-[28%] max-w-[240px] min-w-[96px] shrink-0 items-center justify-center self-stretch pointer-events-none select-none">
+                  Shown only when the card has room for it AND both fields at
+                  full width (container query), so it is always the first
+                  thing to go; the fields are never squeezed for it. */}
+              <div className="hidden @min-[920px]/card:flex w-[24%] max-w-[220px] min-w-[120px] shrink-0 items-center justify-center self-stretch pointer-events-none select-none">
                 <MascotWithFallback
                   src="/assets/.aistudio/doctor-mascot.png"
                   alt="Doctor Mascot"
                   className="object-contain"
-                  style={{ height: "clamp(110px, calc(17vh/var(--app-zoom,1)), 170px)", width: "auto", maxWidth: "100%", transform: "scaleX(-1)" }}
+                  style={{ height: "clamp(110px, 17vh, 170px)", width: "auto", maxWidth: "100%", transform: "scaleX(-1)" }}
                   type="doctor"
                 />
               </div>
@@ -689,7 +692,7 @@ export function LookupPage({
               <div
                 style={{
                   borderWidth: isSelectedPlanDisabled ? "1.5px" : undefined,
-                  padding: "clamp(8px, calc(1.2vh/var(--app-zoom,1)), 12px)",
+                  padding: "clamp(8px, 1.2vh, 12px)",
                   borderColor: isSelectedPlanDisabled ? undefined : selectedPlan ? queueAccentHex : undefined,
                 }}
                 className={`flex-1 min-h-0 relative flex flex-col overflow-hidden ${
@@ -715,7 +718,7 @@ export function LookupPage({
                       alt="Plan temporarily unavailable"
                       type="doctor"
                       className="object-contain shrink-0"
-                      style={{ height: "clamp(80px, calc(11vh/var(--app-zoom,1)), 120px)", width: "auto" }}
+                      style={{ height: "clamp(80px, 11vh, 120px)", width: "auto" }}
                     />
                     <div className="max-w-md">
                       <p className={`text-sm font-black ${theme === "dark" ? "text-amber-200" : "text-amber-800"}`}>

@@ -56,7 +56,7 @@ export function HomeAnnouncementCard({
   // external "Updates - Live feed" section label above this card (matching
   // "Workspace Tools"'s own label styling/level), so this card starts
   // straight into its own content in both states below.
-  const cardClass = `rounded-2xl border px-4 sm:px-5 py-[clamp(10px,calc(1.6vh/var(--app-zoom,1)),20px)] flex flex-col ${
+  const cardClass = `rounded-2xl border px-4 sm:px-5 py-[clamp(10px,1.6vh,20px)] flex flex-col ${
     theme === "dark" ? "bg-white/[0.03] border-white/[0.08]" : "bg-white/60 border-stone-300"
   }`;
 
@@ -99,7 +99,7 @@ export function HomeAnnouncementCard({
   return (
     <div className={cardClass}>
       {/* Category + badges row */}
-      <div className="flex items-center justify-between gap-2 mb-[clamp(4px,calc(0.8vh/var(--app-zoom,1)),8px)] flex-wrap">
+      <div className="flex items-center justify-between gap-2 mb-[clamp(4px,0.8vh,8px)] flex-wrap">
         <span className={`text-[11px] font-bold uppercase tracking-wide truncate ${isGeneral ? (theme === "dark" ? "text-emerald-400" : "text-emerald-700") : (theme === "dark" ? "text-rose-400" : "text-rose-700")}`}>
           {item.category || (isGeneral ? (item.type || "General Announcement") : "QA Announcement")}
         </span>
@@ -149,7 +149,7 @@ export function HomeAnnouncementCard({
       </div>
 
       {item.announcementDate && (
-        <div className={`text-[10px] font-semibold mt-[clamp(3px,calc(0.6vh/var(--app-zoom,1)),6px)] ${theme === "dark" ? "text-stone-500" : "text-stone-500"}`}>
+        <div className={`text-[10px] font-semibold mt-[clamp(3px,0.6vh,6px)] ${theme === "dark" ? "text-stone-500" : "text-stone-500"}`}>
           Posted {formatOrdinal(item.announcementDate)}
           {isGeneral && item.from ? ` · From: ${item.from}` : ""}
         </div>
@@ -158,7 +158,7 @@ export function HomeAnnouncementCard({
       {/* Position + navigation — omitted entirely for a single-item feed,
           same convention AnnouncementCarouselCard uses. */}
       {sorted.length > 1 && (
-        <div className="flex items-center justify-between gap-2 mt-[clamp(4px,calc(0.8vh/var(--app-zoom,1)),10px)] pt-[clamp(4px,calc(0.8vh/var(--app-zoom,1)),8px)] border-t border-dashed" style={{ borderColor: theme === "dark" ? "rgba(255,255,255,0.08)" : "rgba(168,162,158,0.35)" }}>
+        <div className="flex items-center justify-between gap-2 mt-[clamp(4px,0.8vh,10px)] pt-[clamp(4px,0.8vh,8px)] border-t border-dashed" style={{ borderColor: theme === "dark" ? "rgba(255,255,255,0.08)" : "rgba(168,162,158,0.35)" }}>
           <div className="flex flex-wrap items-center gap-1 select-none">
             {sorted.map((_, idx) => (
               <button

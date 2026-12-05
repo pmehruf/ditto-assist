@@ -179,7 +179,7 @@ function OutlineBtn({ dark, onClick, disabled, id, children }: { dark: boolean; 
         size="lg"
         borderColor={dark ? "rgba(255,255,255,0.30)" : "#a8a29e"}
         hoverBorderColor={dark ? "rgba(255,255,255,0.55)" : "#57534e"}
-        style={{ background: dark ? "#0c1e30" : "#ffffff", paddingTop: "clamp(8px, calc(1.2vh/var(--app-zoom,1)), 12px)", paddingBottom: "clamp(8px, calc(1.2vh/var(--app-zoom,1)), 12px)" }}
+        style={{ background: dark ? "#0c1e30" : "#ffffff", paddingTop: "clamp(8px, 1.2vh, 12px)", paddingBottom: "clamp(8px, 1.2vh, 12px)" }}
         className={`px-5 text-xs font-mono uppercase font-bold tracking-[0.2em] gap-1.5 ${dark ? "text-slate-100" : "text-stone-800"}`}
       >
         {children}

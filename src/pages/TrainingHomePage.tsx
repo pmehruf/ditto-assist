@@ -52,7 +52,7 @@ export function TrainingHomePage({ theme, firstName }: TrainingHomePageProps) {
   return (
     <div
       className="flex-1 w-full h-full flex items-center justify-center select-none"
-      style={{ minHeight: "min(560px, calc(60vh/var(--app-zoom,1)))" }}
+      style={{ minHeight: "min(560px, 60vh)" }}
     >
       <div className="flex flex-col items-center text-center">
         {/* Logo + wordmark — one compact branded unit (small gap between
@@ -61,11 +61,11 @@ export function TrainingHomePage({ theme, firstName }: TrainingHomePageProps) {
           src="/assets/favicon-180.png"
           alt="Ditto Assist"
           className="object-contain"
-          style={{ width: "clamp(96px, calc(9vw/var(--app-zoom,1)), 168px)", height: "clamp(96px, calc(9vw/var(--app-zoom,1)), 168px)", marginBottom: "clamp(10px, calc(1.2vh/var(--app-zoom,1)), 20px)" }}
+          style={{ width: "clamp(96px, 9vw, 168px)", height: "clamp(96px, 9vw, 168px)", marginBottom: "clamp(10px, 1.2vh, 20px)" }}
         />
         <div
           className={`font-bold ${primaryText}`}
-          style={{ fontSize: "clamp(28px, calc(2.6vw/var(--app-zoom,1)), 44px)", marginBottom: "clamp(44px, calc(7vh/var(--app-zoom,1)), 84px)" }}
+          style={{ fontSize: "clamp(28px, 2.6vw, 44px)", marginBottom: "clamp(44px, 7vh, 84px)" }}
         >
           Ditto <span style={accentStyle}>Assist</span>
         </div>
@@ -74,7 +74,7 @@ export function TrainingHomePage({ theme, firstName }: TrainingHomePageProps) {
             (no tracking-wide/uppercase treatment). */}
         <h1
           className={`font-bold ${primaryText}`}
-          style={{ fontSize: "clamp(36px, calc(4.4vw/var(--app-zoom,1)), 68px)", marginBottom: "clamp(12px, calc(1.8vh/var(--app-zoom,1)), 22px)", lineHeight: 1.15 }}
+          style={{ fontSize: "clamp(36px, 4.4vw, 68px)", marginBottom: "clamp(12px, 1.8vh, 22px)", lineHeight: 1.15 }}
         >
           {greeting}
           {firstName ? ", " : "!"}
@@ -82,7 +82,7 @@ export function TrainingHomePage({ theme, firstName }: TrainingHomePageProps) {
         </h1>
         <p
           className={`font-normal ${dark ? "text-slate-400" : "text-stone-500"}`}
-          style={{ fontSize: "clamp(17px, calc(1.5vw/var(--app-zoom,1)), 26px)" }}
+          style={{ fontSize: "clamp(17px, 1.5vw, 26px)" }}
         >
           Every day is a chance to learn. Happy learning!
         </p>

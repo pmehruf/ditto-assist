@@ -124,21 +124,8 @@ export function CustomSelect({
       const spaceBelow = window.innerHeight - rect.bottom;
       const spaceAbove = rect.top;
       setOpenUpward(spaceBelow < maxPanelHeightPx + 24 && spaceAbove > spaceBelow);
-      // getBoundingClientRect() reports true, on-screen pixel coordinates —
-      // already scaled by the app-wide --app-zoom the large-monitor auto-
-      // scale applies to <html> (see autoZoom.ts). But that same zoom is a
-      // well-known trigger for a Chromium/Blink quirk: an element with
-      // `zoom` set becomes a new containing block for `position: fixed`
-      // descendants, same as `transform` would, instead of the true
-      // viewport — so this portaled panel (a fixed-position descendant of
-      // the zoomed <html>, via document.body) gets its top/left/width
-      // RE-multiplied by zoom a second time when painted. Left uncorrected,
-      // that renders the panel visibly offset from its trigger and wider
-      // than intended on any screen where --app-zoom > 1 — exactly the
-      // "detached, overflowing" symptom this fixes. Pre-dividing every
-      // value by zoom here cancels the second multiplication out, so the
-      // panel lands at its true, correct on-screen position either way.
-      const zoom = parseFloat(getComputedStyle(document.documentElement).getPropertyValue("--app-zoom")) || 1;
+      // The panel is portaled to <body> with position: fixed, so the
+      // trigger's viewport rect can be used as-is.
       // Also keep the panel's left edge on-screen: a trigger near the
       // right edge of a wide table (e.g. DA Mapping Config's category
       // mapping grid) would otherwise still open flush with the trigger's
@@ -147,14 +134,14 @@ export function CustomSelect({
       const margin = 8;
       const clampedLeft = Math.min(Math.max(rect.left, margin), Math.max(margin, window.innerWidth - rect.width - margin));
       setPanelRect({
-        top: (rect.bottom + 6) / zoom,
-        bottom: (window.innerHeight - rect.top + 6) / zoom,
-        left: clampedLeft / zoom,
-        width: rect.width / zoom,
+        top: (rect.bottom + 6),
+        bottom: (window.innerHeight - rect.top + 6),
+        left: clampedLeft,
+        width: rect.width,
         // How far the panel is allowed to grow past the trigger's own width
         // before hitting the viewport edge — see the width/maxWidth pairing
         // on the panel's own style below.
-        maxWidth: (window.innerWidth - clampedLeft - margin) / zoom,
+        maxWidth: (window.innerWidth - clampedLeft - margin),
       });
     }
     setOpen((v) => !v);
@@ -190,9 +177,8 @@ export function CustomSelect({
       const containerRect = container.getBoundingClientRect();
       const selectedRect = selectedEl.getBoundingClientRect();
       // Rects are screen pixels; scrollTop/clientHeight are CSS pixels inside the zoomed page.
-      const zoom = parseFloat(getComputedStyle(document.documentElement).getPropertyValue("--app-zoom")) || 1;
-      const offsetWithinContainer = (selectedRect.top - containerRect.top) / zoom + container.scrollTop;
-      container.scrollTop = offsetWithinContainer - container.clientHeight / 2 + selectedRect.height / zoom / 2;
+      const offsetWithinContainer = (selectedRect.top - containerRect.top) + container.scrollTop;
+      container.scrollTop = offsetWithinContainer - container.clientHeight / 2 + selectedRect.height / 2;
     });
     return () => window.cancelAnimationFrame(id);
   }, [open, searchable]);
