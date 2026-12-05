@@ -102,6 +102,7 @@ import { downloadCSV } from "./utils/csvExport";
 import { formatCompactTimestamp } from "./utils/timestamps";
 import { ErrorBoundary, TabLoadingFallback } from "./components/ErrorBoundary";
 import { MappingChangeDialogHost } from "./components/MappingChangeDialog";
+import { APP_VIEWPORT_EVENT, getAppViewport, getAppZoom } from "./utils/autoZoom";
 
 // ─────────────────────────────────────────────
 // Lazy-loaded tab pages (Phase 2: Performance)
@@ -966,7 +967,7 @@ export default function App() {
 
   const [showIntro, setShowIntro] = useState<boolean>(true);
   const [isMenuOpen, setIsMenuOpen] = useState<boolean>(false);
-  const [isMobileWindow, setIsMobileWindow] = useState<boolean>(typeof window !== "undefined" ? window.innerWidth < 768 : false);
+  const [isMobileWindow, setIsMobileWindow] = useState<boolean>(typeof window !== "undefined" ? getAppViewport().width < 768 : false);
 
   // Sub-page back navigation (Team Tracker/QA Dashboard advisor drilldowns)
   // used to route through a shared header back-arrow (registerSubPageBack);
@@ -1041,11 +1042,17 @@ export default function App() {
   }, [activeTab]);
 
   useEffect(() => {
+    // Zoom-aware width (see autoZoom.ts) so this agrees with the `md:` classes.
     const handleResize = () => {
-      setIsMobileWindow(window.innerWidth < 768);
+      setIsMobileWindow(getAppViewport().width < 768);
     };
+    handleResize();
     window.addEventListener("resize", handleResize);
-    return () => window.removeEventListener("resize", handleResize);
+    window.addEventListener(APP_VIEWPORT_EVENT, handleResize);
+    return () => {
+      window.removeEventListener("resize", handleResize);
+      window.removeEventListener(APP_VIEWPORT_EVENT, handleResize);
+    };
   }, []);
 
   const [profileOpen, setProfileOpen] = useState<boolean>(false);
@@ -2720,7 +2727,7 @@ export default function App() {
     return (
       // h-[calc(...)]/max-h-[calc(...)] instead of h-screen/max-h-screen:
       // see autoZoom.ts's doc comment.
-      <div className={`h-[calc(100vh/var(--app-zoom,1))] max-h-[calc(100vh/var(--app-zoom,1))] flex flex-col md:grid md:grid-cols-[3fr_2fr] 2xl:grid-cols-[8fr_5fr] min-[1800px]:grid-cols-[2fr_1fr] font-sans relative overflow-hidden w-full transition-all duration-500 ${
+      <div className={`h-[calc(100vh/var(--app-zoom,1))] max-h-[calc(100vh/var(--app-zoom,1))] flex flex-col md:grid md:grid-cols-[3fr_2fr] 2xl:grid-cols-[8fr_5fr] 3xl:grid-cols-[2fr_1fr] font-sans relative overflow-hidden w-full transition-all duration-500 ${
         isDark
           ? "bg-[#001322] text-[#F5F7FA]"
           : "bg-[#F1F6FB] text-stone-900"
@@ -2747,7 +2754,7 @@ export default function App() {
             comes purely from the parent grid column (see grid-cols above),
             not a hardcoded w-3/5; padding uses a vw-scaled clamp() instead
             of a two-step p-8/lg:p-12 breakpoint jump. */}
-        <div className="hidden md:flex relative overflow-hidden bg-transparent p-[clamp(24px,3vw,56px)] flex-col justify-between transition-colors duration-500">
+        <div className="hidden md:flex relative overflow-hidden bg-transparent p-[clamp(24px,calc(3vw/var(--app-zoom,1)),56px)] flex-col justify-between transition-colors duration-500">
           {/* Subtle animated mesh background */}
           <div className="absolute inset-0 z-0 pointer-events-none opacity-85 animate-fade-in">
             <div className={`absolute top-[10%] left-[10%] w-[350px] h-[350px] rounded-full blur-[120px] animate-pulse ${isDark ? "bg-blue-500/6" : "bg-blue-500/10"}`} style={{ animationDuration: "8s" }} />
@@ -2775,8 +2782,8 @@ export default function App() {
               the wider hero column on large monitors instead of freezing at
               its old laptop-sized cap and leaving the rest of the column
               empty. */}
-          <div className="z-10 my-auto max-w-[clamp(560px,52vw,1400px)] space-y-[clamp(20px,3vh,40px)] relative">
-            <div className="space-y-[clamp(12px,1.8vh,24px)]">
+          <div className="z-10 my-auto max-w-[clamp(560px,calc(52vw/var(--app-zoom,1)),1400px)] space-y-[clamp(20px,calc(3vh/var(--app-zoom,1)),40px)] relative">
+            <div className="space-y-[clamp(12px,calc(1.8vh/var(--app-zoom,1)),24px)]">
               <div className="flex items-center gap-2 select-none">
                 <div className="w-8 h-0.5" style={{ backgroundColor: "var(--accent)" }} />
                 <span className="font-black uppercase tracking-widest" style={{ color: "var(--accent)", fontSize: "15px" }}>
@@ -2789,7 +2796,7 @@ export default function App() {
                 <span
                   className="bg-clip-text text-transparent bg-gradient-to-r"
                   style={{
-                    width: "clamp(480px, 46vw, 1200px)",
+                    width: "clamp(480px, calc(46vw/var(--app-zoom,1)), 1200px)",
                     maxWidth: "100%",
                     fontSize: "76px",
                     display: "block",
@@ -2820,7 +2827,7 @@ export default function App() {
               <p
                 className={`text-sm font-medium leading-relaxed ${isDark ? "text-slate-300" : "text-stone-600"}`}
                 style={{
-                  width: "clamp(420px, 40vw, 900px)",
+                  width: "clamp(420px, calc(40vw/var(--app-zoom,1)), 900px)",
                   maxWidth: "100%"
                 }}
               >
@@ -2843,7 +2850,7 @@ export default function App() {
                 tiles read as "the same color" next to each other (the
                 original cyan on Product Assist sat too close to Declaration
                 Assist's sky blue). */}
-            <div className="grid grid-cols-2 gap-x-6 gap-y-7 mt-[clamp(20px,3.5vh,32px)]">
+            <div className="grid grid-cols-2 gap-x-6 gap-y-7 mt-[clamp(20px,calc(3.5vh/var(--app-zoom,1)),32px)]">
               {[
                 {
                   icon: <Sparkles className="w-5.5 h-5.5" />,
@@ -2906,7 +2913,7 @@ export default function App() {
         {/* RIGHT SIDE: Authentication Container (Glass Panel) — width comes
             from the parent grid column; padding is now a vw-scaled clamp()
             instead of a fixed p-6/md:p-8/lg:p-10 step. */}
-        <div className="flex flex-col justify-between p-[clamp(24px,3vw,48px)] relative bg-transparent transition-colors duration-500 overflow-y-auto">
+        <div className="flex flex-col justify-between p-[clamp(24px,calc(3vw/var(--app-zoom,1)),48px)] relative bg-transparent transition-colors duration-500 overflow-y-auto">
           {/* Subtle responsive background blobs for mobile */}
           <div className="md:hidden absolute inset-0 z-0 pointer-events-none opacity-25">
             <div className={`absolute top-1/4 left-1/4 w-80 h-80 rounded-full blur-[100px] ${isDark ? "bg-blue-500/5" : "bg-blue-500/10"}`} />
@@ -2934,7 +2941,7 @@ export default function App() {
               "slightly increase login card width on large screens"
               requirement) rather than staying pinned to its laptop size
               while empty space grows around it. */}
-          <div className="my-auto w-full max-w-[clamp(28rem,34vw,38rem)] mx-auto z-10 py-[clamp(12px,2vh,24px)]">
+          <div className="my-auto w-full max-w-[clamp(28rem,calc(34vw/var(--app-zoom,1)),38rem)] mx-auto z-10 py-[clamp(12px,calc(2vh/var(--app-zoom,1)),24px)]">
             <AnimatePresence mode="wait">
               {isFirstTimeSetup ? (
                 <motion.div
@@ -3986,7 +3993,10 @@ export default function App() {
               if (!profileOpen && profileButtonRef.current) {
                 const rect = profileButtonRef.current.getBoundingClientRect();
                 const bottom = Math.max(12, window.innerHeight - rect.bottom);
-                setProfileMenuPos({ bottom, left: rect.right + 8 });
+                // rect is in screen pixels; the fixed card sits inside the zoomed
+                    // <html>, so convert back (same fix as CustomSelect.tsx).
+                    const zoom = getAppZoom();
+                    setProfileMenuPos({ bottom: bottom / zoom, left: (rect.right + 8) / zoom });
               }
               setProfileOpen(!profileOpen);
               if (isMobile) setIsMenuOpen(false);
@@ -4350,7 +4360,10 @@ export default function App() {
                     // grows upward — the button sits at the very bottom of the sidebar,
                     // so growing downward (from rect.top) pushed the card off-screen.
                     const bottom = Math.max(12, window.innerHeight - rect.bottom);
-                    setProfileMenuPos({ bottom, left: rect.right + 8 });
+                    // rect is in screen pixels; the fixed card sits inside the zoomed
+                    // <html>, so convert back (same fix as CustomSelect.tsx).
+                    const zoom = getAppZoom();
+                    setProfileMenuPos({ bottom: bottom / zoom, left: (rect.right + 8) / zoom });
                   }
                   setProfileOpen(!profileOpen);
                 }}
@@ -4403,7 +4416,7 @@ export default function App() {
                   maxHeight: "calc(100vh / var(--app-zoom, 1) - 24px)",
                   overflowY: "auto",
                 }}
-                className={`fixed w-72 max-w-[calc(100vw-24px)] rounded-xl border shadow-xl z-[9999] p-4 font-sans text-left backdrop-blur-xl ${
+                className={`fixed w-72 max-w-[calc(calc(100vw/var(--app-zoom,1))-24px)] rounded-xl border shadow-xl z-[9999] p-4 font-sans text-left backdrop-blur-xl ${
                   theme === "dark"
                     ? "bg-[#0a1420]/92 border-sky-500/[0.12] text-white shadow-black/70"
                     : "bg-[#ffffff] border-stone-200 text-stone-900 shadow-stone-300"

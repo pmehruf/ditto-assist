@@ -765,7 +765,7 @@ export function ProductAssistPage({ theme, currentUser }: ProductAssistPageProps
           inside each card scroll, never the page itself. Below lg the
           cards stack and the page scrolls normally, which reads better on
           a narrow/short viewport than a forced fixed-height layout. */}
-      <div className="grid grid-cols-1 lg:grid-cols-[clamp(200px,16vw,280px)_1fr] gap-5 lg:flex-1 lg:min-h-0">
+      <div className="grid grid-cols-1 lg:grid-cols-[clamp(200px,calc(16vw/var(--app-zoom,1)),280px)_1fr] gap-5 lg:flex-1 lg:min-h-0">
         {/* Sidebar — a distinct, always-dark-navy surface (the same locked
             --sidebar-bg/#020D18 token the app's own main left nav uses, in
             BOTH themes) rather than transparent, so it reads unmistakably
@@ -1380,7 +1380,7 @@ export function ProductAssistPage({ theme, currentUser }: ProductAssistPageProps
                 // element's color/background in light theme, so the actual
                 // light-theme color is set there, not by this class; kept
                 // here too so the class list stays accurate/self-documenting).
-                className={`flex-1 min-w-0 bg-transparent border-none outline-none resize-none text-xs font-medium py-1.5 max-h-[35vh] sm:max-h-40 overflow-y-hidden ${
+                className={`flex-1 min-w-0 bg-transparent border-none outline-none resize-none text-xs font-medium py-1.5 max-h-[calc(35vh/var(--app-zoom,1))] sm:max-h-40 overflow-y-hidden ${
                   dark ? "text-white placeholder:text-white/40" : "text-[#1E2C3C] placeholder:text-[#1E2C3C]/45"
                 }`}
               />

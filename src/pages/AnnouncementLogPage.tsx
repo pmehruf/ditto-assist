@@ -497,7 +497,7 @@ export function AnnouncementLogPage({
                   so a full 25-row page doesn't make the whole page
                   unreasonably tall — it scrolls internally instead, same
                   idea as the QIP/roster table caps on the QA Dashboard. */}
-              <div className="max-h-[55vh] overflow-auto rounded-lg border border-black/[0.04] dark:border-white/[0.06]">
+              <div className="max-h-[calc(55vh/var(--app-zoom,1))] overflow-auto rounded-lg border border-black/[0.04] dark:border-white/[0.06]">
                 {entries.length === 0 ? (
                   <div className="text-center py-20 text-xs italic text-stone-500 select-none">
                     {loading
