@@ -1319,6 +1319,23 @@ html:not(.dark) input:focus, html:not(.dark) select:focus, html:not(.dark) texta
   border-color: var(--accent);
 }
 
+/* PORTING ASSIST (2026-12): owner wants the form's fields to stand apart from
+   the card: a shade LIGHTER than the card in dark theme, a shade DARKER than
+   the white card in light theme. Done by re-pointing the input tokens inside
+   the page only, so text inputs, the date field and CustomSelect triggers all
+   follow, and every other page keeps the app-wide values. */
+.porting-form {
+  --input-bg: #f1f4f8;
+  --input-border: #d3dbe5;
+  --input-border-hover: #b9c5d3;
+}
+.dark .porting-form {
+  --input-bg: #1f3850;
+  --input-border: #35536f;
+  --input-border-hover: #4a6c8e;
+  --surface-hover: #26425e;
+}
+
 /* Dark-theme counterpart (2026-09 fix) — this block never existed before,
    so a plain native input/select/textarea with no page-specific dark
    className got precisely zero hover/focus feedback in dark theme, while

@@ -99,7 +99,6 @@ let idCounter = 0;
 const newId = () => `r${Date.now().toString(36)}${(idCounter++).toString(36)}`;
 const digitsOnly = (v: string) => v.replace(/[^\d]/g, "");
 const toNum = (v: string): number => (v.trim() === "" ? NaN : Number(v));
-const toOptNum = (v: string): number | null => (v.trim() === "" ? null : Number(v));
 const newPed = (): PedRow => ({ id: newId(), name: "", declared: "", overrideOn: false, overrideYears: "", overrideReason: "" });
 const newMember = (): MemberForm => ({
   id: newId(),
@@ -137,23 +136,23 @@ function Field({ dark, label, hint, children, className }: { dark: boolean; labe
 }
 
 function SectionHead({ dark, step, title, desc, right }: { dark: boolean; step: number; title: string; desc?: ReactNode; right?: ReactNode }) {
-  // Inverts with the theme, like Product Assist's header band: navy in light theme, darker blue-grey in dark theme.
+  // Subtle band: one step lighter than the card in dark theme, soft blue-grey in light theme.
   return (
     <div
-      className={`flex flex-wrap items-center justify-between gap-3 px-5 py-3 border-b rounded-t-xl ${dark ? "border-black/[0.08]" : "border-white/[0.08]"}`}
-      style={{ backgroundColor: dark ? "#B4BFCC" : "var(--sidebar-bg)" }}
+      className={`flex flex-wrap items-center justify-between gap-3 px-5 py-3 border-b rounded-t-xl ${dark ? "border-white/[0.08]" : "border-[var(--border)]"}`}
+      style={{ backgroundColor: dark ? "#1a3047" : "#e9eef5" }}
     >
       <div className="flex items-center gap-3 min-w-0">
         <span
-          className={`w-7 h-7 shrink-0 rounded-full inline-flex items-center justify-center text-[12px] font-black ${dark ? "bg-[#01334F] text-[#AEDCF4]" : "bg-[#00D3F3] text-[#020D18]"}`}
+          className={`w-7 h-7 shrink-0 rounded-full inline-flex items-center justify-center text-[12px] font-black ${dark ? "bg-[#00D3F3]/15 text-[#7fe9fa]" : "bg-[#2f5a8f] text-white"}`}
         >
           {step}
         </span>
         <div className="min-w-0">
-          <h2 className="text-[16px] font-bold leading-tight tracking-tight" style={{ color: dark ? "#020D18" : "#ffffff" }}>
+          <h2 className="text-[16px] font-bold leading-tight tracking-tight" style={{ color: dark ? "#eef4fb" : "#111827" }}>
             {title}
           </h2>
-          {desc && <p className="text-[12px] mt-0.5" style={{ color: dark ? "#33445a" : "#8CA0B3" }}>{desc}</p>}
+          {desc && <p className="text-[12px] mt-0.5" style={{ color: dark ? "#8CA0B3" : "#5b6b80" }}>{desc}</p>}
         </div>
       </div>
       {right}
@@ -221,8 +220,6 @@ export function PortingAssistPage({ theme }: PortingAssistPageProps) {
   const [initialDays, setInitialDays] = useState(String(DEFAULT_INITIAL_WAITING_DAYS));
   const [specificYears, setSpecificYears] = useState(String(DEFAULT_SPECIFIC_ILLNESS_WAITING_YEARS));
   const [pedYears, setPedYears] = useState(String(DEFAULT_PED_WAITING_YEARS));
-  const [exSpecificYears, setExSpecificYears] = useState("");
-  const [exPedYears, setExPedYears] = useState("");
 
   // Cover (one plan, shared by every member)
   const [baseSi, setBaseSi] = useState("");
@@ -293,7 +290,6 @@ export function PortingAssistPage({ theme }: PortingAssistPageProps) {
       accruedBonus: bonusNum,
       newSumInsured: newSiNum,
       newPlanWaiting: { initialDays: toNum(initialDays), specificIllnessYears: toNum(specificYears), pedYears: toNum(pedYears) },
-      existingPlanWaiting: { specificIllnessYears: toOptNum(exSpecificYears), pedYears: toOptNum(exPedYears) },
       illnesses: [],
       peds: (m.hasPed === "yes" ? m.peds : []).map((p) => ({
         id: p.id,
@@ -364,8 +360,6 @@ export function PortingAssistPage({ theme }: PortingAssistPageProps) {
     setInitialDays(String(DEFAULT_INITIAL_WAITING_DAYS));
     setSpecificYears(String(DEFAULT_SPECIFIC_ILLNESS_WAITING_YEARS));
     setPedYears(String(DEFAULT_PED_WAITING_YEARS));
-    setExSpecificYears("");
-    setExPedYears("");
     setBaseSi("");
     setBonus("");
     setSiChanged(false);
@@ -399,7 +393,7 @@ export function PortingAssistPage({ theme }: PortingAssistPageProps) {
   const cardCls = `rounded-xl border ${dark ? "bg-white/[0.03] border-white/[0.08]" : "bg-white border-[var(--border)] shadow-card"}`;
   const divider = dark ? "border-white/[0.08]" : "border-[var(--border)]";
   const inputCls = `w-full rounded-lg border px-3 py-[7px] text-[13.5px] font-medium outline-none transition-colors focus:border-[#117FDA] focus:ring-2 focus:ring-[#117FDA]/15 ${
-    dark ? "bg-[#102236] border-[#1e3e5c] text-[#eff6ff] placeholder:text-stone-500" : "bg-white border-[var(--border)] text-stone-850 placeholder:text-stone-400 hover:border-stone-300"
+    dark ? "bg-[var(--input-bg)] border-[var(--input-border)] text-[#eff6ff] placeholder:text-stone-400 hover:border-[var(--input-border-hover)]" : "bg-[var(--input-bg)] border-[var(--input-border)] text-stone-850 placeholder:text-stone-400 hover:border-[var(--input-border-hover)]"
   }`;
   const linkBtnCls = `text-[12px] font-semibold cursor-pointer inline-flex items-center gap-1 ${dark ? "text-blue-300 hover:text-blue-200" : "text-blue-700 hover:text-blue-800"}`;
   const ghostBtnCls = `rounded-lg border px-3.5 py-2 text-[13px] font-bold cursor-pointer inline-flex items-center gap-1.5 ${
@@ -646,7 +640,7 @@ export function PortingAssistPage({ theme }: PortingAssistPageProps) {
         </div>
       </div>
 
-      <div className="space-y-4 pb-8 pt-4">
+      <div className="porting-form space-y-4 pb-8 pt-4">
         {plansError && (
           <div className={`text-xs font-semibold px-3 py-2 rounded-lg border flex items-center gap-2 ${dark ? "bg-red-500/10 border-red-500/30 text-red-300" : "bg-red-50 border-red-200 text-red-700"}`}>
             <AlertTriangle className="w-3.5 h-3.5 shrink-0" /> {plansError}
@@ -782,7 +776,7 @@ export function PortingAssistPage({ theme }: PortingAssistPageProps) {
                   "Enter a valid date."
                 )}
               </p>
-              <button type="button" className={`${linkBtnCls} ml-auto text-right`} onClick={() => setWpOpen((o) => !o)} aria-expanded={wpOpen}>
+              <button type="button" className={`text-[12px] font-semibold cursor-pointer inline-flex items-center gap-1 ml-auto text-right ${dark ? "text-stone-400 hover:text-stone-200" : "text-stone-500 hover:text-stone-800"}`} onClick={() => setWpOpen((o) => !o)} aria-expanded={wpOpen}>
                 <Pencil className="w-3.5 h-3.5 shrink-0" />
                 <span>Customise waiting periods</span>
               </button>
@@ -801,12 +795,6 @@ export function PortingAssistPage({ theme }: PortingAssistPageProps) {
                 <input className={inputCls} inputMode="numeric" aria-label="Initial waiting period, days" value={initialDays} onChange={(e) => setInitialDays(digitsOnly(e.target.value).slice(0, 3))} />
                 <input className={inputCls} inputMode="numeric" aria-label="Specific disease waiting period, years" value={specificYears} onChange={(e) => setSpecificYears(digitsOnly(e.target.value).slice(0, 2))} />
                 <input className={inputCls} inputMode="numeric" aria-label="PED waiting period, years" value={pedYears} onChange={(e) => setPedYears(digitsOnly(e.target.value).slice(0, 2))} />
-                <span className={`col-span-3 md:col-span-1 text-[12px] leading-snug ${textMuted}`}>
-                  <span className={`font-semibold ${textMain}`}>Current plan</span> (optional, flags a longer wait)
-                </span>
-                <span className={`text-[12px] pl-3 ${textMuted}`}>—</span>
-                <input className={inputCls} inputMode="numeric" aria-label="Current plan specific disease waiting period, years" value={exSpecificYears} onChange={(e) => setExSpecificYears(digitsOnly(e.target.value).slice(0, 2))} placeholder="—" />
-                <input className={inputCls} inputMode="numeric" aria-label="Current plan PED waiting period, years" value={exPedYears} onChange={(e) => setExPedYears(digitsOnly(e.target.value).slice(0, 2))} placeholder="—" />
               </div>
               {!wpIsDefault && (
                 <div>
@@ -1607,9 +1595,8 @@ function PortingImage({
   };
 
   /**
-   * Advanced details the tables can't show: insurer overrides and waiting periods
-   * longer than the current plan's. The override reason stays off the image
-   * (it is often an internal reference).
+   * Advanced details the tables can't show: insurer overrides. The override
+   * reason stays off the image (it is often an internal reference).
    */
   const imageNotes: string[] = (() => {
     const notes: string[] = [];
@@ -1619,11 +1606,6 @@ function PortingImage({
       for (const i of [r.specificGeneral, ...r.specificNamed, ...r.peds]) {
         if (i.override) notes.push(`${who}${itemTitle(i)}: the insurer recognises ${yearsText(i.override.creditYears)} already served.`);
       }
-      for (const i of [r.specificGeneral, ...r.specificNamed]) {
-        if (i.longerByYears) notes.push(`${itemTitle(i)}: the new plan's wait is ${yearsText(i.longerByYears)} longer than your current plan. The extra time is included above.`);
-      }
-      const pedLonger = r.peds.find((i) => i.longerByYears);
-      if (pedLonger) notes.push(`Pre-existing diseases: the new plan's wait is ${yearsText(pedLonger.longerByYears!)} longer than your current plan. The extra time is included above.`);
     });
     return [...new Set(notes)];
   })();
