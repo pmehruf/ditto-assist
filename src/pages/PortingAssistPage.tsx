@@ -21,6 +21,7 @@ import { Plus, Trash2, Copy, Check, AlertTriangle, ChevronDown, Settings2, Penci
 import { CustomSelect, type CustomSelectOption } from "../components/CustomSelect";
 import { DateInputDMY } from "../components/DateInputDMY";
 import { PrimaryCtaButton } from "../components/PrimaryCtaButton";
+import { ClippedButton } from "../components/ClippedButton";
 import { DITTO_LOGO_DATA_URI } from "../constants/dittoLogo";
 import {
   loadHtml2Canvas,
@@ -125,13 +126,10 @@ const BAR_MATTE = "linear-gradient(rgba(30,41,59,0.05), rgba(30,41,59,0.05))";
 
 // ─── Small layout helpers (outside the page so inputs keep focus) ───────────
 
-function Field({ dark, label, hint, children, req, className }: { dark: boolean; label: ReactNode; hint?: ReactNode; children: ReactNode; req?: boolean; className?: string }) {
+function Field({ dark, label, hint, children, className }: { dark: boolean; label: ReactNode; hint?: ReactNode; children: ReactNode; className?: string }) {
   return (
-    <div className={className}>
-      <label className={`block text-[12px] font-semibold mb-1.5 ${dark ? "text-stone-200" : "text-stone-700"}`}>
-        {label}
-        {req && <span className="text-red-500"> *</span>}
-      </label>
+    <div className={`min-w-0 ${className ?? ""}`}>
+      <label className={`block text-[12px] font-semibold mb-1.5 truncate ${dark ? "text-stone-200" : "text-stone-700"}`}>{label}</label>
       {children}
       {hint && <p className={`text-[11px] mt-1 ${dark ? "text-stone-500" : "text-stone-400"}`}>{hint}</p>}
     </div>
@@ -417,9 +415,30 @@ export function PortingAssistPage({ theme }: PortingAssistPageProps) {
     </div>
   );
 
-  const amountHint = (v: string) => {
-    const n = toNum(v);
-    return Number.isFinite(n) && n > 0 ? `= ${formatInr(n)}` : undefined;
+  // Amount field: digits only, with the amount in words shown inside the
+  // field on the right, so every amount field stays one line tall and the
+  // row lines up whether or not a value has been typed.
+  const amountInput = (value: string, set: (v: string) => void, placeholder: string, label?: string) => {
+    const n = toNum(value);
+    const words = Number.isFinite(n) && n > 0 ? formatInr(n) : "";
+    return (
+      <div className="relative">
+        <input
+          className={`${inputCls} tabular-nums`}
+          style={words ? { paddingRight: `${Math.min(14, words.length) * 0.62 + 1.5}em` } : undefined}
+          inputMode="numeric"
+          aria-label={label}
+          value={value}
+          onChange={(e) => set(digitsOnly(e.target.value))}
+          placeholder={placeholder}
+        />
+        {words && (
+          <span className={`pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 text-[12px] font-semibold whitespace-nowrap ${dark ? "text-[#7fe9fa]" : "text-[#2f5a8f]"}`}>
+            {words}
+          </span>
+        )}
+      </div>
+    );
   };
 
   const laterYearOptions = (placeholder: string): CustomSelectOption[] => [
@@ -449,8 +468,9 @@ export function PortingAssistPage({ theme }: PortingAssistPageProps) {
       <div className="space-y-5">
         <div>
         <GroupLabel dark={dark}>Member details</GroupLabel>
-        <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 items-start">
-          <Field dark={dark} label="Member name">
+        {/* Same three-column grid as the Plans row above, so both cards line up. */}
+        <div className="grid grid-cols-1 md:grid-cols-3 gap-x-5 gap-y-4 items-start">
+          <Field dark={dark} label="Relationship">
             <input className={inputCls} value={m.name} onChange={(e) => updateMember(m.id, { name: e.target.value })} placeholder={idx === 0 ? "e.g., Self" : "e.g., Spouse"} />
             <div className="flex flex-wrap gap-1 mt-1.5">
               {RELATION_SUGGESTIONS.map((r) => {
@@ -477,7 +497,7 @@ export function PortingAssistPage({ theme }: PortingAssistPageProps) {
               })}
             </div>
           </Field>
-          <Field dark={dark} label="Covered under this policy">
+          <Field dark={dark} label="Member since">
             <div className="flex flex-wrap items-center gap-2">
               <Segmented
                 dark={dark}
@@ -495,7 +515,7 @@ export function PortingAssistPage({ theme }: PortingAssistPageProps) {
               </div>
             )}
           </Field>
-          <div className="flex flex-wrap items-center justify-between gap-2 sm:col-span-2 empty:hidden">
+          <div className="flex flex-col items-start gap-2 md:pt-[26px] empty:hidden">
             {prev ? (
               <label className={checkLabelCls}>
                 <input
@@ -537,7 +557,7 @@ export function PortingAssistPage({ theme }: PortingAssistPageProps) {
           {m.hasPed === "yes" ? (
             <>
               {m.peds.map((p) => (
-                <div key={p.id} className="grid grid-cols-[1fr_1fr_auto] gap-2 items-center">
+                <div key={p.id} className="grid grid-cols-[minmax(0,1fr)_auto] md:grid-cols-3 gap-x-5 gap-y-2 items-center [&>*:first-child]:col-span-2 md:[&>*:first-child]:col-span-1">
                   <input
                     className={inputCls}
                     value={p.name}
@@ -548,7 +568,7 @@ export function PortingAssistPage({ theme }: PortingAssistPageProps) {
                   <CustomSelect value={p.declared} onChange={(v) => setPeds((rows) => rows.map((r) => (r.id === p.id ? { ...r, declared: v } : r)))} options={pedDeclaredOptions} theme={theme} />
                   <button
                     type="button"
-                    className={iconBtnCls}
+                    className={`${iconBtnCls} justify-self-end md:justify-self-start`}
                     title="Remove PED"
                     onClick={() => setPeds((rows) => (rows.length > 1 ? rows.filter((r) => r.id !== p.id) : [newPed()]))}
                   >
@@ -628,86 +648,81 @@ export function PortingAssistPage({ theme }: PortingAssistPageProps) {
           />
         )}
 
-        <div className="grid grid-cols-1 xl:grid-cols-[minmax(0,7fr)_minmax(0,5fr)] gap-4 items-stretch">
+        {/* Stacked cards, each full width: the fields get the room they need
+            instead of being squeezed into two side-by-side columns. Both cards
+            share one three-column grid, so their fields line up. */}
         {/* POLICY (shared) */}
-        <section className={`${cardCls} flex flex-col`}>
+        <section className={cardCls}>
           <SectionHead dark={dark} step={1} title="Policy and cover" desc="Shared by every member on the policy." />
-          <div className="p-5 space-y-5 flex-1">
+          <div className="p-5 space-y-5">
             <div>
-            <GroupLabel dark={dark}>Plans</GroupLabel>
-            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
-              <Field dark={dark} label="Current policy">
-                <CustomSelect value={currentPlan} onChange={setCurrentPlan} options={planChoices("current")} theme={theme} searchable />
-                {currentPlan === CUSTOM && (
-                  <input className={`${inputCls} mt-1.5`} value={currentPlanCustom} onChange={(e) => setCurrentPlanCustom(e.target.value)} placeholder="Type the plan name" />
-                )}
-              </Field>
-              <Field dark={dark} label="Porting plan">
-                <CustomSelect value={portingPlan} onChange={setPortingPlan} options={planChoices("porting")} theme={theme} searchable />
-                {portingPlan === CUSTOM && (
-                  <input className={`${inputCls} mt-1.5`} value={portingPlanCustom} onChange={(e) => setPortingPlanCustom(e.target.value)} placeholder="Type the plan name" />
-                )}
-              </Field>
-              <Field dark={dark} label="Policy start date" req>
-                <DateInputDMY theme={theme} value={startDate} onChange={setStartDate} max={toIso(today)} displayClassName={`${inputCls} flex items-center justify-between gap-2 cursor-pointer`} wrapperClassName="relative w-full" />
-              </Field>
+              <GroupLabel dark={dark}>Plans</GroupLabel>
+              <div className="grid grid-cols-1 md:grid-cols-3 gap-x-5 gap-y-4">
+                <Field dark={dark} label="Current policy">
+                  <CustomSelect value={currentPlan} onChange={setCurrentPlan} options={planChoices("current")} theme={theme} searchable />
+                  {currentPlan === CUSTOM && (
+                    <input className={`${inputCls} mt-1.5`} value={currentPlanCustom} onChange={(e) => setCurrentPlanCustom(e.target.value)} placeholder="Type the plan name" />
+                  )}
+                </Field>
+                <Field dark={dark} label="Porting plan">
+                  <CustomSelect value={portingPlan} onChange={setPortingPlan} options={planChoices("porting")} theme={theme} searchable />
+                  {portingPlan === CUSTOM && (
+                    <input className={`${inputCls} mt-1.5`} value={portingPlanCustom} onChange={(e) => setPortingPlanCustom(e.target.value)} placeholder="Type the plan name" />
+                  )}
+                </Field>
+                <Field dark={dark} label="Policy start date">
+                  <DateInputDMY theme={theme} value={startDate} onChange={setStartDate} max={toIso(today)} displayClassName={`${inputCls} flex items-center justify-between gap-2 cursor-pointer`} wrapperClassName="relative w-full" />
+                </Field>
+              </div>
             </div>
 
-            </div>
             <div className={`pt-5 border-t ${divider}`}>
               <GroupLabel dark={dark}>Sum insured</GroupLabel>
-              <div className="grid grid-cols-1 lg:grid-cols-[minmax(0,3fr)_minmax(0,2fr)] xl:grid-cols-1 2xl:grid-cols-[minmax(0,3fr)_minmax(0,2fr)] gap-4 items-start">
-                <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
-                  <Field dark={dark} label={history ? "Sum insured at start (₹)" : "Current sum insured (₹)"} req hint={amountHint(baseSi)}>
-                    <input className={inputCls} inputMode="numeric" value={baseSi} onChange={(e) => setBaseSi(digitsOnly(e.target.value))} placeholder="e.g., 1000000" />
-                  </Field>
-                  <Field dark={dark} label="Accrued bonus (₹)" hint={amountHint(bonus) ?? "Blank if none."}>
-                    <input className={inputCls} inputMode="numeric" value={bonus} onChange={(e) => setBonus(digitsOnly(e.target.value))} placeholder="0" />
-                  </Field>
-                  <Field dark={dark} label="New sum insured (₹)" req hint={amountHint(newSi)}>
-                    <input className={inputCls} inputMode="numeric" value={newSi} onChange={(e) => setNewSi(digitsOnly(e.target.value))} placeholder="e.g., 2000000" />
-                  </Field>
-                </div>
-                <div className="grid grid-cols-2 gap-3 lg:pt-[20px] xl:pt-0 2xl:pt-[20px]">
+              {/* Three amount fields + two result tiles. Wide screens: one row of
+                  five equal columns. Medium: the three fields, then the tiles. */}
+              <div className="grid grid-cols-1 sm:grid-cols-3 xl:grid-cols-5 gap-x-5 gap-y-4 items-end">
+                <Field dark={dark} label={history ? "Sum insured at start (₹)" : "Current sum insured (₹)"}>
+                  {amountInput(baseSi, setBaseSi, "e.g., 1000000")}
+                </Field>
+                <Field dark={dark} label="Accrued bonus (₹)">
+                  {amountInput(bonus, setBonus, "0")}
+                </Field>
+                <Field dark={dark} label="New sum insured (₹)">
+                  {amountInput(newSi, setNewSi, "e.g., 2000000")}
+                </Field>
+                <div className="grid grid-cols-2 gap-x-5 gap-y-3 sm:col-span-3 xl:col-span-2">
                   {stat("Eligible cover", Number.isFinite(eligiblePreview) && eligiblePreview > 0 ? formatInr(eligiblePreview) : "—", COLOURS.existing)}
                   {stat("Enhanced cover", Number.isFinite(enhancedPreview) ? (enhancedPreview > 0 ? formatInr(enhancedPreview) : "None") : "—", COLOURS.enhanced)}
                 </div>
               </div>
 
-              <div className="mt-4">
+              <div className="mt-5">
                 <SubPanel
                   dark={dark}
-                  title={
-                    <label className={checkLabelCls}>
-                      <input
-                        type="checkbox"
-                        checked={siChanged}
-                        onChange={(e) => {
-                          const on = e.target.checked;
-                          setSiChanged(on);
-                          if (on && siChanges.length === 0) setSiChanges([{ id: newId(), year: "", amount: "" }]);
-                        }}
-                      />
-                      Sum insured changed during the policy
-                    </label>
+                  title="Did the sum insured change during the policy?"
+                  right={
+                    <Segmented
+                      dark={dark}
+                      value={siChanged ? "yes" : "no"}
+                      onChange={(v) => {
+                        const on = v === "yes";
+                        setSiChanged(on);
+                        if (on && siChanges.length === 0) setSiChanges([{ id: newId(), year: "", amount: "" }]);
+                      }}
+                      options={[
+                        { value: "no", label: "No" },
+                        { value: "yes", label: "Yes" },
+                      ]}
+                    />
                   }
                 >
                 {siChanged && (
                   <div className="space-y-2">
                     {siChanges.map((c) => (
-                      <div key={c.id} className="grid grid-cols-[1fr_1fr_auto] gap-2 items-start">
+                      <div key={c.id} className="grid grid-cols-[minmax(0,1fr)_auto] md:grid-cols-3 gap-x-5 gap-y-2 items-center [&>*:first-child]:col-span-2 md:[&>*:first-child]:col-span-1">
                         <CustomSelect value={c.year} onChange={(v) => setSiChanges((rows) => rows.map((r) => (r.id === c.id ? { ...r, year: v } : r)))} options={laterYearOptions("-- From year --")} theme={theme} />
-                        <div>
-                          <input
-                            className={inputCls}
-                            inputMode="numeric"
-                            value={c.amount}
-                            placeholder="New sum insured (₹)"
-                            onChange={(e) => setSiChanges((rows) => rows.map((r) => (r.id === c.id ? { ...r, amount: digitsOnly(e.target.value) } : r)))}
-                          />
-                          {amountHint(c.amount) && <p className={`text-[11px] mt-0.5 ${textMuted}`}>{amountHint(c.amount)}</p>}
-                        </div>
-                        <button type="button" className={iconBtnCls} title="Remove" onClick={() => setSiChanges((rows) => rows.filter((r) => r.id !== c.id))}>
+                        {amountInput(c.amount, (v) => setSiChanges((rows) => rows.map((r) => (r.id === c.id ? { ...r, amount: v } : r))), "New sum insured (₹)", "New sum insured")}
+                        <button type="button" className={`${iconBtnCls} justify-self-end md:justify-self-start`} title="Remove" onClick={() => setSiChanges((rows) => rows.filter((r) => r.id !== c.id))}>
                           <Trash2 className="w-4 h-4" />
                         </button>
                       </div>
@@ -729,51 +744,47 @@ export function PortingAssistPage({ theme }: PortingAssistPageProps) {
 
           <div className={`px-5 py-3 border-t rounded-b-xl ${divider} ${dark ? "bg-white/[0.02]" : "bg-[#f7f9fc]"}`}>
             <div className="flex flex-wrap items-center justify-between gap-x-6 gap-y-1">
-            <p className={`text-[12px] ${startDate && !py ? "text-red-500" : textMuted}`}>
-              {!startDate ? (
-                "Enter the start date to work out the policy year at the next renewal."
-              ) : py ? (
-                <>
-                  <b className={textMain}>{yearsText(py.completedYearsAtPorting)} completed</b> since inception.
-                </>
-              ) : pyRaw === "future" ? (
-                "The start date can't be in the future."
-              ) : (
-                "Enter a valid date."
-              )}
-            </p>
-            <button type="button" className={`${linkBtnCls} flex-wrap text-left`} onClick={() => setWpOpen((o) => !o)} aria-expanded={wpOpen}>
-              <ChevronDown className={`w-3.5 h-3.5 transition-transform ${wpOpen ? "rotate-180" : ""}`} />
-              Customise waiting periods
-              <span className={`font-semibold ${textMuted}`}>({wpSummary})</span>
-            </button>
+              <p className={`text-[12px] ${startDate && !py ? "text-red-500" : textMuted}`}>
+                {!startDate ? (
+                  "Enter the start date to work out the policy year at the next renewal."
+                ) : py ? (
+                  <>
+                    <b className={textMain}>{yearsText(py.completedYearsAtPorting)} completed</b> since inception.
+                  </>
+                ) : pyRaw === "future" ? (
+                  "The start date can't be in the future."
+                ) : (
+                  "Enter a valid date."
+                )}
+              </p>
+              <button type="button" className={`${linkBtnCls} ml-auto text-right`} onClick={() => setWpOpen((o) => !o)} aria-expanded={wpOpen}>
+                <span>
+                  Customise waiting periods <span className={`font-semibold ${textMuted}`}>({wpSummary})</span>
+                </span>
+                <Pencil className="w-3.5 h-3.5 shrink-0" />
+              </button>
             </div>
           {wpOpen && (
             <div className={`mt-3 pt-3 border-t ${divider} space-y-2.5`}>
-              <div className="grid grid-cols-3 gap-3 max-w-xl">
-                <Field dark={dark} label="Initial (days)">
-                  <input className={inputCls} inputMode="numeric" value={initialDays} onChange={(e) => setInitialDays(digitsOnly(e.target.value).slice(0, 3))} />
-                </Field>
-                <Field dark={dark} label="Specific disease (yrs)">
-                  <input className={inputCls} inputMode="numeric" value={specificYears} onChange={(e) => setSpecificYears(digitsOnly(e.target.value).slice(0, 2))} />
-                </Field>
-                <Field dark={dark} label="PED (yrs)">
-                  <input className={inputCls} inputMode="numeric" value={pedYears} onChange={(e) => setPedYears(digitsOnly(e.target.value).slice(0, 2))} />
-                </Field>
+              {/* A small table: one row per plan, one column per waiting period. */}
+              <div className="grid grid-cols-3 md:grid-cols-[13rem_repeat(3,9rem)] gap-x-4 gap-y-2 items-center">
+                <span className="hidden md:block" />
+                {["Initial (days)", "Specific disease (yrs)", "PED (yrs)"].map((h) => (
+                  <span key={h} className={`text-[12px] font-semibold leading-tight self-end ${dark ? "text-stone-200" : "text-stone-700"}`}>
+                    {h}
+                  </span>
+                ))}
+                <span className={`col-span-3 md:col-span-1 text-[12px] font-semibold ${textMain}`}>Porting plan</span>
+                <input className={inputCls} inputMode="numeric" aria-label="Initial waiting period, days" value={initialDays} onChange={(e) => setInitialDays(digitsOnly(e.target.value).slice(0, 3))} />
+                <input className={inputCls} inputMode="numeric" aria-label="Specific disease waiting period, years" value={specificYears} onChange={(e) => setSpecificYears(digitsOnly(e.target.value).slice(0, 2))} />
+                <input className={inputCls} inputMode="numeric" aria-label="PED waiting period, years" value={pedYears} onChange={(e) => setPedYears(digitsOnly(e.target.value).slice(0, 2))} />
+                <span className={`col-span-3 md:col-span-1 text-[12px] leading-snug ${textMuted}`}>
+                  <span className={`font-semibold ${textMain}`}>Current plan</span> (optional, flags a longer wait)
+                </span>
+                <span className={`text-[12px] pl-3 ${textMuted}`}>—</span>
+                <input className={inputCls} inputMode="numeric" aria-label="Current plan specific disease waiting period, years" value={exSpecificYears} onChange={(e) => setExSpecificYears(digitsOnly(e.target.value).slice(0, 2))} placeholder="—" />
+                <input className={inputCls} inputMode="numeric" aria-label="Current plan PED waiting period, years" value={exPedYears} onChange={(e) => setExPedYears(digitsOnly(e.target.value).slice(0, 2))} placeholder="—" />
               </div>
-              {(
-                <>
-                  <div className="grid grid-cols-3 gap-3 max-w-xl">
-                    <div className={`text-[11px] self-end pb-2 ${textMuted}`}>Current plan (optional, flags a longer wait)</div>
-                    <Field dark={dark} label="Specific disease (yrs)">
-                      <input className={inputCls} inputMode="numeric" value={exSpecificYears} onChange={(e) => setExSpecificYears(digitsOnly(e.target.value).slice(0, 2))} placeholder="—" />
-                    </Field>
-                    <Field dark={dark} label="PED (yrs)">
-                      <input className={inputCls} inputMode="numeric" value={exPedYears} onChange={(e) => setExPedYears(digitsOnly(e.target.value).slice(0, 2))} placeholder="—" />
-                    </Field>
-                  </div>
-                </>
-              )}
               {!wpIsDefault && (
                 <div>
                   <button
@@ -795,7 +806,7 @@ export function PortingAssistPage({ theme }: PortingAssistPageProps) {
         </section>
 
         {/* MEMBERS */}
-        <section className={`${cardCls} flex flex-col`}>
+        <section className={cardCls}>
           <SectionHead dark={dark} step={2} title="Members" desc="Who is covered and their pre-existing diseases. One result covers everyone." />
           <div role="tablist" aria-label="Members" className={`flex flex-wrap items-end gap-1 px-4 border-b ${divider}`}>
             {members.map((m, i) => (
@@ -808,21 +819,31 @@ export function PortingAssistPage({ theme }: PortingAssistPageProps) {
               <Plus className="w-3.5 h-3.5" /> Add member
             </button>
           </div>
-          <div role="tabpanel" className="p-5 flex-1">
+          <div role="tabpanel" className="p-5">
             {active ? memberPanel(active, activeIdx) : null}
           </div>
           <div className={`px-5 py-3.5 border-t rounded-b-xl ${divider} ${dark ? "bg-white/[0.02]" : "bg-[#f7f9fc]"} flex flex-wrap items-center gap-3`}>
             <PrimaryCtaButton theme={theme} onClick={calculate}>
               Generate
             </PrimaryCtaButton>
-            <button type="button" className={ghostBtnCls} onClick={resetAll}>
+            <ClippedButton
+              size="lg"
+              onClick={resetAll}
+              noTexture
+              borderColor={dark ? "rgba(255,255,255,0.22)" : "#a9b7c8"}
+              className={`px-6 text-xs font-mono uppercase font-bold tracking-[0.2em] ${dark ? "text-stone-100" : "text-[#1f2d3d]"}`}
+              style={{
+                background: dark ? "#13263a" : "#ffffff",
+                // Same height as the Generate button next to it.
+                paddingTop: "clamp(8px, calc(1.2vh/var(--app-zoom,1)), 12px)",
+                paddingBottom: "clamp(8px, calc(1.2vh/var(--app-zoom,1)), 12px)",
+              }}
+            >
               Reset
-            </button>
-            {members.length > 1 && <span className={`text-[12px] ${textMuted}`}>One result for all {members.length} members.</span>}
+            </ClippedButton>
+            {members.length > 1 && <span className={`self-center text-[12px] ${textMuted}`}>One result for all {members.length} members.</span>}
           </div>
         </section>
-
-        </div>
 
         {errors.length > 0 && (
           <div className={`rounded-xl border p-3 text-[13px] ${dark ? "bg-red-500/10 border-red-500/30 text-red-300" : "bg-red-50 border-red-200 text-red-700"}`}>
