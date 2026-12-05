@@ -81,14 +81,14 @@ export function collectFontSpecs(root: HTMLElement): FontSpecs {
 }
 
 function measureText(doc: Document, spec: string, text: string): number {
-  const span = doc.createElement("span");
-  span.textContent = text;
-  span.style.cssText = "position:absolute;left:-99999px;top:0;visibility:hidden;white-space:pre;letter-spacing:normal;";
-  span.style.font = spec;
-  doc.body.appendChild(span);
-  const width = span.getBoundingClientRect().width;
-  span.remove();
-  return width;
+  // A 2D canvas in the given document uses that document's loaded fonts,
+  // the same way html2canvas paints text, and its widths are not affected by
+  // page layout or CSS zoom (PR 18: a <span> box measured differently in the
+  // hidden copy under the old root zoom, so every export was refused).
+  const ctx = doc.createElement("canvas").getContext("2d");
+  if (!ctx) return 0;
+  ctx.font = spec;
+  return ctx.measureText(text).width;
 }
 
 function delay(ms: number) {
