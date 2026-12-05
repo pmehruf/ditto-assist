@@ -189,8 +189,10 @@ export function CustomSelect({
       if (!container || !selectedEl) return;
       const containerRect = container.getBoundingClientRect();
       const selectedRect = selectedEl.getBoundingClientRect();
-      const offsetWithinContainer = selectedRect.top - containerRect.top + container.scrollTop;
-      container.scrollTop = offsetWithinContainer - container.clientHeight / 2 + selectedRect.height / 2;
+      // Rects are screen pixels; scrollTop/clientHeight are CSS pixels inside the zoomed page.
+      const zoom = parseFloat(getComputedStyle(document.documentElement).getPropertyValue("--app-zoom")) || 1;
+      const offsetWithinContainer = (selectedRect.top - containerRect.top) / zoom + container.scrollTop;
+      container.scrollTop = offsetWithinContainer - container.clientHeight / 2 + selectedRect.height / zoom / 2;
     });
     return () => window.cancelAnimationFrame(id);
   }, [open, searchable]);

@@ -35,12 +35,11 @@
  * (unchanged). Ramps linearly from there, capped at 1.35 so an
  * ultra-wide/4K monitor doesn't run away to an absurd scale.
  *
- * `zoom` (not `transform: scale`) is used deliberately: it
- * participates in normal layout the same way native browser zoom does
- * (affects window.innerWidth, media queries, everything an app-side
- * responsive breakpoint might read, including Home's own fluid grid),
- * so it stays correct under this ambient zoom rather than
- * double-compensating.
+ * `zoom` (not `transform: scale`) is used deliberately: it takes part
+ * in normal layout (the zoomed page simply has more or fewer CSS pixels
+ * of room), much like native browser zoom. Unlike browser zoom, though,
+ * it does NOT change window.innerWidth or what media queries see — hence
+ * the `data-vp` breakpoint tokens described below.
  *
  * One thing it does NOT do automatically, though: `vh`/`vw` units (and
  * therefore Tailwind's `h-screen`) stay pinned to the real, physical
@@ -57,36 +56,40 @@
  * land back on exactly the physical viewport height, the same as they
  * would with no zoom applied at all.
  *
- * GLOBAL_DENSITY_SCALE: a second, separate piece of feedback — even on
- * a laptop (below LAPTOP_REFERENCE_WIDTH, where the curve below used to
- * apply no zoom at all) the UI at a plain 100% render felt congested;
- * a side-by-side comparison against the exact same pages at 80–90%
- * native browser zoom read as noticeably more spacious with no layout
- * change otherwise. This used to multiply the *whole* curve — laptop
- * baseline and large-monitor scale-up alike — down by a flat 0.85 (the
- * middle of that 80–90% range) so "100%" rendered the way the old ~85%
- * did, at every screen size.
+ * GLOBAL_DENSITY_SCALE (0.8, set 5 Dec 2026): the owner compared every
+ * main page on a 1920x1080 laptop (Windows' default 125% display scaling,
+ * so ~1536px effective width) at 100% vs 80% browser zoom and asked for
+ * the 80% look to be the app's standard at 100%. So the whole curve is
+ * multiplied by 0.8: a laptop renders at 0.8, and a big monitor keeps the
+ * same size relative to the laptop as before (1.25 -> 1.0).
  *
- * Reverted to 1 (no extra shrink) — that flat 0.85 was compounding with
- * index.css's own carefully-calibrated type scale (see its "Typography
- * Scale" comment: fixed px values, deliberately NOT meant to scale with
- * viewport or zoom) and with the large-monitor ramp above, so text that
- * was already sized correctly by that scale ended up rendered ~15%
- * smaller everywhere in the app, on every screen size — read as
- * uncomfortably small rather than "more spacious." The large-monitor
- * ramp (still 1 → ZOOM_CAP above LAPTOP_REFERENCE_WIDTH) is the part of
- * this file actually solving a real problem (a monitor-only physical-
- * size mismatch) and is untouched; only the flat, always-on shrink is
- * gone. Kept as a named constant (not deleted outright) so this specific
- * tradeoff — and the reasoning above for why it was reverted — has an
- * obvious place to live if it's ever revisited.
+ * History: an earlier 0.85 version of this was reverted because, on its
+ * own, it only shrank things — CSS `zoom` does NOT change what media
+ * queries, `vw`/`vh` or window.innerWidth see, so layouts kept picking
+ * their "small screen" arrangement and just got smaller. Real browser
+ * zoom also gives the page more room, which is what makes 80% look clean.
+ * This version does both:
+ *   - `data-vp` on <html> lists the breakpoints the ZOOMED viewport has
+ *     reached ("xs sm md lg xl 2xl 3xl", plus "short" when its height is
+ *     under 800px). index.css redefines Tailwind's sm/md/lg/xl/2xl
+ *     variants (and the app's own xs/3xl/short) to read this instead of
+ *     a media query, so layouts switch exactly as they would under real
+ *     browser zoom.
+ *   - `vw`/`vh` lengths in the app are written as `calc(Nvw/var(--app-zoom,1))`
+ *     so they cover the same share of the screen at any zoom.
+ * Phones/tablets (screen narrower than 1024px) are left at 1.
+ *
+ * Breakpoint widths below must match Tailwind's defaults (40rem, 48rem,
+ * …) and the @custom-variant block in index.css.
  */
 
 const LAPTOP_REFERENCE_WIDTH = 1536;
 const MONITOR_REFERENCE_WIDTH = 2000;
 const MONITOR_REFERENCE_ZOOM = 1.25;
 const ZOOM_CAP = 1.35;
-const GLOBAL_DENSITY_SCALE = 1;
+const GLOBAL_DENSITY_SCALE = 0.8;
+/** Below this screen width (phones, small tablets) no density scaling. */
+const MIN_DESKTOP_SCREEN_WIDTH = 1024;
 
 const SLOPE = (MONITOR_REFERENCE_ZOOM - 1) / (MONITOR_REFERENCE_WIDTH - LAPTOP_REFERENCE_WIDTH);
 
@@ -94,19 +97,64 @@ function computeZoom(screenWidth: number): number {
   const raw = !screenWidth || screenWidth <= LAPTOP_REFERENCE_WIDTH
     ? 1
     : 1 + (screenWidth - LAPTOP_REFERENCE_WIDTH) * SLOPE;
-  return Math.min(raw, ZOOM_CAP) * GLOBAL_DENSITY_SCALE;
+  const density = screenWidth && screenWidth < MIN_DESKTOP_SCREEN_WIDTH ? 1 : GLOBAL_DENSITY_SCALE;
+  return Math.min(raw, ZOOM_CAP) * density;
+}
+
+/** Same widths as Tailwind's default breakpoints, plus the app's own xs/3xl. */
+const BREAKPOINTS: ReadonlyArray<[string, number]> = [
+  ["xs", 480],
+  ["sm", 640],
+  ["md", 768],
+  ["lg", 1024],
+  ["xl", 1280],
+  ["2xl", 1536],
+  ["3xl", 1800],
+];
+/** Used by the `short:` variant — the old [@media(max-height:799px)] rule. */
+const SHORT_MAX_HEIGHT = 799;
+
+let currentZoom = 1;
+
+/** The zoom factor currently applied to <html> (1 when none). */
+export function getAppZoom(): number {
+  return currentZoom;
+}
+
+/** The viewport size as the app's layout sees it after zoom — the same
+ * numbers real browser zoom would give window.innerWidth/innerHeight. Use
+ * this (not window.innerWidth) for any layout decision made in JS. */
+export function getAppViewport(): { width: number; height: number } {
+  if (typeof window === "undefined") return { width: 0, height: 0 };
+  return { width: window.innerWidth / currentZoom, height: window.innerHeight / currentZoom };
+}
+
+/** Fired on window whenever the zoom or the zoomed viewport size changes. */
+export const APP_VIEWPORT_EVENT = "app-viewport-change";
+
+function applyViewportTokens(): void {
+  const { width, height } = getAppViewport();
+  const tokens = BREAKPOINTS.filter(([, min]) => width >= min).map(([name]) => name);
+  if (height <= SHORT_MAX_HEIGHT) tokens.push("short");
+  const value = tokens.join(" ");
+  if (document.documentElement.getAttribute("data-vp") !== value) {
+    document.documentElement.setAttribute("data-vp", value);
+  }
 }
 
 function applyZoom(): void {
   const zoom = computeZoom(window.screen?.width || 0);
   // Round to 3 decimal places — plenty of precision for a smooth-
   // looking scale, avoids writing a needlessly long float to the DOM.
-  const rounded = String(Math.round(zoom * 1000) / 1000);
+  currentZoom = Math.round(zoom * 1000) / 1000;
+  const rounded = String(currentZoom);
   document.documentElement.style.setProperty("zoom", rounded);
   // See this file's doc comment: lets App.tsx's h-screen/max-h-screen
   // shell containers divide themselves back down to the real viewport
   // height, counteracting zoom's own inflation of a 100vh box.
   document.documentElement.style.setProperty("--app-zoom", rounded);
+  applyViewportTokens();
+  window.dispatchEvent(new Event(APP_VIEWPORT_EVENT));
 }
 
 let rafId: number | null = null;

@@ -86,8 +86,8 @@ export function PrimaryCtaButton({
       } ${className}`}
       style={{
         clipPath: "polygon(100% 0, 100% calc(100% - 10px), calc(100% - 10px) 100%, 0 100%, 0 0)",
-        paddingTop: "clamp(8px, 1.2vh, 12px)",
-        paddingBottom: "clamp(8px, 1.2vh, 12px)",
+        paddingTop: "clamp(8px, calc(1.2vh/var(--app-zoom,1)), 12px)",
+        paddingBottom: "clamp(8px, calc(1.2vh/var(--app-zoom,1)), 12px)",
         ...style,
       }}
     >

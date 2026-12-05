@@ -730,7 +730,7 @@ function SheetTableView({
   // clipping the rounded corner.
   return (
     <div className={`rounded-xl border overflow-hidden ${dark ? "border-white/[0.08]" : "border-[var(--border)]"}`}>
-      <div className="overflow-auto max-h-[65vh]">
+      <div className="overflow-auto max-h-[calc(65vh/var(--app-zoom,1))]">
       <table className="w-full text-xs border-collapse min-w-[700px]">
         <thead>
           <tr>
@@ -868,13 +868,13 @@ function AdvisorRosterTable({
           row measuring a fixed row count — e.g. 6 rows — regardless of
           viewport size; briefly removed entirely per an earlier request,
           but a fully unbounded table let ordinary page scrolling run on
-          indefinitely through a long roster). 65vh lets the table grow
+          indefinitely through a long roster). calc(65vh/var(--app-zoom,1)) lets the table grow
           with its own content up to roughly a full viewport's worth of
           rows — short lists size naturally, well under that cap — and once
           it hits the cap, this box's own overflow-y takes over: scrolling
           while the table already fills the visible viewport scrolls its
           rows instead of the page. */}
-      <div className="max-h-[65vh] overflow-auto">
+      <div className="max-h-[calc(65vh/var(--app-zoom,1))] overflow-auto">
         <table className="w-full text-xs border-collapse table-fixed">
           <RosterColgroup />
           <tbody>
@@ -1059,7 +1059,7 @@ function ActionablesFromInsightSection({ dark, tactId, canEditStatus }: { dark: 
         ) : !actionables || actionables.length === 0 ? (
           <p className="text-[13px] text-content-muted py-2">No actionables assigned yet.</p>
         ) : (
-          <ul className="space-y-1.5 max-h-[50vh] overflow-auto">
+          <ul className="space-y-1.5 max-h-[calc(50vh/var(--app-zoom,1))] overflow-auto">
             {actionables.map((a) => (
               <li key={a.id} className={`rounded-lg border p-2.5 text-[12px] flex items-center gap-2 flex-wrap ${dark ? "border-white/[0.06]" : "border-stone-100"}`}>
                 <ActionableStatusChip status={a.status} dark={dark} />
