@@ -437,13 +437,13 @@ function splitReferences(text: string): { body: string; references: string | nul
  * side (see server.ts's POST /api/product-assist/ask).
  */
 /** Scope band background in dark theme (inverted from the navy used in light theme). */
-const BAND_LIGHT = "#D9E4F1";
+const BAND_LIGHT = "#B4BFCC";
 
 export function ProductAssistPage({ theme, currentUser }: ProductAssistPageProps) {
   const dark = theme === "dark";
   // Scope band text colours: the band is navy in light theme and light in dark theme.
   const bandMain = dark ? "text-[#020D18]" : "text-white";
-  const bandMuted = dark ? "text-[#44566c]" : "text-[#8CA0B3]";
+  const bandMuted = dark ? "text-[#33445a]" : "text-[#8CA0B3]";
   const { confirm } = useDialog();
 
   // Health/Term (2026-09) — undefined restriction means the caller (no
@@ -1066,7 +1066,7 @@ export function ProductAssistPage({ theme, currentUser }: ProductAssistPageProps
                           domain === d
                             ? "bg-[#01334F] text-[#AEDCF4]"
                             : dark
-                              ? "text-[#44566c] hover:text-[#020D18] hover:bg-black/[0.05]"
+                              ? "text-[#33445a] hover:text-[#020D18] hover:bg-black/[0.05]"
                               : "text-[#8CA0B3] hover:text-white hover:bg-white/[0.06]"
                         }`}
                       >

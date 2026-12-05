@@ -139,11 +139,11 @@ function Field({ dark, label, hint, children, req, className }: { dark: boolean;
 }
 
 function SectionHead({ dark, step, title, desc, right }: { dark: boolean; step: number; title: string; desc?: ReactNode; right?: ReactNode }) {
-  // Inverts with the theme, like Product Assist's header band: navy in light theme, light blue-grey in dark theme.
+  // Inverts with the theme, like Product Assist's header band: navy in light theme, darker blue-grey in dark theme.
   return (
     <div
       className={`flex flex-wrap items-center justify-between gap-3 px-5 py-3 border-b rounded-t-xl ${dark ? "border-black/[0.08]" : "border-white/[0.08]"}`}
-      style={{ backgroundColor: dark ? "#D9E4F1" : "var(--sidebar-bg)" }}
+      style={{ backgroundColor: dark ? "#B4BFCC" : "var(--sidebar-bg)" }}
     >
       <div className="flex items-center gap-3 min-w-0">
         <span
@@ -155,7 +155,7 @@ function SectionHead({ dark, step, title, desc, right }: { dark: boolean; step: 
           <h2 className="text-[16px] font-bold leading-tight tracking-tight" style={{ color: dark ? "#020D18" : "#ffffff" }}>
             {title}
           </h2>
-          {desc && <p className="text-[12px] mt-0.5" style={{ color: dark ? "#44566c" : "#8CA0B3" }}>{desc}</p>}
+          {desc && <p className="text-[12px] mt-0.5" style={{ color: dark ? "#33445a" : "#8CA0B3" }}>{desc}</p>}
         </div>
       </div>
       {right}
