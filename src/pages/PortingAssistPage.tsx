@@ -139,23 +139,17 @@ function Field({ dark, label, hint, children, req, className }: { dark: boolean;
 }
 
 function SectionHead({ dark, step, title, desc, right }: { dark: boolean; step: number; title: string; desc?: ReactNode; right?: ReactNode }) {
+  // Same dark navy band as Product Assist's header bar (--sidebar-bg, #020D18 in dark theme).
   return (
     <div
-      className={`flex flex-wrap items-center justify-between gap-3 px-5 py-4 border-b rounded-t-xl ${
-        dark ? "bg-white/[0.04] border-white/[0.08]" : "bg-[#f3f6fa] border-[var(--border)]"
-      }`}
+      className="flex flex-wrap items-center justify-between gap-3 px-5 py-4 border-b border-white/[0.08] rounded-t-xl"
+      style={{ backgroundColor: dark ? "#020D18" : "var(--sidebar-bg)" }}
     >
       <div className="flex items-center gap-3 min-w-0">
-        <span
-          className={`w-7 h-7 shrink-0 rounded-full inline-flex items-center justify-center text-[12px] font-black ${
-            dark ? "bg-[#00D3F3] text-[#04182B]" : "bg-[#2f5a8f] text-white"
-          }`}
-        >
-          {step}
-        </span>
+        <span className="w-7 h-7 shrink-0 rounded-full inline-flex items-center justify-center text-[12px] font-black bg-[#00D3F3] text-[#020D18]">{step}</span>
         <div className="min-w-0">
-          <h2 className={`text-[16px] font-bold leading-tight tracking-tight ${dark ? "text-white" : "text-[#111827]"}`}>{title}</h2>
-          {desc && <p className={`text-[12px] mt-0.5 ${dark ? "text-stone-400" : "text-stone-500"}`}>{desc}</p>}
+          <h2 className="text-[16px] font-bold leading-tight tracking-tight" style={{ color: "#ffffff" }}>{title}</h2>
+          {desc && <p className="text-[12px] mt-0.5 text-[#8CA0B3]">{desc}</p>}
         </div>
       </div>
       {right}
