@@ -169,7 +169,8 @@ function GroupLabel({ dark, children, className }: { dark: boolean; children: Re
 function SubPanel({ dark, title, right, children }: { dark: boolean; title: ReactNode; right?: ReactNode; children?: ReactNode }) {
   return (
     <div className={`rounded-lg border ${dark ? "bg-white/[0.02] border-white/[0.08]" : "bg-[#f7f9fc] border-[var(--border)]"}`}>
-      <div className="flex flex-wrap items-center justify-between gap-2 px-3.5 py-2.5">
+      {/* Toggle sits right after the question, not at the far edge of a wide row. */}
+      <div className="flex flex-wrap items-center gap-x-4 gap-y-2 px-3.5 py-2.5">
         <div className={`text-[13px] font-semibold ${dark ? "text-stone-100" : "text-stone-800"}`}>{title}</div>
         {right}
       </div>
@@ -188,7 +189,7 @@ function Segmented<T extends string>({ dark, value, onChange, options }: { dark:
           aria-pressed={value === o.value}
           onClick={() => onChange(o.value)}
           className={`px-3 py-1 rounded-md text-[12px] font-semibold cursor-pointer whitespace-nowrap transition-colors ${
-            value === o.value ? (dark ? "bg-[#00D3F3]/15 text-[#7fe9fa]" : "bg-white text-[#1f2d3d] shadow-sm") : dark ? "text-stone-400 hover:text-stone-200" : "text-stone-500 hover:text-stone-800"
+            value === o.value ? (dark ? "bg-[#00D3F3]/15 text-[#7fe9fa]" : "bg-[#2f5a8f] text-[#ffffff] shadow-sm") : dark ? "text-stone-400 hover:text-stone-200" : "text-stone-500 hover:text-stone-800"
           }`}
         >
           {o.label}
@@ -767,7 +768,7 @@ export function PortingAssistPage({ theme }: PortingAssistPageProps) {
           {wpOpen && (
             <div className={`mt-3 pt-3 border-t ${divider} space-y-2.5`}>
               {/* A small table: one row per plan, one column per waiting period. */}
-              <div className="grid grid-cols-3 md:grid-cols-[13rem_repeat(3,9rem)] gap-x-4 gap-y-2 items-center">
+              <div className="grid grid-cols-3 md:grid-cols-4 gap-x-5 gap-y-2 items-center">
                 <span className="hidden md:block" />
                 {["Initial (days)", "Specific disease (yrs)", "PED (yrs)"].map((h) => (
                   <span key={h} className={`text-[12px] font-semibold leading-tight self-end ${dark ? "text-stone-200" : "text-stone-700"}`}>
