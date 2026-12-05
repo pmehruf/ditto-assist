@@ -261,7 +261,7 @@ function LookupIntroPageContent({
   // Did You Know's own `h-full` + internal scroll body (see
   // DidYouKnowCard.tsx) resolves against a genuine definite height and
   // contains any FAQ length without affecting this column's height at all.
-  const [qaColRef, qaColHeightPx] = useMeasuredHeight(isDesktop);
+  const [qaColRef] = useMeasuredHeight(isDesktop);
 
   // PRIMARY — the tools an advisor reaches for every day.
   const ADVISORY_WORKSPACE: QuickActionTile[] = [
@@ -371,7 +371,8 @@ function LookupIntroPageContent({
    * 2026-09, explicit request — this used to expand an inline "Quick
    * Guide" blurb + separate CTA button below the tile group instead of
    * navigating immediately; that accordion step is gone). */
-  const renderTile = (mod: QuickActionTile, compact: boolean) => {
+  /** `big`: Workspace Tools on desktop — taller tile, larger icon and text, content centred. */
+  const renderTile = (mod: QuickActionTile, compact: boolean, big = false) => {
     const comingSoon = !!mod.comingSoon;
     return (
       <button
@@ -394,7 +395,7 @@ function LookupIntroPageContent({
         // truncating to one, top-aligning the icon with the title's own
         // line reads better than centering it against a now-variable-height
         // text block.
-        className={`group relative flex items-start gap-3 text-left rounded-xl border transition-all duration-200 min-w-0 ${
+        className={`group relative flex ${big ? "items-start 2xl:flex-col 2xl:items-start 2xl:justify-center 2xl:gap-3" : "items-center"} gap-3 text-left rounded-xl border transition-all duration-200 min-w-0 ${
           comingSoon ? "cursor-not-allowed opacity-55" : "cursor-pointer hover:-translate-y-0.5"
         } ${
           // The single Workspace Tools grid (Advisory Workspace + the
@@ -415,7 +416,7 @@ function LookupIntroPageContent({
           // needs the heavier look this originally shipped with (e.g. a
           // single-row, few-tiles case) — not used by the current render
           // path.
-          compact ? "p-[clamp(8px,1.1vh,12px)]" : "p-[clamp(14px,1.8vh,20px)]"
+          big ? "p-[clamp(8px,1.1vh,12px)] 2xl:px-5 2xl:py-4" : compact ? "p-[clamp(8px,1.1vh,12px)]" : "p-[clamp(14px,1.8vh,20px)]"
         } ${
           comingSoon
             ? theme === "dark"
@@ -433,7 +434,7 @@ function LookupIntroPageContent({
             over the real content. */}
         <div
           className={`rounded-lg border flex items-center justify-center shrink-0 transition-transform duration-200 ${comingSoon ? "" : "group-hover:scale-105"} ${
-            compact ? "w-8 h-8" : "w-10 h-10"
+            big ? "w-8 h-8 2xl:w-12 2xl:h-12 2xl:[&>svg]:w-6 2xl:[&>svg]:h-6" : compact ? "w-8 h-8" : "w-10 h-10"
           }`}
           style={
             comingSoon
@@ -451,9 +452,9 @@ function LookupIntroPageContent({
             mod.icon
           )}
         </div>
-        <div className="min-w-0 flex-1">
+        <div className={`min-w-0 flex-1 ${big ? "2xl:flex-none 2xl:w-full" : ""}`}>
           <h3
-            className={`font-black uppercase tracking-wide truncate ${compact ? "text-[12px]" : "text-[13px]"} ${
+            className={`font-black uppercase tracking-wide truncate max-w-full ${big ? "text-[12px] 2xl:text-[14px]" : compact ? "text-[12px]" : "text-[13px]"} ${
               theme === "dark" ? "text-white" : "text-stone-900"
             }`}
           >
@@ -464,7 +465,7 @@ function LookupIntroPageContent({
               short enough to just wrap onto a second line (see this tile's
               own bumped padding above, which gives that second line
               room). */}
-          <p className={`font-semibold leading-snug mt-0.5 ${compact ? "text-[11px]" : "text-[12px]"} ${theme === "dark" ? "text-white/50" : "text-stone-500"}`}>
+          <p className={`font-semibold leading-snug mt-0.5 ${big ? "text-[11px] 2xl:text-[12.5px] 2xl:mt-1" : compact ? "text-[11px]" : "text-[12px]"} ${theme === "dark" ? "text-white/50" : "text-stone-500"}`}>
             {comingSoon ? "A new tool is on the way" : mod.tag}
           </p>
         </div>
@@ -548,10 +549,12 @@ function LookupIntroPageContent({
                 column on a phone-width viewport, 2 on a narrow tablet, 4
                 side by side from lg up. */}
             {visibleAdvisory.length > 0 && (
-              <div className="shrink-0">
+              // Takes a share of any spare height on tall screens (grow, capped)
+              // so the tool tiles get bigger instead of one card ballooning.
+              <div className="shrink-0 lg:grow-[2] lg:max-h-[240px] lg:min-h-0 flex flex-col">
                 <SectionLabel icon={<Briefcase className="w-4 h-4" />} text="Workspace Tools" hex={lightSafe("#0EA5E9", theme)} size="lg" />
-                <div className="grid grid-cols-1 xs:grid-cols-2 lg:grid-cols-4 gap-[clamp(8px,1.2vh,12px)]">
-                  {visibleAdvisory.map((mod) => renderTile(mod, true))}
+                <div className="grid grid-cols-1 xs:grid-cols-2 lg:grid-cols-4 gap-[clamp(8px,1.2vh,12px)] lg:flex-1 lg:min-h-0">
+                  {visibleAdvisory.map((mod) => renderTile(mod, true, true))}
                 </div>
               </div>
             )}
@@ -571,7 +574,7 @@ function LookupIntroPageContent({
                 technique `announcementHeightPx` already uses for the
                 Updates card). Below `lg` the measurement resets to null and
                 everything renders at natural height, stacked. */}
-            <div className="grid grid-cols-1 lg:grid-cols-[320px_minmax(0,1fr)] gap-[clamp(10px,1.8vh,24px)] lg:flex-1 lg:min-h-0">
+            <div className="grid grid-cols-1 lg:grid-cols-[320px_minmax(0,1fr)] 2xl:grid-cols-[minmax(320px,2fr)_minmax(0,3fr)] gap-[clamp(10px,1.8vh,24px)] lg:grow lg:min-h-0">
               {/* LEFT — Did You Know. Fixed to `qaColHeightPx` (see above) —
                   a genuine, definite pixel height, so its own `h-full` +
                   internal `flex-1 min-h-0 overflow-y-auto` body (see
@@ -582,7 +585,7 @@ function LookupIntroPageContent({
                   fixes). The card's overall height still fills the space
                   next to QA Performance + Announcement Counter + the tiles
                   below them, right down to their shared bottom line. */}
-              <div className="min-w-0" style={isDesktop && qaColHeightPx ? { height: qaColHeightPx } : undefined}>
+              <div className="min-w-0 lg:h-0 lg:min-h-full">
                 <DidYouKnowCard theme={theme} />
               </div>
               {/* RIGHT — QA Performance, Announcement Counter, then the 4
@@ -600,7 +603,7 @@ function LookupIntroPageContent({
                   share this same column — no separate width matching
                   needed. */}
               <div ref={qaColRef} className="min-w-0 flex flex-col gap-[clamp(10px,1.8vh,24px)]">
-                <div className="shrink-0 lg:flex-1 lg:flex lg:flex-col lg:[&>*]:flex-1">
+                <div className="shrink-0">
                   <QaPerformancePeek
                     theme={theme}
                     userEmail={currentUser?.email || ""}
@@ -612,7 +615,7 @@ function LookupIntroPageContent({
                 </div>
                 {/* An odd last tile spans both columns so the 2-column
                     grid never leaves an empty cell. */}
-                <div className="shrink-0 grid grid-cols-2 gap-[clamp(6px,1vh,10px)] [&>*:last-child:nth-child(odd)]:col-span-2">
+                <div className="shrink-0 lg:grow lg:max-h-[300px] grid grid-cols-2 gap-[clamp(6px,1vh,10px)] [&>*:last-child:nth-child(odd)]:col-span-2">
                   {visibleQuality.map((mod) => renderTile(mod, true))}
                 </div>
               </div>

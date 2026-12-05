@@ -445,7 +445,6 @@ export function QaPerformancePeek({ theme, userEmail, onOpenQaDashboard }: QaPer
           tier badge, trend, last-month line); the 2x2 grid trades the old
           stacked Lead/Payments layout's larger type for a denser grid now
           that Chat QA and Call QA are shown alongside them. */}
-      <div className="flex-1 flex flex-col justify-center">
       <div className="flex items-stretch gap-5 sm:gap-6">
         <div className="min-w-0 flex-1 flex flex-col items-start text-left justify-center">
           <div className={`text-[11px] font-bold uppercase tracking-wide mb-1 ${theme === "dark" ? "text-stone-500" : "text-stone-500"}`}>
@@ -540,7 +539,6 @@ export function QaPerformancePeek({ theme, userEmail, onOpenQaDashboard }: QaPer
             );
           })}
         </div>
-      </div>
       </div>
 
       {/* Always visible — real last-processed time (processRawDump's actual
