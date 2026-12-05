@@ -330,8 +330,9 @@ function loadHtml2Canvas(): Promise<void> {
 //
 // Fix: (a) make sure the main page has every export font loaded, then
 // (b) before html2canvas measures, wait until text in the hidden copy
-// measures EXACTLY the same width as on the main page, i.e. the copy really
-// is using the same font. If that doesn't happen within a few seconds the
+// measures EXACTLY the same width as on the main page (measured with a
+// canvas, so page zoom can't skew it), i.e. the copy really is using the
+// same font. If that doesn't happen within a few seconds the
 // export is refused with a "try again" message instead of a broken image.
 // ---------------------------------------------------------------------------
 const EXPORT_FONT_TIMEOUT_MS = 8000;
@@ -354,15 +355,18 @@ function collectFontSpecs(root: HTMLElement): FontSpecs {
   return { specs: Array.from(specs), sample };
 }
 
+// Measures with a 2D canvas created in the given document, so it uses that
+// document's loaded fonts — the same way html2canvas paints text. Canvas
+// widths are NOT affected by CSS `zoom` on <html> (the app's auto-zoom,
+// src/utils/autoZoom.ts) or any other page layout, so the main page and the
+// hidden copy are compared on equal terms. (An earlier version measured a
+// <span>'s on-screen box; under the app's 0.8 zoom the hidden copy reported a
+// different box size even with the right font, so every export was refused.)
 function measureText(doc: Document, spec: string, text: string): number {
-  const span = doc.createElement("span");
-  span.textContent = text;
-  span.style.cssText = "position:absolute;left:-99999px;top:0;visibility:hidden;white-space:pre;letter-spacing:normal;";
-  span.style.font = spec;
-  doc.body.appendChild(span);
-  const width = span.getBoundingClientRect().width;
-  span.remove();
-  return width;
+  const ctx = doc.createElement("canvas").getContext("2d");
+  if (!ctx) return 0;
+  ctx.font = spec;
+  return ctx.measureText(text).width;
 }
 
 function delay(ms: number) {
@@ -883,6 +887,14 @@ export function CoverageProjectionStudioPage({ theme }: CoverageProjectionStudio
         // Positions are measured in html2canvas's hidden copy of the page —
         // wait until that copy has the same fonts, or the spacing breaks.
         onclone: async (cloneDoc: Document) => {
+          // html2canvas doesn't understand CSS `zoom`: it places each word
+          // at its zoomed position but paints it at the unzoomed font size,
+          // so under the app's auto-zoom (src/utils/autoZoom.ts, 0.8 on a
+          // laptop) words overlapped. Lay out the hidden copy at zoom 1 —
+          // the card has a fixed design width, so the image is the same on
+          // every screen.
+          cloneDoc.documentElement.style.setProperty("zoom", "1");
+          cloneDoc.documentElement.style.setProperty("--app-zoom", "1");
           if (!(await waitForCloneFontsToMatch(cloneDoc, fontSpecs))) throw new ExportFontsNotReadyError();
         },
       });
