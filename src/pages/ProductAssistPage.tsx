@@ -777,7 +777,9 @@ export function ProductAssistPage({ theme, currentUser }: ProductAssistPageProps
             own once it's taller than the viewport. */}
         <div
           className="min-w-0 flex flex-col min-h-0 lg:h-full rounded-2xl overflow-hidden"
-          style={{ backgroundColor: dark ? "#020D18" : "var(--sidebar-bg)" }}
+          // Dark theme: the same navy as the lifted cards (2026-12 contrast
+          // pass) instead of #020D18, which read as a dark hole below the page.
+          style={{ backgroundColor: dark ? "#0E2235" : "var(--sidebar-bg)" }}
         >
           <div className="shrink-0 p-3">
             <ClippedButton
