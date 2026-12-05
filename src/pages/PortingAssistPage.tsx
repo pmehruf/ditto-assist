@@ -69,7 +69,7 @@ const RELATION_SUGGESTIONS = ["Self", "Spouse", "Son", "Daughter", "Father", "Mo
 interface PedRow {
   id: string;
   name: string;
-  /** "" = not chosen, "join" = from inception / joining, "new" = disclosing at porting, else a policy year. */
+  /** "" = not chosen, "join" = from inception / joining, "mid" = during the policy (year not chosen yet), "new" = disclosing at porting, else a policy year. */
   declared: string;
   overrideOn: boolean;
   overrideYears: string;
@@ -298,7 +298,7 @@ export function PortingAssistPage({ theme }: PortingAssistPageProps) {
       peds: (m.hasPed === "yes" ? m.peds : []).map((p) => ({
         id: p.id,
         name: p.name,
-        declaredInPolicyYear: p.declared === "new" ? null : p.declared === "join" ? joinYear : toNum(p.declared),
+        declaredInPolicyYear: p.declared === "new" ? null : p.declared === "join" ? joinYear : p.declared === "mid" ? NaN : toNum(p.declared),
         override: null,
       })),
     };
@@ -331,6 +331,7 @@ export function PortingAssistPage({ theme }: PortingAssistPageProps) {
       const own: string[] = [];
       if (m.coveredSince === "other" && !m.coveredSinceYear) own.push("Choose the year this person was added to the policy.");
       if (m.hasPed === "yes" && m.peds.some((p) => p.declared === "")) own.push("Choose when each PED was declared.");
+      if (m.hasPed === "yes" && m.peds.some((p) => p.declared === "mid")) own.push("Choose the policy year for each PED declared during the policy.");
       if (py) own.push(...validatePortingInput(buildInput(m)).filter((e) => !e.includes("choose the policy year it was declared")));
       // Cover problems are the same for every member: list them once, without a name.
       for (const e of new Set(own.map(friendlyCoverError))) problems.push(sharedProblem(e) ? e : who + e);
@@ -449,7 +450,7 @@ export function PortingAssistPage({ theme }: PortingAssistPageProps) {
 
   const wpIsDefault =
     initialDays === String(DEFAULT_INITIAL_WAITING_DAYS) && specificYears === String(DEFAULT_SPECIFIC_ILLNESS_WAITING_YEARS) && pedYears === String(DEFAULT_PED_WAITING_YEARS);
-  const wpSummary = `${wpIsDefault ? "defaults: " : ""}${initialDays || "–"} days · ${specificYears || "–"} yrs specific · ${pedYears || "–"} yrs PED`;
+  const wpNote = `${initialDays || "–"} days initial · ${specificYears || "–"} years specific illness · ${pedYears || "–"} years PED`;
 
   // ─── Member panel ─────────────────────────────────────────────────────────
   const memberPanel = (m: MemberForm, idx: number) => {
@@ -457,18 +458,45 @@ export function PortingAssistPage({ theme }: PortingAssistPageProps) {
     const joinIsValid = Number.isInteger(joinYear) && joinYear >= 1;
     const joinLabel = m.coveredSince === "other" && joinIsValid ? yearLabel(joinYear) : undefined;
     const setPeds = (fn: (rows: PedRow[]) => PedRow[]) => updateMember(m.id, (cur) => ({ peds: fn(cur.peds) }));
+    // Step 1: when, in broad terms. Step 2 (only for "During the policy"): which policy year.
     const pedDeclaredOptions: CustomSelectOption[] = [
       { value: "", label: "-- When declared --" },
       { value: "join", label: m.coveredSince === "inception" ? "At inception" : `When added${joinLabel ? ` (${joinLabel})` : ""}` },
-      ...(py && joinIsValid ? py.commencedYears.filter((y) => y.policyYear > joinYear).map((y) => ({ value: String(y.policyYear), label: `Mid-policy, ${y.label}` })) : []),
+      { value: "mid", label: "During the policy (choose year)" },
       { value: "new", label: "Disclosing now, at porting" },
     ];
+    const midYears = py && joinIsValid ? py.commencedYears.filter((y) => y.policyYear > joinYear) : [];
+    const pedYearOptions: CustomSelectOption[] = [
+      { value: "mid", label: !py ? "Enter start date first" : midYears.length ? "-- Policy year --" : "No later policy year yet" },
+      ...midYears.map((y) => ({ value: String(y.policyYear), label: `${y.label} (from ${formatDate(y.start)})` })),
+    ];
+    const pedMode = (d: string) => (d === "" || d === "join" || d === "new" ? d : "mid");
     const prev = idx > 0 ? members[idx - 1] : null;
 
     return (
       <div className="space-y-5">
         <div>
-        <GroupLabel dark={dark}>Member details</GroupLabel>
+        <div className="flex flex-wrap items-center gap-x-5 gap-y-2 mb-3">
+          <GroupLabel dark={dark} className="!mb-0">Member details</GroupLabel>
+          {prev ? (
+            <label className={checkLabelCls}>
+              <input
+                type="checkbox"
+                checked={m.sameAsPrevious}
+                onChange={(e) => {
+                  const on = e.target.checked;
+                  updateMember(m.id, (cur) => (on ? { ...copyMemberDetails(prev, cur), sameAsPrevious: true } : { sameAsPrevious: false }));
+                }}
+              />
+              Same details as {memberLabel(prev, idx - 1)}
+            </label>
+          ) : null}
+          {members.length > 1 && (
+            <button type="button" className={`${linkBtnCls} ml-auto !text-red-600 dark:!text-red-300`} onClick={() => removeMember(m.id)}>
+              <Trash2 className="w-3.5 h-3.5" /> Remove member
+            </button>
+          )}
+        </div>
         {/* Same three-column grid as the Plans row above, so both cards line up. */}
         <div className="grid grid-cols-1 md:grid-cols-3 gap-x-5 gap-y-4 items-start">
           <Field dark={dark} label="Relationship">
@@ -516,28 +544,8 @@ export function PortingAssistPage({ theme }: PortingAssistPageProps) {
               </div>
             )}
           </Field>
-          <div className="flex flex-col items-start gap-2 md:pt-[26px] empty:hidden">
-            {prev ? (
-              <label className={checkLabelCls}>
-                <input
-                  type="checkbox"
-                  checked={m.sameAsPrevious}
-                  onChange={(e) => {
-                    const on = e.target.checked;
-                    updateMember(m.id, (cur) => (on ? { ...copyMemberDetails(prev, cur), sameAsPrevious: true } : { sameAsPrevious: false }));
-                  }}
-                />
-                Same details as {memberLabel(prev, idx - 1)}
-              </label>
-            ) : null}
-            {members.length > 1 && (
-              <button type="button" className={`${linkBtnCls} !text-red-600 dark:!text-red-300`} onClick={() => removeMember(m.id)}>
-                <Trash2 className="w-3.5 h-3.5" /> Remove member
-              </button>
-            )}
-          </div>
         </div>
-        {m.sameAsPrevious && prev && <p className={`text-[11.5px] mt-2 ${textMuted}`}>Copied from {memberLabel(prev, idx - 1)}. You can still change any field.</p>}
+        {m.sameAsPrevious && prev && <p className={`text-[11.5px] mt-3 ${textMuted}`}>Copied from {memberLabel(prev, idx - 1)}. You can still change any field.</p>}
         </div>
 
         <SubPanel
@@ -558,7 +566,7 @@ export function PortingAssistPage({ theme }: PortingAssistPageProps) {
           {m.hasPed === "yes" ? (
             <>
               {m.peds.map((p) => (
-                <div key={p.id} className="grid grid-cols-[minmax(0,1fr)_auto] md:grid-cols-3 gap-x-5 gap-y-2 items-center [&>*:first-child]:col-span-2 md:[&>*:first-child]:col-span-1">
+                <div key={p.id} className="grid grid-cols-1 md:grid-cols-3 gap-x-5 gap-y-2 items-center">
                   <input
                     className={inputCls}
                     value={p.name}
@@ -566,15 +574,27 @@ export function PortingAssistPage({ theme }: PortingAssistPageProps) {
                     aria-label="Condition"
                     onChange={(e) => setPeds((rows) => rows.map((r) => (r.id === p.id ? { ...r, name: e.target.value } : r)))}
                   />
-                  <CustomSelect value={p.declared} onChange={(v) => setPeds((rows) => rows.map((r) => (r.id === p.id ? { ...r, declared: v } : r)))} options={pedDeclaredOptions} theme={theme} />
-                  <button
-                    type="button"
-                    className={`${iconBtnCls} justify-self-end md:justify-self-start`}
-                    title="Remove PED"
-                    onClick={() => setPeds((rows) => (rows.length > 1 ? rows.filter((r) => r.id !== p.id) : [newPed()]))}
-                  >
-                    <Trash2 className="w-4 h-4" />
-                  </button>
+                  <CustomSelect
+                    value={pedMode(p.declared)}
+                    onChange={(v) => setPeds((rows) => rows.map((r) => (r.id === p.id ? { ...r, declared: v === "mid" && pedMode(r.declared) === "mid" ? r.declared : v } : r)))}
+                    options={pedDeclaredOptions}
+                    theme={theme}
+                  />
+                  <div className="flex items-center gap-2 min-w-0">
+                    {pedMode(p.declared) === "mid" && (
+                      <div className="flex-1 min-w-0">
+                        <CustomSelect value={p.declared} onChange={(v) => setPeds((rows) => rows.map((r) => (r.id === p.id ? { ...r, declared: v } : r)))} options={pedYearOptions} theme={theme} />
+                      </div>
+                    )}
+                    <button
+                      type="button"
+                      className={`${iconBtnCls} shrink-0 ${pedMode(p.declared) === "mid" ? "" : "ml-auto md:ml-0"}`}
+                      title="Remove PED"
+                      onClick={() => setPeds((rows) => (rows.length > 1 ? rows.filter((r) => r.id !== p.id) : [newPed()]))}
+                    >
+                      <Trash2 className="w-4 h-4" />
+                    </button>
+                  </div>
                 </div>
               ))}
               <button type="button" className={linkBtnCls} onClick={() => setPeds((rows) => [...rows, newPed()])}>
@@ -740,6 +760,10 @@ export function PortingAssistPage({ theme }: PortingAssistPageProps) {
                 )}
                 </SubPanel>
               </div>
+              <p className={`mt-3 text-[11.5px] ${textMuted}`}>
+                Note: waiting periods used are {wpNote}
+                {wpIsDefault ? " (standard defaults)." : " (customised for this case)."}
+              </p>
             </div>
           </div>
 
@@ -759,10 +783,8 @@ export function PortingAssistPage({ theme }: PortingAssistPageProps) {
                 )}
               </p>
               <button type="button" className={`${linkBtnCls} ml-auto text-right`} onClick={() => setWpOpen((o) => !o)} aria-expanded={wpOpen}>
-                <span>
-                  Customise waiting periods <span className={`font-semibold ${textMuted}`}>({wpSummary})</span>
-                </span>
                 <Pencil className="w-3.5 h-3.5 shrink-0" />
+                <span>Customise waiting periods</span>
               </button>
             </div>
           {wpOpen && (
