@@ -17,7 +17,7 @@
 // change the calculation.
 
 import { useEffect, useRef, useState, type ReactNode } from "react";
-import { Plus, Trash2, Copy, Check, AlertTriangle, ChevronDown, Settings2, Pencil, EyeOff, Eye, Download, X, User } from "lucide-react";
+import { Plus, Trash2, Copy, Check, AlertTriangle, Settings2, Pencil, EyeOff, Eye, Download, X, User } from "lucide-react";
 import { CustomSelect, type CustomSelectOption } from "../components/CustomSelect";
 import { DateInputDMY } from "../components/DateInputDMY";
 import { PrimaryCtaButton } from "../components/PrimaryCtaButton";
