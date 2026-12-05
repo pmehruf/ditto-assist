@@ -534,7 +534,7 @@ function LookupIntroPageContent({
             below) — so the two columns' bottoms land on exactly the same
             line, it's just that "the left column's height" now means its
             true natural content height, not an inflated stretched one. */}
-        <div className="grid grid-cols-1 lg:grid-cols-[minmax(0,2.3fr)_minmax(0,1fr)] lg:items-start gap-[clamp(10px,1.8vh,24px)] flex-1 min-h-0">
+        <div className="grid grid-cols-1 lg:grid-cols-[minmax(0,2.3fr)_minmax(0,1fr)] lg:items-stretch gap-[clamp(10px,1.8vh,24px)] flex-1 min-h-0">
           {/* LEFT — 2/3: Workspace Tools, QA Performance, Did you know. */}
           <div ref={leftColRef} className="min-w-0 flex flex-col gap-[clamp(10px,1.8vh,24px)] min-h-0">
             {/* WORKSPACE TOOLS — row 1 only: the primary Advisory Workspace
@@ -571,7 +571,7 @@ function LookupIntroPageContent({
                 technique `announcementHeightPx` already uses for the
                 Updates card). Below `lg` the measurement resets to null and
                 everything renders at natural height, stacked. */}
-            <div className="grid grid-cols-1 lg:grid-cols-[320px_minmax(0,1fr)] gap-[clamp(10px,1.8vh,24px)]">
+            <div className="grid grid-cols-1 lg:grid-cols-[320px_minmax(0,1fr)] gap-[clamp(10px,1.8vh,24px)] lg:flex-1 lg:min-h-0">
               {/* LEFT — Did You Know. Fixed to `qaColHeightPx` (see above) —
                   a genuine, definite pixel height, so its own `h-full` +
                   internal `flex-1 min-h-0 overflow-y-auto` body (see
@@ -600,7 +600,7 @@ function LookupIntroPageContent({
                   share this same column — no separate width matching
                   needed. */}
               <div ref={qaColRef} className="min-w-0 flex flex-col gap-[clamp(10px,1.8vh,24px)]">
-                <div className="shrink-0">
+                <div className="shrink-0 lg:flex-1 lg:flex lg:flex-col lg:[&>*]:flex-1">
                   <QaPerformancePeek
                     theme={theme}
                     userEmail={currentUser?.email || ""}

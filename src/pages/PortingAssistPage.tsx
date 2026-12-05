@@ -117,7 +117,30 @@ const copyMemberDetails = (from: MemberForm, to: MemberForm): MemberForm => ({
   hasPed: from.hasPed,
   peds: from.peds.map((p) => ({ ...p, id: newId() })),
 });
-const memberLabel = (m: MemberForm, i: number) => m.name.trim() || `Member ${i + 1}`;
+/** Self, Spouse, Father and Mother can appear once; Son and Daughter can repeat. */
+const UNIQUE_RELATIONS = ["self", "spouse", "father", "mother"];
+const REPEATABLE_RELATIONS = ["son", "daughter"];
+/** "Son 2" -> "son", so a typed number doesn't hide a repeat. */
+const relationBase = (name: string) => name.trim().replace(/\s+\d+$/, "").toLowerCase();
+const titleCase = (w: string) => w.charAt(0).toUpperCase() + w.slice(1);
+/** Display name for member i. Repeated Son/Daughter rows are numbered "Son 1", "Son 2" in form order. */
+const memberLabel = (members: MemberForm[], i: number) => {
+  const m = members[i];
+  const base = relationBase(m.name);
+  if (REPEATABLE_RELATIONS.includes(base)) {
+    const same = members.filter((x) => relationBase(x.name) === base);
+    if (same.length > 1) return `${titleCase(base)} ${same.indexOf(m) + 1}`;
+    return titleCase(base);
+  }
+  return m.name.trim() || `Member ${i + 1}`;
+};
+/** True when another member already uses this once-only relationship. */
+const relationTaken = (members: MemberForm[], selfId: string | number, relation: string) => {
+  const base = relationBase(relation);
+  return UNIQUE_RELATIONS.includes(base) && members.some((x) => x.id !== selfId && relationBase(x.name) === base);
+};
+/** Same plan name on both sides (case and spacing ignored). */
+const samePlan = (a: string, b: string) => !!a.trim() && a.trim().replace(/\s+/g, " ").toLowerCase() === b.trim().replace(/\s+/g, " ").toLowerCase();
 
 const COLOURS = { existing: "#2563eb", bonus: "#0d9488", enhanced: "#e89d24" };
 /** Thin slate wash over the sum-insured bar so the colours read matte rather than glossy. */
@@ -258,13 +281,19 @@ export function PortingAssistPage({ theme }: PortingAssistPageProps) {
   const pyRaw = startDate ? getPolicyYearInfo(startDate, today) : null;
   const py: PolicyYearInfo | null = pyRaw && typeof pyRaw === "object" ? pyRaw : null;
 
-  const planChoices = (list: ListType): CustomSelectOption[] => [
+  const planChoices = (list: ListType, exclude = ""): CustomSelectOption[] => [
     { value: "", label: "-- Select plan --" },
-    ...planOptions.filter((o) => o.listType === list && o.active).map((o) => ({ value: o.name, label: o.name })),
+    ...planOptions
+      .filter((o) => o.listType === list && o.active && !samePlan(o.name, exclude))
+      .map((o) => ({ value: o.name, label: o.name })),
     { value: CUSTOM, label: "Other (type name)" },
   ];
   const currentPlanName = currentPlan === CUSTOM ? currentPlanCustom.trim() : currentPlan;
   const portingPlanName = portingPlan === CUSTOM ? portingPlanCustom.trim() : portingPlan;
+  // Picking the porting plan as the current plan clears it: the same plan can't be the porting target.
+  useEffect(() => {
+    if (portingPlan && portingPlan !== CUSTOM && samePlan(portingPlan, currentPlanName)) setPortingPlan("");
+  }, [currentPlanName, portingPlan]);
 
   const joinYearOf = (m: MemberForm) => (m.coveredSince === "inception" ? 1 : toNum(m.coveredSinceYear));
   const history = siChanged;
@@ -322,8 +351,11 @@ export function PortingAssistPage({ theme }: PortingAssistPageProps) {
     else if (pyRaw === "invalid") problems.push("The policy start date is not a valid date.");
     else if (pyRaw === "future") problems.push("The policy start date can't be in the future.");
     const many = members.length > 1;
+    const dupes = new Set(members.filter((m) => relationTaken(members, m.id, m.name)).map((m) => titleCase(relationBase(m.name))));
+    for (const d of dupes) problems.push(`${d} can be added only once. Change the relationship of the extra member.`);
+    if (samePlan(currentPlanName, portingPlanName)) problems.push("The porting plan can't be the same as the current plan.");
     members.forEach((m, i) => {
-      const who = many ? `${memberLabel(m, i)}: ` : "";
+      const who = many ? `${memberLabel(members, i)}: ` : "";
       const own: string[] = [];
       if (m.coveredSince === "other" && !m.coveredSinceYear) own.push("Choose the year this person was added to the policy.");
       if (m.hasPed === "yes" && m.peds.some((p) => p.declared === "")) own.push("Choose when each PED was declared.");
@@ -341,7 +373,7 @@ export function PortingAssistPage({ theme }: PortingAssistPageProps) {
     setOutcomes(
       members.map((m, i) => ({
         id: m.id,
-        label: memberLabel(m, i),
+        label: memberLabel(members, i),
         result: calculatePorting(buildInput(m)),
         coveredNote: m.coveredSince === "inception" ? "covered since inception" : `covered since ${yearName(joinYearOf(m))}`,
       })),
@@ -482,7 +514,7 @@ export function PortingAssistPage({ theme }: PortingAssistPageProps) {
                   updateMember(m.id, (cur) => (on ? { ...copyMemberDetails(prev, cur), sameAsPrevious: true } : { sameAsPrevious: false }));
                 }}
               />
-              Same details as {memberLabel(prev, idx - 1)}
+              Same details as {memberLabel(members, idx - 1)}
             </label>
           ) : null}
           {members.length > 1 && (
@@ -497,15 +529,22 @@ export function PortingAssistPage({ theme }: PortingAssistPageProps) {
             <input className={inputCls} value={m.name} onChange={(e) => updateMember(m.id, { name: e.target.value })} placeholder={idx === 0 ? "e.g., Self" : "e.g., Spouse"} />
             <div className="flex flex-wrap gap-1 mt-1.5">
               {RELATION_SUGGESTIONS.map((r) => {
-                const on = m.name.trim().toLowerCase() === r.toLowerCase();
+                const on = relationBase(m.name) === r.toLowerCase();
+                const taken = !on && relationTaken(members, m.id, r);
                 return (
                   <button
                     key={r}
                     type="button"
                     onClick={() => updateMember(m.id, { name: r })}
                     aria-pressed={on}
-                    className={`px-2 py-0.5 rounded-full border text-[11px] font-semibold cursor-pointer transition-colors ${
-                      on
+                    disabled={taken}
+                    title={taken ? `${r} is already added` : undefined}
+                    className={`px-2 py-0.5 rounded-full border text-[11px] font-semibold transition-colors ${
+                      taken
+                        ? dark
+                          ? "border-white/[0.06] text-stone-600 cursor-not-allowed line-through"
+                          : "border-stone-200 text-stone-400 cursor-not-allowed line-through"
+                        : on
                         ? dark
                           ? "bg-[#00D3F3]/15 border-[#00D3F3]/40 text-[#7fe9fa]"
                           : "bg-[#1d4ed8] border-[#1d4ed8] text-[#ffffff]"
@@ -519,6 +558,9 @@ export function PortingAssistPage({ theme }: PortingAssistPageProps) {
                 );
               })}
             </div>
+            {relationTaken(members, m.id, m.name) && (
+              <p className="text-[11.5px] mt-1.5 text-red-600 dark:text-red-300">{titleCase(relationBase(m.name))} can be added only once.</p>
+            )}
           </Field>
           <Field dark={dark} label="Member since">
             <div className="flex flex-wrap items-center gap-2">
@@ -539,7 +581,7 @@ export function PortingAssistPage({ theme }: PortingAssistPageProps) {
             )}
           </Field>
         </div>
-        {m.sameAsPrevious && prev && <p className={`text-[11.5px] mt-3 ${textMuted}`}>Copied from {memberLabel(prev, idx - 1)}. You can still change any field.</p>}
+        {m.sameAsPrevious && prev && <p className={`text-[11.5px] mt-3 ${textMuted}`}>Copied from {memberLabel(members, idx - 1)}. You can still change any field.</p>}
         </div>
 
         <SubPanel
@@ -680,7 +722,7 @@ export function PortingAssistPage({ theme }: PortingAssistPageProps) {
                   )}
                 </Field>
                 <Field dark={dark} label="Porting plan">
-                  <CustomSelect value={portingPlan} onChange={setPortingPlan} options={planChoices("porting")} theme={theme} searchable />
+                  <CustomSelect value={portingPlan} onChange={setPortingPlan} options={planChoices("porting", currentPlan === CUSTOM ? currentPlanCustom : currentPlan)} theme={theme} searchable />
                   {portingPlan === CUSTOM && (
                     <input className={`${inputCls} mt-1.5`} value={portingPlanCustom} onChange={(e) => setPortingPlanCustom(e.target.value)} placeholder="Type the plan name" />
                   )}
@@ -823,7 +865,7 @@ export function PortingAssistPage({ theme }: PortingAssistPageProps) {
             {members.map((m, i) => (
               <button key={m.id} type="button" role="tab" aria-selected={i === activeIdx} className={tabCls(i === activeIdx)} onClick={() => setActiveId(m.id)}>
                 <User className="w-3.5 h-3.5" />
-                <span className="max-w-[160px] truncate">{memberLabel(m, i)}</span>
+                <span className="max-w-[160px] truncate">{memberLabel(members, i)}</span>
               </button>
             ))}
             <button type="button" className={`${tabCls(false)} ${dark ? "!text-blue-300" : "!text-blue-700"}`} onClick={addMember} id="portingAddMember">
@@ -875,7 +917,6 @@ export function PortingAssistPage({ theme }: PortingAssistPageProps) {
             cardCls={cardCls}
             textMain={textMain}
             textMuted={textMuted}
-            ghostBtnCls={ghostBtnCls}
             currentPlanName={currentPlanName}
             portingPlanName={portingPlanName}
             yearName={yearName}
@@ -1224,7 +1265,6 @@ function ResultView({
   cardCls,
   textMain,
   textMuted,
-  ghostBtnCls,
   currentPlanName,
   portingPlanName,
   yearName,
@@ -1237,7 +1277,6 @@ function ResultView({
   cardCls: string;
   textMain: string;
   textMuted: string;
-  ghostBtnCls: string;
   currentPlanName: string;
   portingPlanName: string;
   yearName: (y: number) => string;
@@ -1246,6 +1285,13 @@ function ResultView({
 }) {
   const [copied, setCopied] = useState(false);
   const many = outcomes.length > 1;
+  // The share actions are the main thing to do with a result, so they get filled/strong buttons.
+  const primaryBtnCls = `rounded-lg px-4 py-2.5 text-[14px] font-extrabold cursor-pointer inline-flex items-center gap-2 shadow-sm transition-colors ${
+    dark ? "bg-[#00D3F3] text-[#04202c] hover:bg-[#5ee4f8]" : "bg-[#1d4ed8] text-white hover:bg-[#1e40af]"
+  }`;
+  const secondaryBtnCls = `rounded-lg border-2 px-4 py-2 text-[14px] font-extrabold cursor-pointer inline-flex items-center gap-2 transition-colors ${
+    dark ? "border-[#00D3F3]/70 text-[#7fe9fa] hover:bg-[#00D3F3]/10" : "border-[#1d4ed8] text-[#1d4ed8] hover:bg-blue-50"
+  }`;
   /** Staff-only: with SI changes, which cover the bonus belongs to is an unconfirmed rule (it takes the newest cover's years here). */
   const bonusNote = (() => {
     const r = outcomes[0].result;
@@ -1292,7 +1338,7 @@ function ResultView({
       )}
 
       {/* Share: image on the left, explanation beside it on wide screens */}
-      <div className="space-y-3 xl:space-y-0 xl:grid xl:grid-cols-[auto_minmax(0,1fr)] xl:gap-5 xl:items-start">
+      <div className="space-y-3 xl:space-y-0 xl:grid xl:grid-cols-[auto_minmax(0,1fr)] xl:gap-5 xl:items-stretch">
         <PortingImage
           outcomes={outcomes}
           currentPlanName={currentPlanName}
@@ -1300,21 +1346,25 @@ function ResultView({
           portingRenewal={portingRenewal}
           holdingSince={holdingSince}
           yearName={yearName}
-          ghostBtnCls={ghostBtnCls}
+          primaryBtnCls={primaryBtnCls}
+          secondaryBtnCls={secondaryBtnCls}
           textMuted={textMuted}
         />
-        <div>
-          <p className={`text-[11px] font-bold mb-1 ${textMuted}`}>Customer explanation (draft wording – final text to be supplied)</p>
+        <div className="flex flex-col">
+          {/* Same height as the Copy image / Download row, so both columns start on one line. */}
+          <div className="flex flex-wrap items-center gap-x-3 gap-y-1 min-h-[42px] mb-2">
+            <button type="button" className={secondaryBtnCls} onClick={copyExplanation}>
+              {copied ? <Check className="w-4 h-4" /> : <Copy className="w-4 h-4" />}
+              {copied ? "Copied" : "Copy explanation"}
+            </button>
+            <span className={`text-[11px] font-semibold ${textMuted}`}>Customer explanation (draft wording – final text to be supplied)</span>
+          </div>
           <textarea
             readOnly
             value={explanation}
             rows={Math.min(28, explanation.split("\n").length + 1)}
-            className={`w-full rounded-lg border px-3 py-2 text-[12.5px] leading-relaxed xl:min-h-[560px] ${dark ? "bg-[#102236] border-[#1e3e5c] text-[#eff6ff]" : "bg-white border-stone-250 text-stone-850"}`}
+            className={`w-full rounded-lg border px-3 py-2 text-[12.5px] leading-relaxed xl:flex-1 xl:min-h-[560px] resize-none ${dark ? "bg-[#102236] border-[#1e3e5c] text-[#eff6ff]" : "bg-white border-stone-250 text-stone-850"}`}
           />
-          <button type="button" className={`${ghostBtnCls} mt-2`} onClick={copyExplanation}>
-            {copied ? <Check className="w-4 h-4" /> : <Copy className="w-4 h-4" />}
-            {copied ? "Copied" : "Copy explanation"}
-          </button>
         </div>
       </div>
     </section>
@@ -1352,7 +1402,8 @@ function PortingImage({
   portingRenewal,
   holdingSince,
   yearName,
-  ghostBtnCls,
+  primaryBtnCls,
+  secondaryBtnCls,
   textMuted,
 }: {
   outcomes: MemberOutcome[];
@@ -1361,7 +1412,8 @@ function PortingImage({
   portingRenewal: string;
   holdingSince: string;
   yearName: (y: number) => string;
-  ghostBtnCls: string;
+  primaryBtnCls: string;
+  secondaryBtnCls: string;
   textMuted: string;
 }) {
   const ref = useRef<HTMLDivElement>(null);
@@ -1649,12 +1701,12 @@ function PortingImage({
   };
 
   return (
-    <div className="space-y-2">
-      <div className="flex flex-wrap items-center gap-2">
-        <button type="button" className={ghostBtnCls} onClick={copyImage}>
+    <div>
+      <div className="flex flex-wrap items-center gap-2 min-h-[42px] mb-2">
+        <button type="button" className={primaryBtnCls} onClick={copyImage}>
           <Copy className="w-4 h-4" /> Copy image
         </button>
-        <button type="button" className={ghostBtnCls} onClick={download}>
+        <button type="button" className={secondaryBtnCls} onClick={download}>
           <Download className="w-4 h-4" /> Download
         </button>
         {status.text && <span className={`text-[12px] ${status.error ? "text-red-500" : textMuted}`}>{status.text}</span>}
