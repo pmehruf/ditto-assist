@@ -151,6 +151,8 @@ import { ruleMatchesCaller, levelAllows, type ActionType as AccessActionType } f
 import { evaluateAccess, getGroupFeatureLevels } from "./src/server/accessControl/evaluateAccess.js";
 import { countCatalogDependencies, blocksDeletion, needsConfirmation, describeDependencies } from "./src/server/accessControl/catalogDependencies.js";
 import { describeUserAccessChanges } from "./src/server/accessControl/describeUserAccessChanges.js";
+import { resolveDeploymentFeatures, deploymentFeaturesScript } from "./src/server/deploymentFeatures.js";
+import { PortingPlanNameTakenError, cleanPlanName, PORTING_PLAN_LIST_TYPES, type PortingPlanListType } from "./src/server/db/repositories/portingPlanOptionsRepository.js";
 
 dotenv.config();
 
@@ -250,6 +252,17 @@ app.use(express.json());
 app.use(cookieParser());
 app.use(attachUser);
 app.use("/assets", express.static(path.join(process.cwd(), "assets")));
+
+// Deployment-level feature switches (see src/server/deploymentFeatures.ts).
+// Decided once at startup from this Cloud Run service's own name, then
+// handed to the browser by a tiny script index.html loads before the app.
+// Porting Assist is on for the staging service only.
+const DEPLOYMENT_FEATURES = resolveDeploymentFeatures(process.env);
+console.log(`[Features] Porting Assist: ${DEPLOYMENT_FEATURES.portingAssist ? "ON" : "off"} (service: ${process.env.K_SERVICE || "local"})`);
+app.get("/deployment-features.js", (_req, res) => {
+  res.set("Cache-Control", "no-store");
+  res.type("application/javascript").send(deploymentFeaturesScript(DEPLOYMENT_FEATURES));
+});
 
 const PORT = Number(process.env.PORT) || 3000;
 // Lazy initialization of GoogleGenAI as suggested in Environment constraints
@@ -3169,6 +3182,94 @@ app.get("/api/ped-suggestions/categories", requireAuth, async (req, res) => {
 // hasAccess() (App.tsx), which short-circuits to true for Developer before the
 // hidden set is ever consulted.
 // ─────────────────────────────────────────────────────────────────────────
+// ── Porting Assist plan lists ────────────────────────────────────────────
+// Editable dropdown names for "Current Policy" and "Porting Plan". Names
+// only: nothing here feeds the calculation. These routes exist only where
+// Porting Assist is switched on (staging), so production never reads or
+// writes the table, even before its migration (0091) has been applied.
+const PORTING_PLAN_FALLBACK: Record<PortingPlanListType, string[]> = {
+  current: [],
+  porting: ["HDFC ERGO Optima Secure", "Care Supreme"],
+};
+const portingAssistRoutesOn = (res: any): boolean => {
+  if (DEPLOYMENT_FEATURES.portingAssist) return true;
+  res.status(404).json({ error: "Not found." });
+  return false;
+};
+const isMissingTableError = (err: any) => /porting_plan_options/.test(String(err?.message)) && /does not exist/.test(String(err?.message));
+
+app.get("/api/porting-assist/plan-options", requireAuth, async (req: any, res) => {
+  if (!portingAssistRoutesOn(res)) return;
+  if (!(await requireFeatureAccess(req, res, "porting_assist", "Viewer", "Viewing Porting Assist plan lists"))) return;
+  const { level } = await evaluateAccess(getDb(), req.user?.email, "porting_plan_config");
+  const canEdit = levelAllows(level, "Editor" as AccessActionType);
+  try {
+    const { portingPlanOptions } = createRepositories(getDb());
+    const rows = await portingPlanOptions.list(canEdit && req.query.all === "1");
+    return res.json({
+      storageReady: true,
+      canEdit,
+      options: rows.map((r) => ({ id: r.id, listType: r.listType, name: r.name, active: r.active })),
+    });
+  } catch (err: any) {
+    if (isMissingTableError(err)) {
+      // Migration 0091 not applied yet: built-in names, editing switched off.
+      const options = PORTING_PLAN_LIST_TYPES.flatMap((listType) =>
+        PORTING_PLAN_FALLBACK[listType].map((name, i) => ({ id: -(i + 1), listType, name, active: true })),
+      );
+      return res.json({ storageReady: false, canEdit: false, options });
+    }
+    console.error("Failed to list Porting Assist plan options:", err);
+    return res.status(500).json({ error: "Failed to load the plan lists." });
+  }
+});
+
+app.post("/api/porting-assist/plan-options", requireAuth, async (req: any, res) => {
+  if (!portingAssistRoutesOn(res)) return;
+  if (!(await requireFeatureAccess(req, res, "porting_plan_config", "Editor", "Adding a Porting Assist plan name"))) return;
+  const listType = req.body?.listType as PortingPlanListType;
+  const name = cleanPlanName(req.body?.name);
+  if (!PORTING_PLAN_LIST_TYPES.includes(listType)) return res.status(400).json({ error: "Choose which list the plan belongs to." });
+  if (!name) return res.status(400).json({ error: "Enter a plan name." });
+  try {
+    const { portingPlanOptions } = createRepositories(getDb());
+    const row = await portingPlanOptions.add(listType, name, req.user?.email || "unknown");
+    return res.json({ option: { id: row.id, listType: row.listType, name: row.name, active: row.active } });
+  } catch (err: any) {
+    if (err instanceof PortingPlanNameTakenError) return res.status(409).json({ error: err.message });
+    console.error("Failed to add Porting Assist plan option:", err);
+    return res.status(500).json({ error: "Failed to add the plan." });
+  }
+});
+
+app.patch("/api/porting-assist/plan-options/:id", requireAuth, async (req: any, res) => {
+  if (!portingAssistRoutesOn(res)) return;
+  if (!(await requireFeatureAccess(req, res, "porting_plan_config", "Editor", "Editing a Porting Assist plan name"))) return;
+  const id = Number(req.params.id);
+  if (!Number.isInteger(id) || id <= 0) return res.status(400).json({ error: "Unknown plan." });
+  const changes: { name?: string; active?: boolean } = {};
+  if (req.body?.name !== undefined) {
+    const name = cleanPlanName(req.body.name);
+    if (!name) return res.status(400).json({ error: "Enter a plan name." });
+    changes.name = name;
+  }
+  if (req.body?.active !== undefined) {
+    if (typeof req.body.active !== "boolean") return res.status(400).json({ error: "active must be true or false." });
+    changes.active = req.body.active;
+  }
+  if (!Object.keys(changes).length) return res.status(400).json({ error: "Nothing to change." });
+  try {
+    const { portingPlanOptions } = createRepositories(getDb());
+    const row = await portingPlanOptions.update(id, changes, req.user?.email || "unknown");
+    if (!row) return res.status(404).json({ error: "Unknown plan." });
+    return res.json({ option: { id: row.id, listType: row.listType, name: row.name, active: row.active } });
+  } catch (err: any) {
+    if (err instanceof PortingPlanNameTakenError) return res.status(409).json({ error: err.message });
+    console.error("Failed to update Porting Assist plan option:", err);
+    return res.status(500).json({ error: "Failed to update the plan." });
+  }
+});
+
 app.get("/api/page-visibility", requireAuth, async (req, res) => {
   try {
     const { pageVisibility } = createRepositories(getDb());

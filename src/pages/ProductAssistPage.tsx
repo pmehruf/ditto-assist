@@ -436,8 +436,14 @@ function splitReferences(text: string): { body: string; references: string | nul
  * short-lived context for the CURRENT request. Nothing is persisted server
  * side (see server.ts's POST /api/product-assist/ask).
  */
+/** Scope band background in dark theme (inverted from the navy used in light theme). */
+const BAND_LIGHT = "#B4BFCC";
+
 export function ProductAssistPage({ theme, currentUser }: ProductAssistPageProps) {
   const dark = theme === "dark";
+  // Scope band text colours: the band is navy in light theme and light in dark theme.
+  const bandMain = dark ? "text-[#020D18]" : "text-white";
+  const bandMuted = dark ? "text-[#33445a]" : "text-[#8CA0B3]";
   const { confirm } = useDialog();
 
   // Health/Term (2026-09) — undefined restriction means the caller (no
@@ -1017,9 +1023,11 @@ export function ProductAssistPage({ theme, currentUser }: ProductAssistPageProps
               guaranteed not to overflow at any zoom level or width, since
               the chip row always gets the band's full width to wrap within
               instead of whatever's left over next to the selector. */}
+          {/* The band inverts with the theme: navy in light theme, a light
+              blue-grey in dark theme, so it always stands apart from the card. */}
           <div
-            className="shrink-0 border-b border-white/[0.08] min-w-0"
-            style={{ backgroundColor: dark ? "#020D18" : "var(--sidebar-bg)" }}
+            className={`shrink-0 border-b min-w-0 ${dark ? "border-black/[0.08]" : "border-white/[0.08]"}`}
+            style={{ backgroundColor: dark ? BAND_LIGHT : "var(--sidebar-bg)" }}
           >
             {scopeLocked ? (
               <div className="flex items-center gap-2 px-4 py-2.5 text-[10.5px] font-semibold min-w-0">
@@ -1029,15 +1037,15 @@ export function ProductAssistPage({ theme, currentUser }: ProductAssistPageProps
                     labeling every conversation with it would be noise). */}
                 {domainRestriction === undefined && (
                   <>
-                    <span className="text-[#8CA0B3] truncate">{domain === "Health" ? "Health" : "Term"}</span>
+                    <span className={`${bandMuted} truncate`}>{domain === "Health" ? "Health" : "Term"}</span>
                     <span className="opacity-30 shrink-0">·</span>
                   </>
                 )}
-                <span className="text-white truncate">{lockedInsurerLabel}</span>
+                <span className={`${bandMain} truncate`}>{lockedInsurerLabel}</span>
                 {lockedPlanLabel && (
                   <>
                     <span className="opacity-30 shrink-0">·</span>
-                    <span className="text-[#8CA0B3] truncate">{lockedPlanLabel}</span>
+                    <span className={`${bandMuted} truncate`}>{lockedPlanLabel}</span>
                   </>
                 )}
               </div>
@@ -1050,14 +1058,18 @@ export function ProductAssistPage({ theme, currentUser }: ProductAssistPageProps
                     to make. Disappears once scope locks, same as the
                     insurer/plan controls below it. */}
                 {domainRestriction === undefined && (
-                  <div className="w-full sm:w-auto inline-flex items-center gap-1 rounded-lg bg-white/[0.06] p-1">
+                  <div className={`w-full sm:w-auto inline-flex items-center gap-1 rounded-lg p-1 ${dark ? "bg-[#020D18]/[0.07]" : "bg-white/[0.06]"}`}>
                     {(["Health", "Term"] as const).map(d => (
                       <button
                         key={d}
                         type="button"
                         onClick={() => switchDomain(d)}
                         className={`px-3 py-1.5 rounded-md text-[10.5px] font-bold uppercase tracking-wide transition-colors cursor-pointer ${
-                          domain === d ? "bg-[#01334F] text-[#AEDCF4]" : "text-[#8CA0B3] hover:text-white hover:bg-white/[0.06]"
+                          domain === d
+                            ? "bg-[#01334F] text-[#AEDCF4]"
+                            : dark
+                              ? "text-[#33445a] hover:text-[#020D18] hover:bg-black/[0.05]"
+                              : "text-[#8CA0B3] hover:text-white hover:bg-white/[0.06]"
                         }`}
                       >
                         {d} Insurance
@@ -1067,7 +1079,8 @@ export function ProductAssistPage({ theme, currentUser }: ProductAssistPageProps
                 )}
                 <div className="w-full sm:w-auto sm:min-w-[240px] sm:max-w-sm">
                   <CustomSelect
-                    theme={theme}
+                    // The band is light in dark theme, so the select uses its light styling there.
+                    theme={dark ? "light" : theme}
                     value={selectedCategoryValue}
                     onChange={v => { setSelectedCategoryValue(v); setSelectedPlanTags([]); }}
                     placeholder="Choose an insurer or General"
@@ -1078,7 +1091,11 @@ export function ProductAssistPage({ theme, currentUser }: ProductAssistPageProps
                     // that a long selected insurer name is never clipped,
                     // and never wider than its wrapper's cap, so it can't
                     // force horizontal overflow at any zoom level.
-                    triggerClassName="w-full flex items-center justify-between gap-2 text-xs font-bold pl-3 pr-8 py-2 rounded-lg border outline-none transition-colors relative cursor-pointer bg-white/[0.08] border-white/[0.16] text-white hover:bg-white/[0.12]"
+                    triggerClassName={`w-full flex items-center justify-between gap-2 text-xs font-bold pl-3 pr-8 py-2 rounded-lg border outline-none transition-colors relative cursor-pointer ${
+                      dark
+                        ? `bg-white/[0.35] border-black/[0.10] text-[#020D18] hover:bg-white/[0.5] ${selectedCategoryValue ? "" : "[&>span]:!text-[#5b6b80]"}`
+                        : "bg-white/[0.08] border-white/[0.16] text-white hover:bg-white/[0.12]"
+                    }`}
                   />
                 </div>
                 {selectedCategory && selectablePlanNames.length > 0 && (
@@ -1092,7 +1109,7 @@ export function ProductAssistPage({ theme, currentUser }: ProductAssistPageProps
                   // clarification itself when it genuinely can't tell (see
                   // productAssist.ts's SELECTED SCOPE / AMBIGUITY handling).
                   <div className="w-full min-w-0 flex flex-wrap items-center gap-1.5">
-                    <Tag className="w-3 h-3 shrink-0 text-[#8CA0B3]" />
+                    <Tag className={`w-3 h-3 shrink-0 ${bandMuted}`} />
                     {selectablePlanNames.map(plan => (
                       <button
                         key={plan}
@@ -1103,7 +1120,9 @@ export function ProductAssistPage({ theme, currentUser }: ProductAssistPageProps
                           // both themes, no dark/light branching, no blue.
                           selectedPlanTags.includes(plan)
                             ? "bg-[#01334F] border-[#01334F] text-[#AEDCF4]"
-                            : "bg-white/[0.07] border-white/[0.14] text-[#C4CDD8] hover:bg-white/[0.12]"
+                            : dark
+                              ? "bg-white/[0.35] border-black/[0.10] text-[#33445a] hover:bg-white/[0.5]"
+                              : "bg-white/[0.07] border-white/[0.14] text-[#C4CDD8] hover:bg-white/[0.12]"
                         }`}
                       >
                         {plan}

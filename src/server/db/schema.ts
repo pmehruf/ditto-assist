@@ -3146,3 +3146,32 @@ export type PlaybookSnapshotRow = typeof playbookSnapshots.$inferSelect;
 export type PlaybookCellRow = typeof playbookCells.$inferSelect;
 export type PlaybookPlanRow = typeof playbookPlans.$inferSelect;
 export type PlaybookFeatureRow = typeof playbookFeatures.$inferSelect;
+
+// ─────────────────────────────────────────────────────────────────────────
+// porting_plan_options — Porting Assist's manageable plan-name lists.
+//
+// Two lists: "current" (the customer's existing policy) and "porting" (the
+// destination plan). Names only: a row here is a dropdown label and nothing
+// more — it never implies that the plan's own rules are known or supported
+// by the calculator. Rows are hidden (active = false) rather than deleted.
+// ─────────────────────────────────────────────────────────────────────────
+export const portingPlanOptions = pgTable(
+  "porting_plan_options",
+  {
+    id: serial("id").primaryKey(),
+    listType: text("list_type").notNull(),
+    name: text("name").notNull(),
+    active: boolean("active").notNull().default(true),
+    sortOrder: integer("sort_order").notNull().default(0),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+    updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
+    updatedBy: text("updated_by"),
+  },
+  (t) => [
+    check("porting_plan_options_list_type_check", sql`${t.listType} in ('current', 'porting')`),
+    uniqueIndex("porting_plan_options_list_name_unique").on(t.listType, sql`lower(${t.name})`),
+  ],
+);
+
+export type PortingPlanOptionRow = typeof portingPlanOptions.$inferSelect;
+export type NewPortingPlanOptionRow = typeof portingPlanOptions.$inferInsert;

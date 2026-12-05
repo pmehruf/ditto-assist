@@ -125,6 +125,20 @@ export const DEFAULT_FEATURE_PERMISSIONS: FeaturePermission[] = [
     zone: "advisor"
   },
   {
+    // PORTING ASSIST — PLAN CONFIGURATION (Dec 2026): adding, renaming and
+    // hiding the Current/Porting plan names shown in Porting Assist's
+    // dropdowns. Platform Admin (and Developer) only by default, at the
+    // owner's request; General and Admin have no access unless granted.
+    // Enforced server-side on the plan-list write routes.
+    id: "porting_plan_config",
+    name: "Porting Assist – Plan Configuration",
+    description: "Add, rename or hide the plan names offered in Porting Assist's Current and Porting plan lists",
+    defaultTier: "Platform Admin",
+    generalAccess: "None",
+    adminAccess: "None",
+    zone: "admin"
+  },
+  {
     // Read-only calculator — Viewer-only like advisory_zone, visible to
     // every tier including General advisors (no persisted data to edit).
     id: "coverage_projection",

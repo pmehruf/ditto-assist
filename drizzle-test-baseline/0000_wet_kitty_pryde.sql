@@ -700,6 +700,18 @@ CREATE TABLE "playbook_sync_state" (
 	"last_snapshot_id" integer
 );
 --> statement-breakpoint
+CREATE TABLE "porting_plan_options" (
+	"id" serial PRIMARY KEY NOT NULL,
+	"list_type" text NOT NULL,
+	"name" text NOT NULL,
+	"active" boolean DEFAULT true NOT NULL,
+	"sort_order" integer DEFAULT 0 NOT NULL,
+	"created_at" timestamp with time zone DEFAULT now() NOT NULL,
+	"updated_at" timestamp with time zone DEFAULT now() NOT NULL,
+	"updated_by" text,
+	CONSTRAINT "porting_plan_options_list_type_check" CHECK ("porting_plan_options"."list_type" in ('current', 'porting'))
+);
+--> statement-breakpoint
 CREATE TABLE "product_assist_acks" (
 	"user_email" varchar(320) PRIMARY KEY NOT NULL,
 	"acked_at" timestamp with time zone,
@@ -1045,6 +1057,7 @@ CREATE INDEX "plan_restrictions_plan_name_idx" ON "plan_restrictions" USING btre
 CREATE INDEX "plan_restrictions_is_active_idx" ON "plan_restrictions" USING btree ("is_active");--> statement-breakpoint
 CREATE UNIQUE INDEX "playbook_cells_a1_idx" ON "playbook_cells" USING btree ("snapshot_id","sheet_gid","a1");--> statement-breakpoint
 CREATE INDEX "playbook_snapshots_domain_fetched_idx" ON "playbook_snapshots" USING btree ("domain","fetched_at" DESC NULLS LAST);--> statement-breakpoint
+CREATE UNIQUE INDEX "porting_plan_options_list_name_unique" ON "porting_plan_options" USING btree ("list_type",lower("name"));--> statement-breakpoint
 CREATE INDEX "product_assist_extra_credit_grants_user_email_idx" ON "product_assist_extra_credit_grants" USING btree ("user_email");--> statement-breakpoint
 CREATE INDEX "product_assist_logs_created_at_idx" ON "product_assist_logs" USING btree ("created_at");--> statement-breakpoint
 CREATE INDEX "product_assist_logs_exported_at_idx" ON "product_assist_logs" USING btree ("exported_at");--> statement-breakpoint
