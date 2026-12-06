@@ -1353,7 +1353,7 @@ function SessionFeedbackWorkspace({ dark, tactId, advisorName, onSaved }: { dark
           // Plain opaque hex, not bg-white — see the inputCls comment above:
           // this panel floats fixed over arbitrary page content, so it must
           // never pick up the site-wide translucent card-surface look.
-          className={`fixed bottom-[4.75rem] right-5 z-40 w-[380px] max-w-[calc(100vw-2.5rem)] max-h-[75vh] overflow-auto rounded-2xl border shadow-2xl p-4 space-y-3 ${
+          className={`fixed bottom-[4.75rem] right-5 z-40 w-[380px] max-w-[calc(calc(100vw/var(--app-zoom,1))-2.5rem)] max-h-[calc(75vh/var(--app-zoom,1))] overflow-auto rounded-2xl border shadow-2xl p-4 space-y-3 ${
             dark ? "bg-[#0b1830] border-white/[0.12]" : "bg-[#ffffff] border-stone-200"
           }`}
         >
@@ -3903,7 +3903,7 @@ function TeamPivotTable({
           by scrolling here, none are cut off by the initial viewport (see
           the "Table usability" requirement). sticky top-0 on each <th>
           (headClass) keeps the header pinned while scrolling. */}
-      <div className="max-h-[65vh] overflow-auto">
+      <div className="max-h-[calc(65vh/var(--app-zoom,1))] overflow-auto">
         {ongoing ? (
           <table className="w-full text-[13px] border-collapse">
             <thead>
@@ -4664,7 +4664,7 @@ function AdvisorDetailView({
           needs "Instances" rather than repeating the medium's name again. */}
       {!periodOngoing && (
         <div className={`rounded-xl border overflow-hidden ${dark ? "border-white/[0.08]" : "border-[var(--border)]"}`}>
-          <div className="max-h-[55vh] overflow-auto">
+          <div className="max-h-[calc(55vh/var(--app-zoom,1))] overflow-auto">
             <table className="w-full text-[13px] border-collapse">
               <thead>
                 <tr>
@@ -5051,7 +5051,7 @@ function QaFeedbackSection({ dark, tactId, data, loading, error }: { dark: boole
       ) : rows.length === 0 ? (
         <p className="text-[13px] text-content-muted py-2">No QA feedback records match this filter.</p>
       ) : (
-        <ul className="space-y-1.5 max-h-[50vh] overflow-auto">
+        <ul className="space-y-1.5 max-h-[calc(50vh/var(--app-zoom,1))] overflow-auto">
           {shown.map((r, i) => {
             const id = feedbackRowIdentity(r, i);
             const isDiscussed = discussed.has(id);
@@ -5114,7 +5114,7 @@ function DisputesEscalationsSection({ dark, data, loading, error }: { dark: bool
       ) : rows.length === 0 ? (
         <p className="text-[13px] text-content-muted py-2">No disputes or escalations from the last 30 days.</p>
       ) : (
-        <ul className="space-y-1.5 max-h-[50vh] overflow-auto">
+        <ul className="space-y-1.5 max-h-[calc(50vh/var(--app-zoom,1))] overflow-auto">
           {shown.map((r, i) => (
             <li key={i} className={`rounded-lg border px-2.5 py-2 text-[12px] ${dark ? "border-white/[0.06]" : "border-stone-100"}`}>
               <div className="flex items-center justify-between gap-2 flex-wrap">

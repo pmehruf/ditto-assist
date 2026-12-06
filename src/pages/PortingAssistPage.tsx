@@ -888,8 +888,8 @@ export function PortingAssistPage({ theme }: PortingAssistPageProps) {
               style={{
                 background: dark ? "#13263a" : "#ffffff",
                 // Same height as the Generate button next to it.
-                paddingTop: "clamp(8px, 1.2vh, 12px)",
-                paddingBottom: "clamp(8px, 1.2vh, 12px)",
+                paddingTop: "clamp(8px, calc(1.2vh/var(--app-zoom,1)), 12px)",
+                paddingBottom: "clamp(8px, calc(1.2vh/var(--app-zoom,1)), 12px)",
               }}
             >
               Reset
@@ -1449,6 +1449,11 @@ function PortingImage({
         backgroundColor: "#ffffff",
         scale: 3,
         onclone: async (cloneDoc: Document) => {
+          // html2canvas ignores CSS `zoom` (src/utils/autoZoom.ts): it would
+          // place words at zoomed positions but paint them unzoomed, so they
+          // overlap. Draw the copy at zoom 1; the card has a fixed width.
+          cloneDoc.documentElement.style.setProperty("zoom", "1");
+          cloneDoc.documentElement.style.setProperty("--app-zoom", "1");
           if (!(await waitForCloneFontsToMatch(cloneDoc, fontSpecs))) throw new ExportFontsNotReadyError();
           // html2canvas draws text a few pixels lower than the browser does,
           // which shows inside coloured boxes (pills, bar labels). Lift

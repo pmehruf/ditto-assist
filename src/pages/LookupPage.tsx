@@ -639,7 +639,7 @@ export function LookupPage({
                   src="/assets/.aistudio/doctor-mascot.png"
                   alt="Doctor Mascot"
                   className="object-contain"
-                  style={{ height: "clamp(110px, 17vh, 170px)", width: "auto", maxWidth: "100%", transform: "scaleX(-1)" }}
+                  style={{ height: "clamp(110px, calc(17vh/var(--app-zoom,1)), 170px)", width: "auto", maxWidth: "100%", transform: "scaleX(-1)" }}
                   type="doctor"
                 />
               </div>
@@ -687,7 +687,7 @@ export function LookupPage({
               <div
                 style={{
                   borderWidth: isSelectedPlanDisabled ? "1.5px" : undefined,
-                  padding: "clamp(8px, 1.2vh, 12px)",
+                  padding: "clamp(8px, calc(1.2vh/var(--app-zoom,1)), 12px)",
                   borderColor: isSelectedPlanDisabled ? undefined : selectedPlan ? queueAccentHex : undefined,
                 }}
                 className={`flex-1 min-h-0 relative flex flex-col overflow-hidden ${
@@ -713,7 +713,7 @@ export function LookupPage({
                       alt="Plan temporarily unavailable"
                       type="doctor"
                       className="object-contain shrink-0"
-                      style={{ height: "clamp(80px, 11vh, 120px)", width: "auto" }}
+                      style={{ height: "clamp(80px, calc(11vh/var(--app-zoom,1)), 120px)", width: "auto" }}
                     />
                     <div className="max-w-md">
                       <p className={`text-sm font-black ${theme === "dark" ? "text-amber-200" : "text-amber-800"}`}>

@@ -725,6 +725,11 @@ export function CoverageProjectionStudioPage({ theme }: CoverageProjectionStudio
         // Positions are measured in html2canvas's hidden copy of the page —
         // wait until that copy has the same fonts, or the spacing breaks.
         onclone: async (cloneDoc: Document) => {
+          // html2canvas ignores CSS `zoom` (src/utils/autoZoom.ts): it would
+          // place words at zoomed positions but paint them unzoomed, so they
+          // overlap. Draw the copy at zoom 1; the card has a fixed width.
+          cloneDoc.documentElement.style.setProperty("zoom", "1");
+          cloneDoc.documentElement.style.setProperty("--app-zoom", "1");
           if (!(await waitForCloneFontsToMatch(cloneDoc, fontSpecs))) throw new ExportFontsNotReadyError();
         },
       });

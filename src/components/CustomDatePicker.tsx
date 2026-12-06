@@ -203,13 +203,15 @@ export function CustomDatePicker({
     const spaceBelow = window.innerHeight - rect.bottom;
     const spaceAbove = rect.top;
     setOpenUpward(spaceBelow < PANEL_HEIGHT_ESTIMATE + 24 && spaceAbove > spaceBelow);
+    // A fixed panel inside the zoomed <html> needs screen px divided by the zoom (see autoZoom.ts).
+    const zoom = parseFloat(getComputedStyle(document.documentElement).getPropertyValue("--app-zoom")) || 1;
     const margin = 8;
     const panelWidth = 264;
     const clampedLeft = Math.min(Math.max(rect.left, margin), Math.max(margin, window.innerWidth - panelWidth - margin));
     setPanelRect({
-      top: (rect.bottom + 6),
-      bottom: (window.innerHeight - rect.top + 6),
-      left: clampedLeft,
+      top: (rect.bottom + 6) / zoom,
+      bottom: (window.innerHeight - rect.top + 6) / zoom,
+      left: clampedLeft / zoom,
     });
     const base = clampToRange(selected ?? todayParts(), minParts, maxParts);
     setFocused(base);
@@ -282,6 +284,7 @@ export function CustomDatePicker({
     if (!open || !panelRef.current || !containerRef.current) return;
     const panelHeight = panelRef.current.getBoundingClientRect().height;
     const triggerRect = containerRef.current.getBoundingClientRect();
+    const zoom = parseFloat(getComputedStyle(document.documentElement).getPropertyValue("--app-zoom")) || 1;
     const margin = 8;
     const spaceBelow = window.innerHeight - triggerRect.bottom - margin;
     const spaceAbove = triggerRect.top - margin;
@@ -293,7 +296,7 @@ export function CustomDatePicker({
     // space comparison the way the pre-render guess alone would.
     const goUpward = !fitsBelow && (fitsAbove || spaceAbove > spaceBelow);
     setOpenUpward((prev) => (prev === goUpward ? prev : goUpward));
-    const available = (goUpward ? spaceAbove : spaceBelow);
+    const available = (goUpward ? spaceAbove : spaceBelow) / zoom;
     const fits = goUpward ? fitsAbove : fitsBelow;
     setMaxHeightPx(fits ? null : Math.max(160, available));
   }, [open]);
