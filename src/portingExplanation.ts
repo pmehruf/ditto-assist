@@ -46,8 +46,13 @@ const moreYears = (years: number) => (years === 1 ? "one more year of waiting pe
  */
 export function itemOutcome(item: WaitingItemResult): string {
   const w = item.waitingYears;
-  const carried = item.rows.filter((r) => r.portionKind !== "enhanced" && r.amount > 0);
-  const extra = item.rows.filter((r) => r.portionKind === "enhanced" && r.amount > 0);
+  const carried = item.rows.filter((r) => (r.portionKind === "base" || r.portionKind === "bonus") && r.amount > 0);
+  // Cover held earlier (before a reduction). Where it earned nothing for this
+  // waiting period it is simply part of the additional cover.
+  const earlierAll = item.rows.filter((r) => r.portionKind === "earlier" && r.amount > 0);
+  const earlierFresh = earlierAll.every((r) => r.creditYears === 0);
+  const earlier = earlierFresh ? [] : earlierAll;
+  const extra = item.rows.filter((r) => (r.portionKind === "enhanced" || (earlierFresh && r.portionKind === "earlier")) && r.amount > 0);
   const allFresh = item.rows.length > 0 && item.rows.every((r) => r.creditYears === 0 && r.remainingYears > 0);
 
   if (allFresh && carried.length > 0) {
@@ -75,8 +80,25 @@ export function itemOutcome(item: WaitingItemResult): string {
       parts.push(`On the existing eligible cover, ${joinNames(bits)}.`);
     }
   }
+  if (earlier.length > 0) {
+    const groups = groupByRemaining(earlier);
+    const phrase = (g: { remainingYears: number; amount: number }) =>
+      g.remainingYears === 0
+        ? `the waiting period is also completed for ${formatInr(g.amount)}`
+        : g.remainingYears >= w
+          ? `${freshPeriod(w)} applies to ${formatInr(g.amount)}`
+          : `${moreYears(g.remainingYears)} to ${formatInr(g.amount)}`;
+    const total = earlier.reduce((sum, r) => sum + r.amount, 0);
+    if (groups.length === 1) parts.push(`${cap(phrase({ ...groups[0], amount: total }).replace(formatInr(total), `the next ${formatInr(total)}`))}, which you held earlier.`);
+    else parts.push(`On the next ${formatInr(total)}, which you held earlier, ${joinNames(groups.map(phrase))}.`);
+  }
   if (extra.length > 0 && extra.some((r) => r.remainingYears > 0)) {
-    parts.push(`${cap(freshPeriod(w))} will apply to the additional cover.`);
+    const extraTotal = extra.reduce((sum, r) => sum + r.amount, 0);
+    parts.push(
+      earlier.length > 0
+        ? `${cap(freshPeriod(w))} will apply to the remaining ${formatInr(extraTotal)} of additional cover.`
+        : `${cap(freshPeriod(w))} will apply to the additional cover.`,
+    );
   }
   return parts.join(" ");
 }
@@ -106,7 +128,14 @@ function coverParagraphs(r: PortingResult, planNames: string[]): string[] {
   const under =
     plans.length === 0 ? "Under the new policy" : `Under the recommended ${joinNames(plans.map(bold))} ${plans.length === 1 ? "policy" : "policies"}`;
   const continuity = "eligible for continuity benefits based on the waiting periods already served under your existing policy";
-  if (r.enhancedAmount > 0) {
+  if (r.enhancedAmount > 0 && r.earlierCoverAmount > 0) {
+    const held = `${formatInr(r.earlierCoverAmount)} is cover you held earlier under your existing policy, before your sum insured was reduced, so the time it was held counts towards its waiting periods`;
+    out.push(
+      r.freshAmount > 0
+        ? `${under}, with a sum insured of ${formatInr(r.newSumInsured)}, ${formatInr(r.carriedAmount)} will be ${continuity}. Of the remaining ${formatInr(r.enhancedAmount)} of additional cover, ${held}. Fresh waiting periods will apply to the other ${formatInr(r.freshAmount)}.`
+        : `${under}, with a sum insured of ${formatInr(r.newSumInsured)}, ${formatInr(r.carriedAmount)} will be ${continuity}. The remaining ${held}.`,
+    );
+  } else if (r.enhancedAmount > 0) {
     out.push(
       `${under}, with a sum insured of ${formatInr(r.newSumInsured)}, ${formatInr(r.carriedAmount)} will be ${continuity}. The remaining ${formatInr(r.enhancedAmount)} is additional cover, for which fresh waiting periods will apply.`,
     );
@@ -124,13 +153,14 @@ function initialSection(members: ExplanationMember[]): string[] {
   const r0 = members[0].result;
   const days = r0.initialWaitingDays;
   if (!(days > 0)) return [];
-  const extra = r0.enhancedAmount > 0 ? r0.enhancedAmount : 0;
+  const extra = r0.freshAmount > 0 ? r0.freshAmount : 0;
   const textFor = (r: PortingResult) => {
     const carried = r.initialRows.filter((x) => x.portionKind !== "enhanced");
+    const heldEarlier = r.earlierCoverAmount > 0 ? ` or to the next ${formatInr(r.earlierCoverAmount)}, which you held earlier` : "";
     if (carried.length && carried.every((x) => x.status === "prior_cover")) {
       return extra > 0
-        ? `It has already been served under your existing policy, so it will not apply again to the eligible cover. It will apply to the additional cover of ${formatInr(extra)}.`
-        : "It has already been served under your existing policy, so it will not apply again.";
+        ? `It has already been served under your existing policy, so it will not apply again to the eligible cover${heldEarlier}. It will apply to the additional cover of ${formatInr(extra)}.`
+        : `It has already been served under your existing policy, so it will not apply again${heldEarlier ? ` to the eligible cover${heldEarlier}` : ""}.`;
     }
     if (carried.some((x) => x.status === "fresh")) return "It will apply to the full cover.";
     return extra > 0

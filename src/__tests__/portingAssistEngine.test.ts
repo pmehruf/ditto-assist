@@ -280,3 +280,142 @@ describe("Porting Assist – person added to the policy later", () => {
     expect(validatePortingInput(base({ joinedInPolicyYear: 3, peds: [{ id: "a", name: "X", declaredInPolicyYear: 2 }] })).join(" ")).toMatch(/before this person joined/);
   });
 });
+
+describe("Porting Assist – sum insured history (owner's tests, 7 Dec 2026)", () => {
+  const pedY1 = { id: "f", name: "Hashimoto's thyroiditis", declaredInPolicyYear: 1 };
+
+  it("Test 1 – reduction: ₹5L → ₹3L, ₹1L bonus, new ₹10L: ₹6L held 2 years, ₹4L held 3 years", () => {
+    // Policy year 6 = 5 completed years: ₹5L in Years 1–2, ₹3L from Year 3.
+    const r = calculatePorting(
+      base({
+        currentPolicyYear: 6,
+        sumInsuredSteps: [
+          { fromPolicyYear: 1, baseSumInsured: 5 * L },
+          { fromPolicyYear: 3, baseSumInsured: 3 * L },
+        ],
+        accruedBonus: 1 * L,
+        newSumInsured: 10 * L,
+        peds: [pedY1],
+      }),
+    );
+    expect(r.eligibleAmount).toBe(4 * L);
+    expect(r.earlierCoverAmount).toBe(2 * L);
+    expect(r.freshAmount).toBe(4 * L);
+    expect(r.enhancedAmount).toBe(6 * L);
+    expect(r.portions.map((p) => [p.kind, p.amount / L, p.completedYears])).toEqual([
+      ["base", 3, 5],
+      ["bonus", 1, 5],
+      ["earlier", 2, 2],
+      ["enhanced", 4, 0],
+    ]);
+    // PED: ₹4L completed, next ₹2L 1 year left, remaining ₹4L fresh 3 years.
+    expect(remainingByAmount(r.peds[0].rows)).toEqual([[4, 0], [2, 1], [4, 3]]);
+    // Specific illness (2 years): completed for cover up to ₹6L.
+    expect(remainingByAmount(r.specificGeneral.rows)).toEqual([[6, 0], [4, 2]]);
+    // Initial: served on cover up to ₹6L, fresh on the remaining ₹4L.
+    expect(r.initialRows.map((x) => [x.amount / L, x.status])).toEqual([
+      [3, "prior_cover"],
+      [1, "prior_cover"],
+      [2, "prior_cover"],
+      [4, "fresh"],
+    ]);
+  });
+
+  it("Test 1 with the screenshot dates (inception 28 Dec 2020, ₹3L from 28 Dec 2022, porting 28 Dec 2026)", () => {
+    const r = calculatePorting(
+      base({
+        currentPolicyYear: 7,
+        sumInsuredSteps: [
+          { fromPolicyYear: 1, baseSumInsured: 5 * L },
+          { fromPolicyYear: 3, baseSumInsured: 3 * L },
+        ],
+        accruedBonus: 1 * L,
+        newSumInsured: 10 * L,
+        peds: [pedY1, { id: "m", name: "Hyperglycemia", declaredInPolicyYear: 4 }],
+      }),
+    );
+    expect(remainingByAmount(r.peds[0].rows)).toEqual([[4, 0], [2, 1], [4, 3]]);
+    // Declared in Year 4, after the ₹5L cover had ended: no credit on the earlier ₹2L.
+    expect(remainingByAmount(r.peds[1].rows)).toEqual([[4, 0], [6, 3]]);
+  });
+
+  it("Test 2 – increase: ₹5L from 2023, ₹10L from 2025, no bonus, porting 2026", () => {
+    const r = calculatePorting(
+      base({
+        currentPolicyYear: 4,
+        sumInsuredSteps: [
+          { fromPolicyYear: 1, baseSumInsured: 5 * L },
+          { fromPolicyYear: 3, baseSumInsured: 10 * L },
+        ],
+        newSumInsured: 10 * L,
+        peds: [pedY1],
+      }),
+    );
+    expect(r.portions.map((p) => [p.kind, p.amount / L, p.completedYears])).toEqual([
+      ["base", 5, 3],
+      ["base", 5, 1],
+    ]);
+    expect(remainingByAmount(r.peds[0].rows)).toEqual([[5, 0], [5, 2]]);
+    expect(remainingByAmount(r.specificGeneral.rows)).toEqual([[5, 0], [5, 1]]);
+    expect(r.initialRows.every((x) => x.status === "prior_cover")).toBe(true);
+  });
+
+  it("increase then reduction: lapsed part keeps the years it was held", () => {
+    const r = calculatePorting(
+      base({
+        currentPolicyYear: 7,
+        sumInsuredSteps: [
+          { fromPolicyYear: 1, baseSumInsured: 5 * L },
+          { fromPolicyYear: 2, baseSumInsured: 10 * L },
+          { fromPolicyYear: 5, baseSumInsured: 7 * L },
+        ],
+        newSumInsured: 12 * L,
+        peds: [pedY1],
+      }),
+    );
+    expect(r.portions.map((p) => [p.kind, p.amount / L, p.completedYears])).toEqual([
+      ["base", 5, 6],
+      ["base", 2, 5],
+      ["earlier", 3, 3],
+      ["enhanced", 2, 0],
+    ]);
+    expect(remainingByAmount(r.peds[0].rows)).toEqual([[10, 0], [2, 3]]);
+  });
+
+  it("a member who joined after the reduction gets no earlier cover", () => {
+    const r = calculatePorting(
+      base({
+        currentPolicyYear: 7,
+        joinedInPolicyYear: 4,
+        sumInsuredSteps: [
+          { fromPolicyYear: 1, baseSumInsured: 5 * L },
+          { fromPolicyYear: 3, baseSumInsured: 3 * L },
+        ],
+        newSumInsured: 10 * L,
+      }),
+    );
+    expect(r.earlierCoverAmount).toBe(0);
+    expect(r.portions.map((p) => [p.kind, p.amount / L, p.completedYears])).toEqual([
+      ["base", 3, 3],
+      ["enhanced", 7, 0],
+    ]);
+  });
+
+  it("a new SI that ends inside the earlier cover only carries part of it", () => {
+    const r = calculatePorting(
+      base({
+        currentPolicyYear: 6,
+        sumInsuredSteps: [
+          { fromPolicyYear: 1, baseSumInsured: 5 * L },
+          { fromPolicyYear: 3, baseSumInsured: 3 * L },
+        ],
+        newSumInsured: 4 * L,
+      }),
+    );
+    expect(r.portions.map((p) => [p.kind, p.amount / L])).toEqual([
+      ["base", 3],
+      ["earlier", 1],
+    ]);
+    expect(r.freshAmount).toBe(0);
+  });
+});

@@ -59,3 +59,28 @@ describe("WhatsApp porting explanation", () => {
     expect(joinNames(["A", "B", "C"])).toBe("A, B and C");
   });
 });
+
+describe("WhatsApp explanation – earlier cover after a reduction", () => {
+  it("describes the next ₹2L held earlier separately from the eligible and new cover", async () => {
+    const { calculatePorting } = await import("../portingAssistEngine");
+    const { buildWhatsAppExplanation } = await import("../portingExplanation");
+    const L = 1_00_000;
+    const r = calculatePorting({
+      currentPolicyYear: 7,
+      sumInsuredSteps: [
+        { fromPolicyYear: 1, baseSumInsured: 5 * L },
+        { fromPolicyYear: 3, baseSumInsured: 3 * L },
+      ],
+      accruedBonus: L,
+      newSumInsured: 10 * L,
+      newPlanWaiting: { initialDays: 30, specificIllnessYears: 2, pedYears: 3 },
+      illnesses: [],
+      peds: [{ id: "a", name: "Hashimoto's thyroiditis", declaredInPolicyYear: 1 }],
+    });
+    const text = buildWhatsAppExplanation([{ label: "Father", result: r }], { planNames: ["Care Supreme"] });
+    expect(text).toContain("Of the remaining ₹6 lakh of additional cover, ₹2 lakh is cover you held earlier");
+    expect(text).toContain("One more year of waiting period applies to the next ₹2 lakh, which you held earlier.");
+    expect(text).toContain("A fresh 3-year waiting period will apply to the remaining ₹4 lakh of additional cover.");
+    expect(text).not.toMatch(/credit/i);
+  });
+});

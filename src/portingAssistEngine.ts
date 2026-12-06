@@ -12,10 +12,14 @@
 // completed policy years. The date the calculator is run never matters.
 //
 // THE MODEL
-//  1. Existing cover is split into portions by when each part became
-//     effective: the original base sum insured (from Year 1) plus each later
-//     increase (from the year it became effective). A decrease gives up the
-//     most recently added money first.
+//  1. The sum insured history is turned into a year-by-year record of the
+//     base cover held. Cover is then split into amount bands (e.g. the first
+//     ₹3 lakh, the next ₹2 lakh) and each band is credited only for the
+//     years it was actually held: an increase earns credit from the year it
+//     took effect, and a reduction does NOT erase history. Cover held earlier
+//     but given up by a reduction ("earlier cover") keeps the credit it
+//     earned while held, and sits on top of the current eligible cover in
+//     the new sum insured (owner rule, 7 Dec 2026).
 //  2. Accrued bonus (cumulative, no-claim or any other bonus) also counts towards the amount eligible for
 //     continuity credit. It carries the credit of the NEWEST base portion
 //     (the conservative choice: it can never overstate the credit).
@@ -99,7 +103,8 @@ export interface PortingInput {
 
 // ─── Results ────────────────────────────────────────────────────────────────
 
-export type PortionKind = "base" | "bonus" | "enhanced";
+/** base/bonus = current eligible cover; earlier = cover held before a reduction; enhanced = new at porting. */
+export type PortionKind = "base" | "bonus" | "earlier" | "enhanced";
 
 export interface CoverPortion {
   key: string;
@@ -110,6 +115,8 @@ export interface CoverPortion {
   effectiveFromPolicyYear: number | null;
   /** Whole policy years this money has been held (credit available on it). */
   completedYears: number;
+  /** Earlier cover only: last policy year it was held (before the reduction). */
+  heldUntilPolicyYear?: number | null;
 }
 
 export type WaitingStatus = "completed" | "partial" | "fresh";
@@ -160,8 +167,12 @@ export interface PortingResult {
   eligibleAmount: number;
   /** Part of the new sum insured that carries continuity credit. */
   carriedAmount: number;
-  /** Part of the new sum insured with no prior history (fresh waiting periods). */
+  /** Part of the new sum insured above the eligible cover (includes any earlier cover). */
   enhancedAmount: number;
+  /** Part of the enhanced amount that was held earlier, before a reduction (keeps the credit earned while held). */
+  earlierCoverAmount: number;
+  /** Part of the new sum insured with no prior history at all (fresh waiting periods). */
+  freshAmount: number;
   /** Eligible amount NOT carried because the new sum insured is lower. */
   notCarriedAmount: number;
   newSumInsured: number;
@@ -268,44 +279,79 @@ export function validatePortingInput(input: PortingInput): string[] {
 
 // ─── Calculation ────────────────────────────────────────────────────────────
 
-interface BaseTranche {
+/** A slice of base cover (an amount band) with the policy years it was held: [fromYear, toYear], both inclusive. */
+interface CoverBand {
   amount: number;
   fromYear: number;
+  toYear: number;
+  /** Still held in the current policy year. */
+  current: boolean;
 }
 
-/** Builds base-cover tranches from the sum insured history (increases add, decreases remove newest first). */
-function buildBaseTranches(steps: SumInsuredStep[]): BaseTranche[] {
+/**
+ * Splits the base cover history into amount bands and works out, for each
+ * band, the run of completed policy years it was held (from the join year).
+ * A band held now gets its current unbroken run; a band given up by a
+ * reduction gets the last run it was held. Neighbouring bands with the same
+ * run are merged. Bands never held by this person are dropped.
+ */
+function buildCoverBands(steps: SumInsuredStep[], currentYear: number, joinYear: number): CoverBand[] {
   const sorted = [...steps].sort((a, b) => a.fromPolicyYear - b.fromPolicyYear);
-  const tranches: BaseTranche[] = [];
-  let total = 0;
-  for (const step of sorted) {
-    const delta = step.baseSumInsured - total;
-    if (delta > 0) {
-      tranches.push({ amount: delta, fromYear: step.fromPolicyYear });
-    } else if (delta < 0) {
-      let toRemove = -delta;
-      while (toRemove > 0 && tranches.length) {
-        const last = tranches[tranches.length - 1];
-        if (last.amount <= toRemove) {
-          toRemove -= last.amount;
-          tranches.pop();
-        } else {
-          last.amount -= toRemove;
-          toRemove = 0;
-        }
+  const siAt = (yr: number) => {
+    let v = 0;
+    for (const st of sorted) if (st.fromPolicyYear <= yr) v = st.baseSumInsured;
+    return v;
+  };
+  const levels = [...new Set(sorted.map((st) => st.baseSumInsured).filter((a) => a > 0))].sort((a, b) => a - b);
+  const bands: CoverBand[] = [];
+  let lo = 0;
+  for (const hi of levels) {
+    const heldIn = (yr: number) => yr >= joinYear && siAt(yr) >= hi;
+    const current = siAt(currentYear) >= hi;
+    let band: CoverBand | null = null;
+    if (current) {
+      // Unbroken run of completed years ending last year.
+      let from = currentYear;
+      while (from - 1 >= 1 && heldIn(from - 1)) from--;
+      band = { amount: hi - lo, fromYear: Math.max(from, joinYear), toYear: currentYear - 1, current: true };
+    } else {
+      // Last run of completed years in which this band was held.
+      let to = currentYear - 1;
+      while (to >= joinYear && !heldIn(to)) to--;
+      if (to >= joinYear) {
+        let from = to;
+        while (from - 1 >= joinYear && heldIn(from - 1)) from--;
+        band = { amount: hi - lo, fromYear: from, toYear: to, current: false };
       }
     }
-    total = step.baseSumInsured;
+    if (band) {
+      const last = bands[bands.length - 1];
+      if (last && last.current === band.current && last.fromYear === band.fromYear && last.toYear === band.toYear) last.amount += band.amount;
+      else bands.push(band);
+    }
+    lo = hi;
   }
-  return tranches;
+  return bands;
 }
 
 const statusFor = (credit: number, remaining: number): WaitingStatus =>
   remaining === 0 ? "completed" : credit === 0 ? "fresh" : "partial";
 
-function waitingRows(portions: CoverPortion[], waitingYears: number, creditCap: number): WaitingRow[] {
+/** Completed policy years the portion was held: [from, to], both inclusive; null when it has no history. */
+function heldRun(p: CoverPortion, currentYear: number): [number, number] | null {
+  if (p.kind === "enhanced" || p.completedYears <= 0) return null;
+  const to = p.kind === "earlier" ? (p.heldUntilPolicyYear ?? currentYear - 1) : currentYear - 1;
+  return [to - p.completedYears + 1, to];
+}
+
+/**
+ * Waiting-period rows, one per portion. `creditFor` gives the credit a
+ * portion has earned for this waiting period (then capped by how long it
+ * was held).
+ */
+function waitingRows(portions: CoverPortion[], waitingYears: number, creditFor: (p: CoverPortion) => number): WaitingRow[] {
   return portions.map((p) => {
-    const credit = p.kind === "enhanced" ? 0 : Math.max(0, Math.min(p.completedYears, creditCap));
+    const credit = p.kind === "enhanced" ? 0 : Math.max(0, Math.min(p.completedYears, creditFor(p)));
     const remaining = Math.max(0, waitingYears - credit);
     return {
       portionKey: p.key,
@@ -332,25 +378,21 @@ export function calculatePorting(input: PortingInput): PortingResult {
   // Money that existed before this person joined only covers them from their join year.
   const heldYears = (fromYear: number) => Math.max(0, y - Math.max(fromYear, join));
 
-  // Everything in force by the join year counts as one "original" portion for this person.
-  const tranches: BaseTranche[] = [];
-  for (const t of buildBaseTranches(input.sumInsuredSteps)) {
-    const from = Math.max(t.fromYear, join);
-    const last = tranches[tranches.length - 1];
-    if (last && last.fromYear === from) last.amount += t.amount;
-    else tranches.push({ amount: t.amount, fromYear: from });
-  }
-  const currentBase = tranches.reduce((sum, t) => sum + t.amount, 0);
-  const newestHeld = tranches.length ? heldYears(tranches[tranches.length - 1].fromYear) : 0;
+  const bands = buildCoverBands(input.sumInsuredSteps, y, join);
+  const held = bands.filter((b) => b.current);
+  const earlier = bands.filter((b) => !b.current);
+  const currentBase = held.reduce((sum, b) => sum + b.amount, 0);
+  // The bonus rides with the newest current cover (the band held the shortest time).
+  const newestHeld = held.length ? Math.min(...held.map((b) => b.toYear - b.fromYear + 1)) : 0;
 
-  // Existing money, oldest first, then bonus.
-  const existing: CoverPortion[] = tranches.map((t, i) => ({
+  // Current money (oldest cover first), then bonus, then earlier cover.
+  const existing: CoverPortion[] = held.map((b, i) => ({
     key: `base-${i}`,
     kind: "base",
-    label: t.fromYear <= join ? `Original sum insured (from Year ${join})` : `Increase effective Year ${t.fromYear}`,
-    amount: t.amount,
-    effectiveFromPolicyYear: Math.max(t.fromYear, join),
-    completedYears: heldYears(t.fromYear),
+    label: b.fromYear <= join ? `Original sum insured (from Year ${join})` : `Increase effective Year ${b.fromYear}`,
+    amount: b.amount,
+    effectiveFromPolicyYear: b.fromYear,
+    completedYears: b.toYear - b.fromYear + 1,
   }));
   if (input.accruedBonus > 0) {
     existing.push({
@@ -362,11 +404,21 @@ export function calculatePorting(input: PortingInput): PortingResult {
       completedYears: newestHeld,
     });
   }
-
   const eligibleAmount = currentBase + input.accruedBonus;
+  earlier.forEach((b, i) =>
+    existing.push({
+      key: `earlier-${i}`,
+      kind: "earlier",
+      label: `Earlier cover (Year ${b.fromYear}${b.toYear > b.fromYear ? `–${b.toYear}` : ""})`,
+      amount: b.amount,
+      effectiveFromPolicyYear: b.fromYear,
+      completedYears: b.toYear - b.fromYear + 1,
+      heldUntilPolicyYear: b.toYear,
+    }),
+  );
   const newSI = input.newSumInsured;
 
-  // Fill the new sum insured with the oldest existing money first.
+  // Fill the new sum insured: eligible cover first (oldest first), then earlier cover, then fresh.
   const portions: CoverPortion[] = [];
   let room = newSI;
   for (const p of existing) {
@@ -375,14 +427,16 @@ export function calculatePorting(input: PortingInput): PortingResult {
     portions.push({ ...p, amount: take });
     room -= take;
   }
-  const carriedAmount = newSI - room;
-  const enhancedAmount = Math.max(0, room);
-  if (enhancedAmount > 0) {
+  const carriedAmount = portions.filter((p) => p.kind !== "earlier").reduce((sum, p) => sum + p.amount, 0);
+  const earlierCoverAmount = portions.filter((p) => p.kind === "earlier").reduce((sum, p) => sum + p.amount, 0);
+  const freshAmount = Math.max(0, room);
+  const enhancedAmount = earlierCoverAmount + freshAmount;
+  if (freshAmount > 0) {
     portions.push({
       key: "enhanced",
       kind: "enhanced",
       label: "Enhanced cover (new at porting)",
-      amount: enhancedAmount,
+      amount: freshAmount,
       effectiveFromPolicyYear: null,
       completedYears: 0,
     });
@@ -406,7 +460,7 @@ export function calculatePorting(input: PortingInput): PortingResult {
     waitingYears: w.specificIllnessYears,
     existingPlanWaitingYears: ex.specificIllnessYears ?? null,
     longerByYears: longerBy(w.specificIllnessYears, ex.specificIllnessYears),
-    rows: waitingRows(portions, w.specificIllnessYears, Infinity),
+    rows: waitingRows(portions, w.specificIllnessYears, () => Infinity),
   };
 
   const specificNamed: WaitingItemResult[] = input.illnesses.map((ill) => ({
@@ -416,13 +470,21 @@ export function calculatePorting(input: PortingInput): PortingResult {
     waitingYears: ill.waitingYears,
     existingPlanWaitingYears: ill.existingPlanWaitingYears ?? null,
     longerByYears: longerBy(ill.waitingYears, ill.existingPlanWaitingYears),
-    rows: waitingRows(portions, ill.waitingYears, Infinity),
+    rows: waitingRows(portions, ill.waitingYears, () => Infinity),
   }));
 
   const peds: WaitingItemResult[] = input.peds.map((ped) => {
     const sinceDeclaration = ped.declaredInPolicyYear === null ? 0 : heldYears(ped.declaredInPolicyYear);
     const override = ped.override && ped.declaredInPolicyYear !== null && ped.override.reason.trim() ? { creditYears: ped.override.creditYears, reason: ped.override.reason.trim() } : null;
-    const cap = override ? override.creditYears : sinceDeclaration;
+    // PED credit on a portion = years that portion was held AFTER the PED was
+    // declared (an override replaces the years-since-declaration figure).
+    const pedCredit = (p: CoverPortion): number => {
+      if (override) return override.creditYears;
+      if (ped.declaredInPolicyYear === null) return 0;
+      const run = heldRun(p, y);
+      if (!run) return 0;
+      return Math.max(0, run[1] - Math.max(run[0], ped.declaredInPolicyYear) + 1);
+    };
     return {
       key: `ped-${ped.id}`,
       kind: "ped",
@@ -430,7 +492,7 @@ export function calculatePorting(input: PortingInput): PortingResult {
       waitingYears: w.pedYears,
       existingPlanWaitingYears: ex.pedYears ?? null,
       longerByYears: longerBy(w.pedYears, ex.pedYears),
-      rows: waitingRows(portions, w.pedYears, cap),
+      rows: waitingRows(portions, w.pedYears, pedCredit),
       declaredInPolicyYear: ped.declaredInPolicyYear,
       yearsSinceDeclaration: ped.declaredInPolicyYear === null ? null : sinceDeclaration,
       override,
@@ -446,6 +508,8 @@ export function calculatePorting(input: PortingInput): PortingResult {
     eligibleAmount,
     carriedAmount,
     enhancedAmount,
+    earlierCoverAmount,
+    freshAmount,
     notCarriedAmount: Math.max(0, eligibleAmount - newSI),
     newSumInsured: newSI,
     portions,
