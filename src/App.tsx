@@ -5082,7 +5082,7 @@ export default function App() {
             >
               <ErrorBoundary theme={theme} label="Porting Assist">
               <Suspense fallback={<TabLoadingFallback theme={theme} />}>
-              <PortingAssistPage theme={theme} />
+              <PortingAssistPage theme={theme} pedSuggestions={dynamicSuggestions} />
               </Suspense>
               </ErrorBoundary>
             </motion.div>

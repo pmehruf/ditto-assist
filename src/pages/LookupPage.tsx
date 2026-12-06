@@ -24,7 +24,7 @@ import { MatchOutput, PlanConfig } from "../types.js";
 import { ReportingItem } from "../types/lookup";
 import { getPlanInsurerColor, hexToRgba, getContrastTextForPlanColor } from "../utils/planInsurerColors";
 import { getPlanDisplayLabel } from "../utils/planDisplayLabel";
-import { buildGroupedSuggestions } from "../constants/pedSynonymGroups";
+import { buildGroupedSuggestions, withTypedEntry } from "../constants/pedSynonymGroups";
 import { CustomSelect } from "../components/CustomSelect";
 
 interface LookupPageProps {
@@ -289,12 +289,15 @@ export function LookupPage({
                               // joined label.
                               const itemsToDisplay =
                                 query.length > 0
-                                  ? buildGroupedSuggestions(
-                                      dynamicSuggestions,
+                                  ? withTypedEntry(
+                                      buildGroupedSuggestions(
+                                        dynamicSuggestions,
+                                        query,
+                                        lookupPeds,
+                                      ).slice(0, 6),
                                       query,
                                       lookupPeds,
                                     )
-                                      .slice(0, 6)
                                   : [];
 
                               if (e.key === "ArrowDown") {
@@ -422,12 +425,17 @@ export function LookupPage({
                         // synonym cluster shows as one joined row ("A Or B Or
                         // C"); isAdded/insertValue still track the specific
                         // real term so clicking behaves exactly as before.
-                        const itemsToDisplay = buildGroupedSuggestions(
-                          dynamicSuggestions,
+                        // The typed text itself is the last row, so a
+                        // condition outside the list is visibly addable.
+                        const itemsToDisplay = withTypedEntry(
+                          buildGroupedSuggestions(
+                            dynamicSuggestions,
+                            query,
+                            lookupPeds,
+                          ).slice(0, 6),
                           query,
                           lookupPeds,
-                        )
-                          .slice(0, 6);
+                        );
 
                         return (
                           <div

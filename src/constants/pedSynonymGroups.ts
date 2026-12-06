@@ -390,3 +390,17 @@ export function buildGroupedSuggestions(
     return { label, displayName, aliases, insertValue: item };
   });
 }
+
+/**
+ * Adds the advisor's own typed text as a last, selectable row ("Add “…” as
+ * typed") when no listed term matches it exactly, so it's clear that a
+ * condition outside the list can be added too. The typed text is inserted
+ * exactly as entered. Nothing is added when the text is empty or already added.
+ */
+export function withTypedEntry(items: GroupedSuggestionItem[], query: string, excluded: string[]): GroupedSuggestionItem[] {
+  const q = query.trim();
+  if (!q) return items;
+  const ql = q.toLowerCase();
+  if (items.some((i) => i.insertValue.toLowerCase() === ql) || excluded.some((e) => e.trim().toLowerCase() === ql)) return items;
+  return [...items, { label: q, displayName: `Add “${q}” as typed`, aliases: [], insertValue: q }];
+}

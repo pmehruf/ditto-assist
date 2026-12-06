@@ -17,7 +17,7 @@
 // change the calculation.
 
 import { useEffect, useRef, useState, type ReactNode } from "react";
-import { Plus, Trash2, Copy, Check, AlertTriangle, Settings2, Pencil, EyeOff, Eye, Download, X, User, ShieldCheck, FileText, ArrowLeftRight, Calculator, Users, TrendingUp, ChevronRight, CalendarDays, Layers, HeartPulse, Info } from "lucide-react";
+import { Plus, Trash2, Copy, Check, AlertTriangle, Settings2, Pencil, EyeOff, Eye, Download, X, User, ShieldCheck, FileText, ArrowLeftRight, Calculator, Users, TrendingUp, ChevronRight, CalendarDays, Layers, HeartPulse, Info, Stethoscope } from "lucide-react";
 import { CustomSelect, type CustomSelectOption } from "../components/CustomSelect";
 import { DateInputDMY } from "../components/DateInputDMY";
 import { PrimaryCtaButton } from "../components/PrimaryCtaButton";
@@ -34,7 +34,6 @@ import {
 import {
   calculatePorting,
   validatePortingInput,
-  buildCustomerExplanation,
   formatInr,
   yearsText,
   DEFAULT_INITIAL_WAITING_DAYS,
@@ -45,11 +44,21 @@ import {
   type WaitingItemResult,
   type CoverPortion,
 } from "../portingAssistEngine";
+import { buildWhatsAppExplanation, joinNames } from "../portingExplanation";
 import { getPolicyYearInfo, engineYearAtPorting, formatDate, todayLocal, toIso, type PolicyYearInfo } from "../portingPolicyYear";
 
 interface PortingAssistPageProps {
   theme: "light" | "dark";
+  /** PED names for the condition field's suggestions (same list as Declaration Assist). */
+  pedSuggestions?: string[];
 }
+
+/**
+ * Porting plans ticked by default: usually recommended together. Only names
+ * that exist (and are active) in the porting plan list get ticked, and the
+ * advisor can untick, change or add plans.
+ */
+const DEFAULT_PORTING_PLANS = ["HDFC ERGO Optima Secure", "Care Supreme"];
 
 type ListType = "current" | "porting";
 interface PlanOption {
@@ -147,6 +156,9 @@ const relationTaken = (members: MemberForm[], selfId: string | number, relation:
 /** Same plan name on both sides (case and spacing ignored). */
 const samePlan = (a: string, b: string) => !!a.trim() && a.trim().replace(/\s+/g, " ").toLowerCase() === b.trim().replace(/\s+/g, " ").toLowerCase();
 
+const defaultPortingPlans = (opts: PlanOption[]) =>
+  opts.filter((o) => o.listType === "porting" && o.active && DEFAULT_PORTING_PLANS.some((d) => samePlan(d, o.name))).map((o) => o.name);
+
 const COLOURS = { existing: "#2563eb", bonus: "#0d9488", enhanced: "#e89d24" };
 /** Thin slate wash over the sum-insured bar so the colours read matte rather than glossy. */
 const BAR_MATTE = "linear-gradient(rgba(30,41,59,0.05), rgba(30,41,59,0.05))";
@@ -163,9 +175,142 @@ function Field({ dark, label, hint, children, className }: { dark: boolean; labe
   );
 }
 
+/**
+ * Condition name with suggestions from the PED list. Picking a suggestion
+ * inserts that exact term; the typed text is always offered as the last row
+ * ("Add “…” as typed"), so a condition outside the list can be added. Names
+ * are never renamed or mapped to a preferred term. Already-added conditions
+ * for the same member are shown but can't be picked again.
+ */
+function PedNameInput({
+  value,
+  onChange,
+  suggestions,
+  taken,
+  inputCls,
+  dark,
+  autoFocus,
+}: {
+  value: string;
+  onChange: (v: string) => void;
+  suggestions: string[];
+  taken: string[];
+  inputCls: string;
+  dark: boolean;
+  autoFocus?: boolean;
+}) {
+  const [open, setOpen] = useState(false);
+  const [active, setActive] = useState(-1);
+  const q = value.trim().toLowerCase();
+  const isTaken = (t: string) => taken.some((x) => x.trim().toLowerCase() === t.trim().toLowerCase());
+  const matches = (() => {
+    if (!q) return [] as string[];
+    const seen = new Set<string>();
+    const starts: string[] = [];
+    const contains: string[] = [];
+    for (const t of suggestions) {
+      const l = t.toLowerCase();
+      if (seen.has(l)) continue;
+      if (l.startsWith(q)) starts.push(t);
+      else if (l.includes(q)) contains.push(t);
+      else continue;
+      seen.add(l);
+    }
+    const byLen = (a: string, b: string) => a.length - b.length || a.localeCompare(b);
+    return [...starts.sort(byLen), ...contains.sort(byLen)].slice(0, 7);
+  })();
+  const exact = matches.some((t) => t.toLowerCase() === q);
+  const rows: { value: string; label: string; typed: boolean; disabled: boolean }[] = [
+    ...matches.map((t) => ({ value: t, label: t, typed: false, disabled: isTaken(t) })),
+    ...(q && !exact ? [{ value: value.trim(), label: `Add “${value.trim()}” as typed`, typed: true, disabled: false }] : []),
+  ];
+  const choose = (v: string) => {
+    onChange(v);
+    setOpen(false);
+    setActive(-1);
+  };
+  const show = open && rows.length > 0 && !(rows.length === 1 && rows[0].value === value && !rows[0].typed);
+
+  return (
+    <div className="relative min-w-0">
+      <input
+        className={inputCls}
+        value={value}
+        placeholder="Condition, e.g. Diabetes"
+        aria-label="Condition"
+        autoComplete="off"
+        role="combobox"
+        aria-expanded={show}
+        autoFocus={autoFocus}
+        onChange={(e) => {
+          onChange(e.target.value);
+          setOpen(true);
+          setActive(-1);
+        }}
+        onFocus={() => setOpen(true)}
+        onBlur={() => setTimeout(() => setOpen(false), 120)}
+        onKeyDown={(e) => {
+          if (!show) return;
+          if (e.key === "ArrowDown") {
+            e.preventDefault();
+            setActive((i) => (i + 1) % rows.length);
+          } else if (e.key === "ArrowUp") {
+            e.preventDefault();
+            setActive((i) => (i <= 0 ? rows.length - 1 : i - 1));
+          } else if (e.key === "Enter") {
+            e.preventDefault();
+            const r = rows[active >= 0 ? active : 0];
+            if (r && !r.disabled) choose(r.value);
+          } else if (e.key === "Escape") {
+            setOpen(false);
+          }
+        }}
+      />
+      {show && (
+        <div
+          role="listbox"
+          className={`absolute left-0 right-0 top-full mt-1 z-50 rounded-lg border shadow-lg overflow-hidden max-h-[260px] overflow-y-auto ${
+            dark ? "bg-[#14202e] border-white/[0.12]" : "bg-[#ffffff] border-stone-200"
+          }`}
+        >
+          {rows.map((r, i) => (
+            <button
+              key={`${r.typed ? "typed:" : ""}${r.value}`}
+              type="button"
+              role="option"
+              aria-selected={i === active}
+              disabled={r.disabled}
+              onMouseDown={(e) => e.preventDefault()}
+              onMouseEnter={() => setActive(i)}
+              onClick={() => choose(r.value)}
+              className={`w-full text-left px-3 py-2 text-[13px] flex items-center gap-2 ${
+                r.typed ? `border-t ${dark ? "border-white/[0.08]" : "border-stone-100"}` : ""
+              } ${
+                r.disabled
+                  ? "opacity-45 cursor-not-allowed"
+                  : i === active
+                    ? dark
+                      ? "bg-[#00D3F3]/12 text-white"
+                      : "bg-[#e8f0fa] text-stone-900"
+                    : dark
+                      ? "text-stone-200 hover:bg-white/[0.05]"
+                      : "text-stone-800 hover:bg-stone-50"
+              }`}
+            >
+              {r.typed ? <Plus className="w-3.5 h-3.5 shrink-0 opacity-70" /> : <Stethoscope className="w-3.5 h-3.5 shrink-0 opacity-60" />}
+              <span className={`truncate ${r.typed ? "font-semibold" : ""}`}>{r.label}</span>
+              {r.disabled && <span className="ml-auto text-[11px] shrink-0">already added</span>}
+            </button>
+          ))}
+        </div>
+      )}
+    </div>
+  );
+}
+
 // ─── Page ───────────────────────────────────────────────────────────────────
 
-export function PortingAssistPage({ theme }: PortingAssistPageProps) {
+export function PortingAssistPage({ theme, pedSuggestions = [] }: PortingAssistPageProps) {
   const dark = theme === "dark";
 
   // Plan lists
@@ -179,7 +324,10 @@ export function PortingAssistPage({ theme }: PortingAssistPageProps) {
   const [currentPlan, setCurrentPlan] = useState("");
   const [currentPlanCustom, setCurrentPlanCustom] = useState("");
   const [startDate, setStartDate] = useState("");
-  const [portingPlan, setPortingPlan] = useState("");
+  /** Ticked porting plans (names from the porting list). One result covers all of them. */
+  const [portingPlans, setPortingPlans] = useState<string[]>([]);
+  const plansDefaulted = useRef(false);
+  const [portingOther, setPortingOther] = useState(false);
   const [portingPlanCustom, setPortingPlanCustom] = useState("");
   const [wpOpen, setWpOpen] = useState(false);
   const [initialDays, setInitialDays] = useState(String(DEFAULT_INITIAL_WAITING_DAYS));
@@ -207,7 +355,12 @@ export function PortingAssistPage({ theme }: PortingAssistPageProps) {
       const res = await fetch(`/api/porting-assist/plan-options${all ? "?all=1" : ""}`);
       const body = await res.json();
       if (!res.ok) throw new Error(body?.error || "Could not load the plan lists.");
-      setPlanOptions(body.options as PlanOption[]);
+      const opts = body.options as PlanOption[];
+      setPlanOptions(opts);
+      if (!plansDefaulted.current) {
+        plansDefaulted.current = true;
+        setPortingPlans(defaultPortingPlans(opts));
+      }
       setCanEditPlans(!!body.canEdit);
       setPlansReady(body.storageReady !== false);
       setPlansError("");
@@ -232,17 +385,23 @@ export function PortingAssistPage({ theme }: PortingAssistPageProps) {
     { value: CUSTOM, label: "Other (type name)" },
   ];
   const currentPlanName = currentPlan === CUSTOM ? currentPlanCustom.trim() : currentPlan;
-  const portingPlanName = portingPlan === CUSTOM ? portingPlanCustom.trim() : portingPlan;
-  // Picking the porting plan as the current plan clears it: the same plan can't be the porting target.
-  useEffect(() => {
-    if (portingPlan && portingPlan !== CUSTOM && samePlan(portingPlan, currentPlanName)) setPortingPlan("");
-  }, [currentPlanName, portingPlan]);
+  // The current plan can't be a porting target, so it is left out (and hidden in the list) even if ticked.
+  const portingChoices = planOptions.filter((o) => o.listType === "porting" && o.active && !samePlan(o.name, currentPlanName));
+  const portingPlanNames = [
+    ...portingChoices.filter((o) => portingPlans.some((n) => samePlan(n, o.name))).map((o) => o.name),
+    ...(portingOther && portingPlanCustom.trim() ? [portingPlanCustom.trim()] : []),
+  ];
+  const portingPlanName = joinNames(portingPlanNames);
+  const togglePortingPlan = (name: string) =>
+    setPortingPlans((cur) => (cur.some((n) => samePlan(n, name)) ? cur.filter((n) => !samePlan(n, name)) : [...cur, name]));
 
   const joinYearOf = (m: MemberForm) => (m.coveredSince === "inception" ? 1 : toNum(m.coveredSinceYear));
-  const history = siChanges.length > 0;
+  // A blank change row (shown ready to fill when the section opens) is ignored until something is entered.
+  const filledChanges = siChanges.filter((c) => c.year || c.amount.trim());
+  const history = filledChanges.length > 0;
   const latestBase = (() => {
     if (!history) return toNum(baseSi);
-    const rows = [{ y: 1, a: toNum(baseSi) }, ...siChanges.map((c) => ({ y: toNum(c.year), a: toNum(c.amount) }))].filter((r) => Number.isFinite(r.y) && Number.isFinite(r.a));
+    const rows = [{ y: 1, a: toNum(baseSi) }, ...filledChanges.map((c) => ({ y: toNum(c.year), a: toNum(c.amount) }))].filter((r) => Number.isFinite(r.y) && Number.isFinite(r.a));
     rows.sort((a, b) => a.y - b.y);
     return rows.length ? rows[rows.length - 1].a : NaN;
   })();
@@ -257,7 +416,7 @@ export function PortingAssistPage({ theme }: PortingAssistPageProps) {
       currentPolicyYear: py ? engineYearAtPorting(py) : NaN,
       joinedInPolicyYear: joinYear,
       sumInsuredSteps: history
-        ? [{ fromPolicyYear: 1, baseSumInsured: toNum(baseSi) }, ...siChanges.map((c) => ({ fromPolicyYear: toNum(c.year), baseSumInsured: toNum(c.amount) }))]
+        ? [{ fromPolicyYear: 1, baseSumInsured: toNum(baseSi) }, ...filledChanges.map((c) => ({ fromPolicyYear: toNum(c.year), baseSumInsured: toNum(c.amount) }))]
         : [{ fromPolicyYear: 1, baseSumInsured: toNum(baseSi) }],
       accruedBonus: bonusNum,
       newSumInsured: newSiNum,
@@ -296,11 +455,12 @@ export function PortingAssistPage({ theme }: PortingAssistPageProps) {
     const many = members.length > 1;
     const dupes = new Set(members.filter((m) => relationTaken(members, m.id, m.name)).map((m) => titleCase(relationBase(m.name))));
     for (const d of dupes) problems.push(`${d} can be added only once. Change the relationship of the extra member.`);
-    if (samePlan(currentPlanName, portingPlanName)) problems.push("The porting plan can't be the same as the current plan.");
+    if (portingPlanNames.some((n) => samePlan(n, currentPlanName))) problems.push("The porting plan can't be the same as the current plan.");
     members.forEach((m, i) => {
       const who = many ? `${memberLabel(members, i)}: ` : "";
       const own: string[] = [];
       if (m.coveredSince === "other" && !m.coveredSinceYear) own.push("Choose the year this person was added to the policy.");
+      if (namedPeds(m).some((p, j, all) => all.findIndex((x) => samePlan(x.name, p.name)) !== j)) own.push("The same PED is added twice. Remove the duplicate.");
       if (namedPeds(m).some((p) => p.declared === "")) own.push("Choose when each PED was declared.");
       if (namedPeds(m).some((p) => p.declared === "mid")) own.push("Choose the policy year for each PED declared during the policy.");
       if (py) own.push(...validatePortingInput(buildInput(m)).filter((e) => !e.includes("choose the policy year it was declared")));
@@ -329,7 +489,8 @@ export function PortingAssistPage({ theme }: PortingAssistPageProps) {
     setCurrentPlan("");
     setCurrentPlanCustom("");
     setStartDate("");
-    setPortingPlan("");
+    setPortingPlans(defaultPortingPlans(planOptions));
+    setPortingOther(false);
     setPortingPlanCustom("");
     setWpOpen(false);
     setInitialDays(String(DEFAULT_INITIAL_WAITING_DAYS));
@@ -433,6 +594,20 @@ export function PortingAssistPage({ theme }: PortingAssistPageProps) {
   const pillBtnCls = `rounded-lg border px-3.5 py-2 text-[13px] font-semibold cursor-pointer inline-flex items-center gap-1.5 transition-colors ${
     dark ? "border-[#00D3F3]/35 bg-[#00D3F3]/10 text-[#7fe9fa] hover:bg-[#00D3F3]/15" : "border-[#2f5a8f]/30 bg-[#e8f0fa] text-[#2f5a8f] hover:bg-[#dbe7f6]"
   }`;
+  const planChipCls = (on: boolean) =>
+    `inline-flex items-center gap-1.5 rounded-lg border px-2.5 py-[7px] text-[13px] font-semibold cursor-pointer transition-colors ${
+      on
+        ? dark
+          ? "border-[#00D3F3]/50 bg-[#00D3F3]/12 text-[#bff6fd]"
+          : "border-[#2f5a8f] bg-[#e8f0fa] text-[#1f4a7a]"
+        : dark
+          ? "border-[var(--input-border)] bg-[var(--input-bg)] text-stone-300 hover:border-[var(--input-border-hover)]"
+          : "border-[var(--input-border)] bg-[var(--input-bg)] text-stone-600 hover:border-[var(--input-border-hover)]"
+    }`;
+  const planTickCls = (on: boolean) =>
+    `w-4 h-4 rounded-[4px] border inline-flex items-center justify-center shrink-0 ${
+      on ? (dark ? "bg-[#00D3F3] border-[#00D3F3] text-[#04202c]" : "bg-[#2f5a8f] border-[#2f5a8f] text-white") : dark ? "border-white/30" : "border-stone-400"
+    }`;
   const inr = (n: number) => `₹${Math.round(n).toLocaleString("en-IN")}`;
 
   // Coverage start = the policy year the member joined. "1" = since inception.
@@ -512,14 +687,20 @@ export function PortingAssistPage({ theme }: PortingAssistPageProps) {
         {m.peds.length === 0 && <p className={`text-[12px] ${textMuted}`}>No PEDs. Use “Add PED” to add one.</p>}
         {m.peds.map((p) => (
           <div key={p.id} className="grid grid-cols-1 md:grid-cols-3 gap-x-4 gap-y-2 items-center">
-            <input
-              className={inputCls}
-              value={p.name}
-              placeholder="Condition, e.g. Diabetes"
-              aria-label="Condition"
-              autoFocus={!p.name}
-              onChange={(e) => setPeds((rows) => rows.map((r) => (r.id === p.id ? { ...r, name: e.target.value } : r)))}
-            />
+            <div className="min-w-0">
+              <PedNameInput
+                value={p.name}
+                onChange={(v) => setPeds((rows) => rows.map((r) => (r.id === p.id ? { ...r, name: v } : r)))}
+                suggestions={pedSuggestions}
+                taken={m.peds.filter((r) => r.id !== p.id).map((r) => r.name)}
+                inputCls={inputCls}
+                dark={dark}
+                autoFocus={!p.name}
+              />
+              {p.name.trim() && m.peds.some((r) => r.id !== p.id && samePlan(r.name, p.name)) && (
+                <p className="text-[11.5px] mt-1 text-red-600 dark:text-red-300">Already added for this member.</p>
+              )}
+            </div>
             <CustomSelect
               value={pedMode(p.declared)}
               onChange={(v) => setPeds((rows) => rows.map((r) => (r.id === p.id ? { ...r, declared: v === "mid" && pedMode(r.declared) === "mid" ? r.declared : v } : r)))}
@@ -804,11 +985,16 @@ export function PortingAssistPage({ theme }: PortingAssistPageProps) {
                 </p>
               )}
               <div className={insetCls}>
-                <button type="button" className="w-full flex items-center gap-3 px-4 py-3 cursor-pointer text-left" aria-expanded={siOpen} onClick={() => setSiOpen((o) => !o)}>
+                <button type="button" className="w-full flex items-center gap-3 px-4 py-3 cursor-pointer text-left" aria-expanded={siOpen} onClick={() => {
+                    const open = !siOpen;
+                    setSiOpen(open);
+                    // Opening shows the first change ready to fill: no extra "Add change" click.
+                    if (open && siChanges.length === 0) setSiChanges([{ id: newId(), year: "", amount: "" }]);
+                  }}>
                   <TrendingUp className={`w-5 h-5 shrink-0 ${dark ? "text-[#5ee6fb]" : "text-[#2f5a8f]"}`} />
                   <span className={`text-[13.5px] font-semibold ${textMain}`}>Historical sum insured changes</span>
                   <span className={`rounded-full px-2.5 py-0.5 text-[11.5px] font-semibold ${dark ? "bg-[#00D3F3]/10 text-[#7fe9fa]" : "bg-[#e8f0fa] text-[#2f5a8f]"}`}>
-                    {siChanges.length ? `${siChanges.length} change${siChanges.length === 1 ? "" : "s"}` : "Optional"}
+                    {filledChanges.length ? `${filledChanges.length} change${filledChanges.length === 1 ? "" : "s"}` : "If applicable"}
                   </span>
                   <ChevronRight className={`w-4 h-4 ml-auto shrink-0 transition-transform ${siOpen ? "rotate-90" : ""} ${textMuted}`} />
                 </button>
@@ -825,10 +1011,10 @@ export function PortingAssistPage({ theme }: PortingAssistPageProps) {
                     ))}
                     <div className="flex flex-wrap items-center gap-3">
                       <button type="button" className={linkBtnCls} onClick={() => setSiChanges((rows) => [...rows, { id: newId(), year: "", amount: "" }])}>
-                        <Plus className="w-3.5 h-3.5" /> Add change
+                        <Plus className="w-3.5 h-3.5" /> {siChanges.length ? "Add another change" : "Add change"}
                       </button>
                       <span className={`text-[11.5px] ${textMuted}`}>
-                        {siChanges.length ? `Current sum insured: ${Number.isFinite(latestBase) ? formatInr(latestBase) : "—"}. ` : "Only if the sum insured changed during the policy. "}
+                        {history ? `Current sum insured: ${Number.isFinite(latestBase) ? formatInr(latestBase) : "—"}. ` : "Only if the sum insured changed during the policy. "}
                         An increase counts only from the year it took effect.
                       </span>
                     </div>
@@ -844,9 +1030,25 @@ export function PortingAssistPage({ theme }: PortingAssistPageProps) {
             "The policy you intend to port to",
             <div className="space-y-4">
               <div className="grid grid-cols-1 sm:grid-cols-[minmax(0,3fr)_minmax(0,2fr)] gap-x-4 gap-y-4">
-                <Field dark={dark} label="New insurer / plan">
-                  <CustomSelect value={portingPlan} onChange={setPortingPlan} options={planChoices("porting", currentPlan === CUSTOM ? currentPlanCustom : currentPlan)} theme={theme} searchable />
-                  {portingPlan === CUSTOM && <input className={`${inputCls} mt-1.5`} value={portingPlanCustom} onChange={(e) => setPortingPlanCustom(e.target.value)} placeholder="Type the plan name" />}
+                <Field dark={dark} label="New insurer / plans">
+                  {/* Tick one or more: plans recommended together share one result. */}
+                  <div className="flex flex-wrap gap-1.5" role="group" aria-label="Porting plans">
+                    {portingChoices.map((o) => {
+                      const on = portingPlans.some((n) => samePlan(n, o.name));
+                      return (
+                        <button key={o.id} type="button" aria-pressed={on} className={planChipCls(on)} onClick={() => togglePortingPlan(o.name)}>
+                          <span className={planTickCls(on)}>{on && <Check className="w-3 h-3" strokeWidth={3} />}</span>
+                          {o.name}
+                        </button>
+                      );
+                    })}
+                    <button type="button" aria-pressed={portingOther} className={planChipCls(portingOther)} onClick={() => setPortingOther((v) => !v)}>
+                      <span className={planTickCls(portingOther)}>{portingOther && <Check className="w-3 h-3" strokeWidth={3} />}</span>
+                      Other
+                    </button>
+                  </div>
+                  {portingOther && <input className={`${inputCls} mt-1.5`} value={portingPlanCustom} onChange={(e) => setPortingPlanCustom(e.target.value)} placeholder="Type the plan name" />}
+                  {portingPlanNames.length > 1 && <p className={`text-[11.5px] mt-1.5 ${textMuted}`}>One combined result for {portingPlanNames.length} plans (same waiting periods).</p>}
                 </Field>
                 <Field dark={dark} label="New sum insured (₹)">
                   {amountInput(newSi, setNewSi, "e.g., 20,00,000")}
@@ -1009,6 +1211,7 @@ export function PortingAssistPage({ theme }: PortingAssistPageProps) {
             textMuted={textMuted}
             currentPlanName={currentPlanName}
             portingPlanName={portingPlanName}
+            portingPlanNames={portingPlanNames}
             yearName={yearName}
             portingRenewal={formatDate(py.portingRenewal)}
             holdingSince={formatDate(py.commencedYears[0].start)}
@@ -1186,35 +1389,11 @@ function buildColumns(result: PortingResult, items: WaitingItemResult[], yearNam
     else if (existingCount > 1 && c.first.kind === "base" && c.first.effectiveFromPolicyYear && c.first.effectiveFromPolicyYear > result.joinedInPolicyYear)
       c.title = `Added ${yearName(c.first.effectiveFromPolicyYear)}`;
     else if (existingCount > 1 && c.first.kind === "bonus") c.title = "Accrued bonus";
-    else c.title = "Existing cover";
+    else c.title = existingCount > 1 ? "Base cover" : "Eligible cover";
     // The accrued bonus rides with the newest cover (see the bonus note in the result); say so in the heading.
     if (!c.enhanced && c.first.kind === "base" && c.title.startsWith("Added ") && c.portionKeys.includes("bonus")) c.title += " + bonus";
   }
   return cols;
-}
-
-/**
- * One explanation for every member. A single member keeps the plain wording.
- * With several members (one plan, so the cover is the same for all), the
- * cover lines appear once, then each member's years of cover and waiting
- * periods, then one closing note. Lines are taken from the engine's own
- * wording (buildCustomerExplanation), whose layout is: heading, blank, years,
- * eligible cover, new sum insured, blank, "Waiting periods under …:",
- * bullets/notes, blank, closing note.
- */
-function buildCombinedExplanation(outcomes: { label: string; result: PortingResult }[], opts: { newPlanName?: string; existingPlanName?: string }): string {
-  if (outcomes.length === 1) return buildCustomerExplanation(outcomes[0].result, opts);
-  const texts = outcomes.map((o) => buildCustomerExplanation(o.result, opts).split("\n"));
-  const first = texts[0];
-  const out: string[] = [first[0], "", first[3], first[4], "", first[6]];
-  outcomes.forEach((o, i) => {
-    const t = texts[i];
-    const body = t.slice(7, t.length - 1);
-    while (body.length && body[body.length - 1] === "") body.pop();
-    out.push("", `${o.label} – ${t[2].charAt(0).toLowerCase()}${t[2].slice(1)}`, ...body);
-  });
-  out.push("", first[first.length - 1]);
-  return out.join("\n");
 }
 
 /** Row keys of the waiting-period table: "initial" plus each item's key. */
@@ -1310,7 +1489,13 @@ function generalTitle(r: PortingResult, key: string): { name: string; detail: st
 }
 
 
-type Tone = "done" | "left" | "fresh" | "neutral";
+/**
+ * Status colour of a waiting period: completed, 1 year left, 2 years left,
+ * and fresh / 3+ years. The text in the pill always says the same thing, so
+ * the colour is never the only signal.
+ */
+type Tone = "done" | "left1" | "left2" | "fresh" | "neutral";
+const toneForRemaining = (remaining: number): Tone => (remaining <= 0 ? "done" : remaining === 1 ? "left1" : remaining === 2 ? "left2" : "fresh");
 /** Status of one waiting period on one column of the table (shared by the result card and the image). */
 function cellStatus(c: Column, item: WaitingItemResult | null, result: PortingResult): { tone: Tone; text: string; note: string } {
   if (!item) {
@@ -1324,16 +1509,23 @@ function cellStatus(c: Column, item: WaitingItemResult | null, result: PortingRe
   // Once a waiting period is served, how long ago doesn't matter: no years note.
   if (r.remainingYears === 0) return { tone: "done", text: "Completed", note: c.enhanced ? note : "" };
   if (c.enhanced || r.creditYears === 0) return { tone: "fresh", text: `${yearsText(r.remainingYears)} apply`, note };
-  return { tone: "left", text: `${yearsText(r.remainingYears)} left`, note };
+  return { tone: toneForRemaining(r.remainingYears), text: `${yearsText(r.remainingYears)} left`, note };
 }
 
 function itemTitle(item: WaitingItemResult): string {
   return item.kind === "specific_general" ? "Specific diseases" : item.name;
 }
-/** "Declared" column: the calendar year a PED was declared, or "New" when disclosed at porting. */
+/** "Declaration" column: when the PED was declared, or that it is declared now, at porting. */
 function declaredLabel(item: WaitingItemResult | null, yearName: (y: number) => string): string {
   if (!item || item.kind !== "ped") return "";
-  return item.declaredInPolicyYear == null ? "New" : yearName(item.declaredInPolicyYear);
+  return item.declaredInPolicyYear == null ? "New at porting" : `Declared ${yearName(item.declaredInPolicyYear)}`;
+}
+/** Short amount for table headings: ₹15L, ₹2.5Cr, ₹50,000. */
+function shortInr(n: number): string {
+  const t = (x: number) => String(Math.round(x * 100) / 100);
+  if (n >= 1_00_00_000) return `₹${t(n / 1_00_00_000)}Cr`;
+  if (n >= 1_00_000) return `₹${t(n / 1_00_000)}L`;
+  return `₹${Math.round(n).toLocaleString("en-IN")}`;
 }
 
 function itemNote(item: WaitingItemResult, result: PortingResult, yearName: (y: number) => string): string {
@@ -1357,6 +1549,7 @@ function ResultView({
   textMuted,
   currentPlanName,
   portingPlanName,
+  portingPlanNames,
   yearName,
   portingRenewal,
   holdingSince,
@@ -1369,6 +1562,7 @@ function ResultView({
   textMuted: string;
   currentPlanName: string;
   portingPlanName: string;
+  portingPlanNames: string[];
   yearName: (y: number) => string;
   portingRenewal: string;
   holdingSince: string;
@@ -1390,7 +1584,11 @@ function ResultView({
     if (!b || bases.length < 2) return null;
     return { amount: b.amount, year: yearName(bases[bases.length - 1].effectiveFromPolicyYear ?? 1) };
   })();
-  const explanation = buildCombinedExplanation(outcomes, { newPlanName: portingPlanName, existingPlanName: currentPlanName });
+  // Same results as the image; WhatsApp bold (*…*) is kept as literal asterisks.
+  const explanation = buildWhatsAppExplanation(
+    outcomes.map((o) => ({ label: o.label, result: o.result })),
+    { planNames: portingPlanNames },
+  );
 
   const copyExplanation = async () => {
     try {
@@ -1447,7 +1645,7 @@ function ResultView({
               {copied ? <Check className="w-4 h-4" /> : <Copy className="w-4 h-4" />}
               {copied ? "Copied" : "Copy explanation"}
             </button>
-            <span className={`text-[11px] font-semibold ${textMuted}`}>Customer explanation (draft wording – final text to be supplied)</span>
+            <span className={`text-[11px] font-semibold ${textMuted}`}>Customer message, ready to paste into WhatsApp</span>
           </div>
           <textarea
             readOnly
@@ -1477,10 +1675,12 @@ const IMG = {
   muted: "#334155",
   line: "#cbd5e1",
   soft: "#f6f8fb",
+  // Soft, muted fills; same meaning in every table.
   tone: {
-    done: { bg: "#e7f6ef", fg: "#065f46" },
-    left: { bg: "#e8f0fe", fg: "#1e40af" },
-    fresh: { bg: "#fff3dc", fg: "#92400e" },
+    done: { bg: "#e5f3ea", fg: "#1d6b3f" },
+    left1: { bg: "#e6eef9", fg: "#1f4f8a" },
+    left2: { bg: "#fbf0d9", fg: "#8a5a06" },
+    fresh: { bg: "#fbe6de", fg: "#9a3b1b" },
     neutral: { bg: "#eef1f5", fg: "#334155" },
   } as Record<Tone, { bg: string; fg: string }>,
 };
@@ -1606,18 +1806,17 @@ function PortingImage({
     const bonus = result.portions.find((p) => p.kind === "bonus")?.amount ?? 0;
     const generalRows: (WaitingItemResult | null)[] = [...(!show.rows || show.rows.includes(INITIAL_ROW) ? [null] : []), ...items.filter((i) => i.kind !== "ped")];
     const pedItems = items.filter((i) => i.kind === "ped");
-    const headCell = { padding: "8px 12px", fontSize: 13, fontWeight: 800, color: IMG.muted, letterSpacing: 0.4 } as const;
+    const headCell = { padding: "9px 10px 9px 12px", fontSize: 12, fontWeight: 800, color: IMG.muted, letterSpacing: 0.2, whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" } as const;
     const renderTable = (rowsIn: (WaitingItemResult | null)[], peds: boolean) => {
-      const gridCols = `minmax(0,1.25fr) ${peds ? "minmax(0,0.55fr) " : ""}${columns.map(() => "minmax(0,1fr)").join(" ")}`;
+      const gridCols = `minmax(0,1.15fr) ${peds ? "minmax(0,0.9fr) " : ""}${columns.map(() => "minmax(0,1fr)").join(" ")}`;
       return (
         <div style={{ border: `1px solid ${IMG.line}`, borderRadius: 10, overflow: "hidden" }}>
           <div style={{ display: "grid", gridTemplateColumns: gridCols, background: IMG.soft, borderBottom: `1px solid ${IMG.line}` }}>
             <div style={headCell}>{peds ? "MEDICAL CONDITION" : "WAITING PERIOD"}</div>
-            {peds && <div style={headCell}>DECLARED</div>}
+            {peds && <div style={headCell}>DECLARATION</div>}
             {columns.map((c) => (
               <div key={c.key} style={headCell}>
-                {c.title.toUpperCase()}
-                <div style={{ color: IMG.ink, letterSpacing: 0, marginTop: 1, whiteSpace: "nowrap" }}>{formatInr(c.amount)}</div>
+                {c.title.toUpperCase()} <span style={{ color: IMG.ink }}>({shortInr(c.amount)})</span>
               </div>
             ))}
           </div>
@@ -1627,7 +1826,7 @@ function PortingImage({
                 <div style={{ fontSize: 15, fontWeight: 800, color: IMG.ink }}>{item ? itemTitle(item) : "Initial waiting period"}</div>
                 {!peds && <div style={{ fontSize: 13, color: IMG.muted, marginTop: 2 }}>{item ? `${yearsText(item.waitingYears)} wait` : `${result.initialWaitingDays} days`}</div>}
               </div>
-              {peds && <div style={{ padding: "4px 12px 14px", fontSize: 15, fontWeight: 700, color: IMG.ink }}>{declaredLabel(item, yearName)}</div>}
+              {peds && <div style={{ padding: "4px 12px 14px", fontSize: 14, fontWeight: 700, color: IMG.ink }}>{declaredLabel(item, yearName)}</div>}
               {columns.map((c) => {
                 const s = cellStatus(c, item, result);
                 return (
@@ -1713,7 +1912,7 @@ function PortingImage({
                     Math.max(0.6, 1 - i * 0.18),
                   ),
                 )
-              : legend(COLOURS.existing, "Existing cover", baseTotal, show.years ? `(${yearsText(base[0]?.completedYears ?? result.completedYears)})` : undefined)}
+              : legend(COLOURS.existing, "Base cover", baseTotal, show.years ? `(${yearsText(base[0]?.completedYears ?? result.completedYears)})` : undefined)}
             {bonus > 0 && legend(COLOURS.bonus, "Accrued bonus", bonus)}
             {result.enhancedAmount > 0 && legend(COLOURS.enhanced, "Enhanced cover", result.enhancedAmount)}
           </div>
@@ -1760,7 +1959,7 @@ function PortingImage({
   /** One general waiting period that differs between members: a titled table with a row per member. */
   const byMemberTable = (key: string, columns: Column[], first: boolean) => {
     const t = generalTitle(outcomes[0].result, key);
-    const head = { padding: "8px 12px", fontSize: 13, fontWeight: 800, color: IMG.muted, letterSpacing: 0.4 } as const;
+    const head = { padding: "9px 10px 9px 12px", fontSize: 12, fontWeight: 800, color: IMG.muted, letterSpacing: 0.2, whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" } as const;
     const gridCols = `minmax(0,1.25fr) ${columns.map(() => "minmax(0,1fr)").join(" ")}`;
     return (
       <div key={key} style={{ marginTop: first ? 0 : 16 }}>
@@ -1772,8 +1971,7 @@ function PortingImage({
             <div style={head}>MEMBER</div>
             {columns.map((c) => (
               <div key={c.key} style={head}>
-                {c.title.toUpperCase()}
-                <div style={{ color: IMG.ink, letterSpacing: 0, marginTop: 1, whiteSpace: "nowrap" }}>{formatInr(c.amount)}</div>
+                {c.title.toUpperCase()} <span style={{ color: IMG.ink }}>({shortInr(c.amount)})</span>
               </div>
             ))}
           </div>
@@ -1811,7 +2009,8 @@ function PortingImage({
           <div style={{ backgroundColor: IMG.headerBg, borderBottom: `3px solid ${IMG.headerRule}`, padding: "20px 26px 18px", display: "flex", justifyContent: "space-between", alignItems: "flex-start", gap: 16 }}>
             <div>
               <div style={{ fontSize: 13, fontWeight: 800, letterSpacing: 1.2, color: "rgba(255,255,255,0.92)" }}>PORTING SUMMARY</div>
-              <div style={{ fontSize: 25, fontWeight: 800, color: "#ffffff", marginTop: 4, lineHeight: 1.25 }}>
+              {/* Two recommended plans make a long title: step the size down so it stays on one or two lines. */}
+              <div style={{ fontSize: `${(currentPlanName || "Current policy").length + (portingPlanName || "New plan").length > 46 ? 21 : 25}px`, fontWeight: 800, color: "#ffffff", marginTop: 4, lineHeight: 1.25 }}>
                 {currentPlanName || "Current policy"} <span style={{ color: "#7dd3fc" }}>→</span> {portingPlanName || "New plan"}
               </div>
               <div style={{ fontSize: 15, color: "rgba(255,255,255,0.92)", marginTop: 5 }}>
