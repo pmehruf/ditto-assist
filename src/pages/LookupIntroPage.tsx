@@ -612,7 +612,7 @@ function LookupIntroPageContent({
                 </div>
                 {/* An odd last tile spans both columns so the 2-column
                     grid never leaves an empty cell. */}
-                <div className="shrink-0 grid grid-cols-2 gap-[clamp(6px,1vh,10px)] [&>*:last-child:nth-child(odd)]:col-span-2">
+                <div className="shrink-0 grid grid-cols-2 gap-[clamp(6px,1vh,10px)] [&>*:last-child:nth-child(odd)]:col-span-2 lg:grid-cols-none lg:grid-flow-col lg:auto-cols-fr lg:[&>*:last-child:nth-child(odd)]:col-span-1">
                   {visibleQuality.map((mod) => renderTile(mod, true))}
                 </div>
               </div>

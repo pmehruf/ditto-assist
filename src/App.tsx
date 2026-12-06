@@ -5420,7 +5420,9 @@ export default function App() {
           just the lookup intro. Wrapped in the same centering/padding
           classes as <main> so it lines up edge-to-edge with the page
           content exactly like the original design did. */}
-      <div className="shrink-0 relative z-10 w-full p-3 sm:p-4 lg:p-5 pt-0 sm:pt-0 lg:pt-0">
+      {/* pt-3/lg:pt-4: a small, fixed gap between the page content and the
+          footer line, so cards never sit flush against it (owner, 6 Dec 2026). */}
+      <div className="shrink-0 relative z-10 w-full p-3 sm:p-4 lg:p-5 pt-3 sm:pt-3 lg:pt-4">
         <div className="page-container">
           <div
             style={{ borderColor: !isDark && activeTab !== "smoke_test" ? "#707a80" : undefined }}
