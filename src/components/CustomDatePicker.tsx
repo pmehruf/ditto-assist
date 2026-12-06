@@ -203,9 +203,7 @@ export function CustomDatePicker({
     const spaceBelow = window.innerHeight - rect.bottom;
     const spaceAbove = rect.top;
     setOpenUpward(spaceBelow < PANEL_HEIGHT_ESTIMATE + 24 && spaceAbove > spaceBelow);
-    // Same --app-zoom double-multiplication fix CustomSelect.tsx applies
-    // to its own portaled panel — see that file's comment on why a fixed-
-    // position descendant of a zoomed <html> needs this correction.
+    // A fixed panel inside the zoomed <html> needs screen px divided by the zoom (see autoZoom.ts).
     const zoom = parseFloat(getComputedStyle(document.documentElement).getPropertyValue("--app-zoom")) || 1;
     const margin = 8;
     const panelWidth = 264;

@@ -3,7 +3,7 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
-import { useState, type ReactNode } from "react";
+import { useRef, useState, type ReactNode } from "react";
 import {
   Sparkles,
   ChartColumnIncreasing,
@@ -23,7 +23,6 @@ import { HomeAnnouncementCard } from "../components/HomeAnnouncementCard";
 import { AnnouncementCounterCard } from "../components/AnnouncementCounterCard";
 import { AnnouncementStatModal } from "../components/AnnouncementStatModal";
 import { useAppViewport } from "../hooks/useAppViewport";
-import { useMeasuredHeight } from "../hooks/useMeasuredHeight";
 import { QAAnnouncement } from "../types/announcements";
 import { LoggedUser } from "../types/user";
 import { TrainingHomePage } from "./TrainingHomePage";
@@ -130,7 +129,7 @@ function SectionLabel({
   size?: "md" | "lg";
 }) {
   return (
-    <div className={`flex items-center gap-2 select-none ${size === "lg" ? "mb-[clamp(6px,calc(1vh/var(--app-zoom,1)),12px)]" : "mb-[clamp(3px,calc(0.7vh/var(--app-zoom,1)),12px)]"}`}>
+    <div className={`flex items-center gap-2 select-none ${size === "lg" ? "mb-[clamp(6px,1vh,12px)]" : "mb-[clamp(3px,0.7vh,12px)]"}`}>
       <span style={{ color: hex }}>{icon}</span>
       <span
         style={{ color: hex }}
@@ -230,7 +229,6 @@ function LookupIntroPageContent({
   // height-matching effect that keeps the right column's height in sync
   // with it — below `lg` the page is a simple stacked single column and
   // neither applies.
-  // Zoom-aware (see autoZoom.ts) so it matches the `lg:` classes exactly.
   const isDesktop = useAppViewport().width >= 1024;
 
   // LEFT COLUMN height, measured live — Workspace Tools (the merged tools
@@ -241,7 +239,7 @@ function LookupIntroPageContent({
   // construction — not by hand-computed guesswork: the browser's own layout
   // of the left column is the source of truth, so this stays correct even
   // if tile labels wrap differently.
-  const [leftColRef, announcementHeightPx] = useMeasuredHeight(isDesktop);
+  const leftColRef = useRef<HTMLDivElement>(null);
 
   // QA PERFORMANCE COLUMN height (QA Performance + Announcement Counter +
   // the 4 reference tiles), measured the exact same way, applied to Did You
@@ -262,7 +260,7 @@ function LookupIntroPageContent({
   // Did You Know's own `h-full` + internal scroll body (see
   // DidYouKnowCard.tsx) resolves against a genuine definite height and
   // contains any FAQ length without affecting this column's height at all.
-  const [qaColRef, qaColHeightPx] = useMeasuredHeight(isDesktop);
+  const qaColRef = useRef<HTMLDivElement>(null);
 
   // PRIMARY — the tools an advisor reaches for every day.
   const ADVISORY_WORKSPACE: QuickActionTile[] = [
@@ -416,7 +414,7 @@ function LookupIntroPageContent({
           // needs the heavier look this originally shipped with (e.g. a
           // single-row, few-tiles case) — not used by the current render
           // path.
-          compact ? "p-[clamp(8px,calc(1.1vh/var(--app-zoom,1)),12px)]" : "p-[clamp(14px,calc(1.8vh/var(--app-zoom,1)),20px)]"
+          compact ? "p-[clamp(8px,1.1vh,12px)]" : "p-[clamp(14px,1.8vh,20px)]"
         } ${
           comingSoon
             ? theme === "dark"
@@ -491,7 +489,7 @@ function LookupIntroPageContent({
         // explicit request, so the page's content never reads as pinned
         // edge-to-edge against the footer bar below it, regardless of how
         // tall the viewport is.
-        className={`w-full max-w-[1900px] mx-auto font-sans flex flex-col flex-1 min-h-0 gap-[clamp(10px,calc(1.8vh/var(--app-zoom,1)),24px)] pb-6 ${
+        className={`w-full font-sans flex flex-col flex-1 min-h-0 gap-[clamp(10px,1.8vh,24px)] pb-6 ${
           theme === "dark" ? "text-[#FFFFFF]" : "text-stone-900"
         }`}
       >
@@ -502,7 +500,7 @@ function LookupIntroPageContent({
             <div className="w-6 h-0.5 flex-shrink-0 self-center" style={{ backgroundColor: "var(--accent)" }} />
             <h1
               className={`font-black tracking-tight truncate ${theme === "dark" ? "text-white" : "text-stone-900"}`}
-              style={{ fontSize: "clamp(20px, calc(2.4vw/var(--app-zoom,1)), 26px)" }}
+              style={{ fontSize: "clamp(20px, 2.4vw, 26px)" }}
             >
               {getGreeting()}{firstName ? `, ${firstName}` : ""}.
             </h1>
@@ -535,9 +533,9 @@ function LookupIntroPageContent({
             below) — so the two columns' bottoms land on exactly the same
             line, it's just that "the left column's height" now means its
             true natural content height, not an inflated stretched one. */}
-        <div className="grid grid-cols-1 lg:grid-cols-[minmax(0,2.3fr)_minmax(0,1fr)] lg:items-start gap-[clamp(10px,calc(1.8vh/var(--app-zoom,1)),24px)] flex-1 min-h-0">
+        <div className="grid grid-cols-1 lg:grid-cols-[minmax(0,2.3fr)_minmax(0,1fr)] lg:content-start lg:items-start gap-[clamp(10px,1.8vh,24px)] flex-1 min-h-0">
           {/* LEFT — 2/3: Workspace Tools, QA Performance, Did you know. */}
-          <div ref={leftColRef} className="min-w-0 flex flex-col gap-[clamp(10px,calc(1.8vh/var(--app-zoom,1)),24px)] min-h-0">
+          <div ref={leftColRef} className="min-w-0 flex flex-col gap-[clamp(10px,1.8vh,24px)] min-h-0">
             {/* WORKSPACE TOOLS — row 1 only: the primary Advisory Workspace
                 tools (Declaration Assist, Product Assist, Cover Projection
                 Assist, Specific Illness Assist) — the
@@ -551,7 +549,7 @@ function LookupIntroPageContent({
             {visibleAdvisory.length > 0 && (
               <div className="shrink-0">
                 <SectionLabel icon={<Briefcase className="w-4 h-4" />} text="Workspace Tools" hex={lightSafe("#0EA5E9", theme)} size="lg" />
-                <div className="grid grid-cols-1 xs:grid-cols-2 lg:grid-cols-4 gap-[clamp(8px,calc(1.2vh/var(--app-zoom,1)),12px)]">
+                <div className="grid grid-cols-1 xs:grid-cols-2 lg:grid-cols-4 gap-[clamp(8px,1.2vh,12px)]">
                   {visibleAdvisory.map((mod) => renderTile(mod, true))}
                 </div>
               </div>
@@ -572,7 +570,7 @@ function LookupIntroPageContent({
                 technique `announcementHeightPx` already uses for the
                 Updates card). Below `lg` the measurement resets to null and
                 everything renders at natural height, stacked. */}
-            <div className="grid grid-cols-1 lg:grid-cols-[320px_minmax(0,1fr)] gap-[clamp(10px,calc(1.8vh/var(--app-zoom,1)),24px)]">
+            <div className="grid grid-cols-1 lg:grid-cols-[320px_minmax(0,1fr)] gap-[clamp(10px,1.8vh,24px)]">
               {/* LEFT — Did You Know. Fixed to `qaColHeightPx` (see above) —
                   a genuine, definite pixel height, so its own `h-full` +
                   internal `flex-1 min-h-0 overflow-y-auto` body (see
@@ -583,7 +581,11 @@ function LookupIntroPageContent({
                   fixes). The card's overall height still fills the space
                   next to QA Performance + Announcement Counter + the tiles
                   below them, right down to their shared bottom line. */}
-              <div className="min-w-0" style={isDesktop && qaColHeightPx ? { height: qaColHeightPx } : undefined}>
+              {/* Height comes from CSS, not a JS measurement (6 Dec 2026): h-0 +
+                  min-h-full makes this cell add nothing to the row's height
+                  but fill whatever the QA column next to it sets, so it can
+                  never keep a stale size after a screen/zoom change. */}
+              <div className="min-w-0 lg:h-0 lg:min-h-full lg:flex lg:flex-col lg:[&>*]:flex-1 lg:[&>*]:min-h-0">
                 <DidYouKnowCard theme={theme} />
               </div>
               {/* RIGHT — QA Performance, Announcement Counter, then the 4
@@ -591,7 +593,7 @@ function LookupIntroPageContent({
                   Did You Know's height above is measured from. All three
                   stay `shrink-0` at their own natural height — including
                   the tile grid now (previously force-fit to a fixed
-                  `clamp(160px,calc(20vh/var(--app-zoom,1)),220px)`, a leftover from when Did You
+                  `clamp(160px,20vh,220px)`, a leftover from when Did You
                   Know itself used to be capped at that height; the tiles'
                   actual content is much shorter, so that fixed height just
                   stretched each tile row and read as mostly-empty cards —
@@ -600,7 +602,7 @@ function LookupIntroPageContent({
                   automatically equal QA Performance's own width, since both
                   share this same column — no separate width matching
                   needed. */}
-              <div ref={qaColRef} className="min-w-0 flex flex-col gap-[clamp(10px,calc(1.8vh/var(--app-zoom,1)),24px)]">
+              <div ref={qaColRef} className="min-w-0 flex flex-col gap-[clamp(10px,1.8vh,24px)]">
                 <div className="shrink-0">
                   <QaPerformancePeek
                     theme={theme}
@@ -613,7 +615,7 @@ function LookupIntroPageContent({
                 </div>
                 {/* An odd last tile spans both columns so the 2-column
                     grid never leaves an empty cell. */}
-                <div className="shrink-0 grid grid-cols-2 gap-[clamp(6px,calc(1vh/var(--app-zoom,1)),10px)] [&>*:last-child:nth-child(odd)]:col-span-2">
+                <div className="shrink-0 grid grid-cols-2 gap-[clamp(6px,1vh,10px)] [&>*:last-child:nth-child(odd)]:col-span-2 lg:grid-cols-none lg:grid-flow-col lg:auto-cols-fr lg:[&>*:last-child:nth-child(odd)]:col-span-1">
                   {visibleQuality.map((mod) => renderTile(mod, true))}
                 </div>
               </div>
@@ -630,10 +632,9 @@ function LookupIntroPageContent({
               min-h-0`, so the card automatically absorbs "measured total
               minus the label and gap" with no separate calculation, and
               still lands its bottom edge exactly on the left column's. */}
-          <div
-            className="min-w-0 min-h-0 flex flex-col gap-[clamp(6px,calc(1vh/var(--app-zoom,1)),12px)]"
-            style={isDesktop && announcementHeightPx ? { height: announcementHeightPx } : undefined}
-          >
+          {/* Same CSS-only height as Did You Know: ends exactly where the left
+              column ends, with no JS measurement to go stale. */}
+          <div className="min-w-0 min-h-0 flex flex-col gap-[clamp(6px,1vh,12px)] lg:h-0 lg:min-h-full">
             <div className="flex items-center justify-between gap-2 shrink-0">
               <div className="flex items-center gap-2 select-none min-w-0">
                 {/* Aqua blue (#0EA5E9), same hex SectionLabel uses for

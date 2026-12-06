@@ -20,16 +20,24 @@
    `dark:` utility follow that toggle instead of the OS setting. */
 @custom-variant dark (&:where(.dark, .dark *));
 
-/* Screen-size variants follow the ZOOMED viewport, not the raw window.
-   The app applies CSS `zoom` to <html> (see src/utils/autoZoom.ts), and
-   media queries ignore that zoom — so a 1536px-wide laptop at zoom 0.8
-   (1920px of room) would still get its "1536px" layout. autoZoom.ts writes
-   the breakpoints the zoomed viewport has reached into <html data-vp>, and
-   these variants read it instead. Same names and widths as Tailwind's
-   defaults (overriding them keeps their usual order), plus:
-     xs:    480px and up (was min-[480px]:)
-     3xl:   1800px and up (was min-[1800px]:)
-     short: zoomed height under 800px (was [@media(max-height:799px)]:) */
+/* ---------- Breakpoints (layout structure only, never font tweaks) ----------
+   The app scales proportionally with the browser WINDOW width (CSS zoom on
+   <html>, 100% up to 1536px, up to 135% beyond; see src/utils/autoZoom.ts,
+   owner decision 6 Dec 2026). Media queries ignore that zoom, so each
+   breakpoint variant reads <html data-vp>, which lists the breakpoints the
+   ZOOMED width has reached. The same window size gives the same layout on
+   any monitor. Tiers agreed with the owner (in zoomed CSS px):
+     below md (768)      mobile, stacked
+     md   768-1023        compact
+     lg   1024-1439       standard desktop, multi-column
+     2xl  1440-1919       expanded: more content width, same proportions
+     3xl  1920 and up     wide
+   sm (640), xl (1280) and xs (480) remain as minor in-between steps. */
+@theme {
+  --breakpoint-xs: 30rem;
+  --breakpoint-2xl: 90rem;
+  --breakpoint-3xl: 120rem;
+}
 @custom-variant xs (&:where(html[data-vp~="xs"], html[data-vp~="xs"] *));
 @custom-variant sm (&:where(html[data-vp~="sm"], html[data-vp~="sm"] *));
 @custom-variant md (&:where(html[data-vp~="md"], html[data-vp~="md"] *));
@@ -37,7 +45,6 @@
 @custom-variant xl (&:where(html[data-vp~="xl"], html[data-vp~="xl"] *));
 @custom-variant 2xl (&:where(html[data-vp~="2xl"], html[data-vp~="2xl"] *));
 @custom-variant 3xl (&:where(html[data-vp~="3xl"], html[data-vp~="3xl"] *));
-@custom-variant short (&:where(html[data-vp~="short"], html[data-vp~="short"] *));
 
 /* ====================================================================
    1. DESIGN TOKENS
@@ -95,15 +102,16 @@
   --text-meta: 10px;
   --leading-meta: 13px;
 
-  /* ---------- Container widths ----------
-     Two tiers, both already in use in App.tsx (the top header bar runs
-     slightly wider than the body/footer content column) — tokenized here so
-     both stay a single source of truth instead of two independently
-     hardcoded pixel values that can silently drift apart. Keeps wide
-     monitors from letting content stretch edge-to-edge: extra width becomes
-     margin, not more content per row. */
-  --container-shell: 1850px;
-  --container-content: 1550px;
+  /* ---------- Page layout (one system for every page) ----------
+     Content fills about 96% of the space beside the sidebar and grows with
+     the browser window. --container-content is only a generous ceiling for
+     very wide windows (an ultra-wide or 4K monitor at 100%), where lines and
+     cards would otherwise stretch too far to read comfortably. Pages must
+     not add their own outer max-widths on top of this. */
+  --page-gutter: clamp(12px, 1.6vw, 32px);
+  --page-fill: 96%;
+  --container-shell: 2400px;
+  --container-content: 2400px;
 
   /* ---------- Radius ----------
      NOTE: names must not collide with Tailwind's --radius-sm/md/lg/xl/2xl,
@@ -235,6 +243,18 @@
   --input-border-hover: #A9B7C8;
   --input-text: #1E293B;
   --option-bg: #D9E1EC;
+
+  /* Form fields and card headers on form pages (Porting Assist). Fields
+     sit clearly darker than the white card; the card header is a mid
+     blue-grey band, one step deeper than the fields so the two never read
+     as the same shade, with dark text (not the old navy band). */
+  --form-field-bg: #E6EBF2;
+  --form-field-border: #BFCAD7;
+  --form-field-border-hover: #9FAFC2;
+  --card-header-bg: #D3DDE9;
+  --card-header-border: #BCC9D8;
+  --card-header-text: #13263A;
+  --card-header-muted: #4A5B70;
 
   /* Tables */
   --table-header-bg: #EEF1F5;
@@ -414,6 +434,16 @@
   --input-text: #E2E8F0;
   --option-bg: #0D2740;
 
+  /* Form fields and card headers on form pages — dark values unchanged
+     from the Porting Assist sign-off (5 Dec 2026). */
+  --form-field-bg: #1F3850;
+  --form-field-border: #35536F;
+  --form-field-border-hover: #4A6C8E;
+  --card-header-bg: #1A3047;
+  --card-header-border: rgba(255, 255, 255, 0.08);
+  --card-header-text: #EEF4FB;
+  --card-header-muted: #8CA0B3;
+
   /* Tables — header/hover now distinct tiers instead of both matching the
      old flat #0A1528, so the header reads as chrome and hover reads as
      feedback rather than both disappearing into the row color. */
@@ -552,12 +582,6 @@ html {
    components inside the viewport/their parent (Viewport → App shell →
    Component → Content) instead of growing with their content.
 
-   vh-based caps divide by --app-zoom for the same reason the app shell
-   does (see autoZoom.ts): CSS `zoom` renders a vh length `zoom`x larger
-   without reducing the vh count, so a plain max-h-[85vh] modal paints at
-   ~108% of the screen on a zoomed (large) monitor and its footer actions
-   fall off-screen.
-
    - .vp-modal      overlay/dialog panel: capped to the viewport
                     (default 85vh, override with --vp-max-h) with a 1rem
                     margin each side. Pair with .vp-scroll on the body, or
@@ -576,8 +600,16 @@ html {
    Layered as components so a utility on the same element still wins.
    -------------------------------------------------------------- */
 @layer components {
+  /* The one page-content wrapper (App.tsx main area and footer). */
+  .page-container {
+    width: 100%;
+    max-width: var(--container-content);
+    margin-inline: auto;
+  }
+  :where(html[data-vp~="lg"]) .page-container { width: var(--page-fill); }
   .vp-modal {
     min-width: 0;
+    /* vh/vw render zoom x larger under <html> zoom; divide it back out. */
     max-width: calc(100vw / var(--app-zoom, 1) - 2rem);
     max-height: calc(var(--vp-max-h, 85vh) / var(--app-zoom, 1));
   }
@@ -593,6 +625,15 @@ html {
     overflow: auto;
     overscroll-behavior: contain;
     overflow-wrap: anywhere;
+  }
+  /* Every table's direct container scrolls sideways when the table is wider
+     than the space it has, so a wide table never pushes the page past the
+     viewport (one rule for the whole app instead of a wrapper per page).
+     :where() keeps it at zero specificity, so any container that already
+     sets its own overflow keeps it. */
+  :where(.page-container div:has(> table)) {
+    max-width: 100%;
+    overflow-x: auto;
   }
   .vp-table-wrap {
     max-width: 100%;
@@ -1317,6 +1358,20 @@ html:not(.dark) textarea:not(:disabled):not(:focus):hover {
 }
 html:not(.dark) input:focus, html:not(.dark) select:focus, html:not(.dark) textarea:focus {
   border-color: var(--accent);
+}
+
+/* PORTING ASSIST (2026-12): owner wants the form's fields to stand apart from
+   the card: a shade LIGHTER than the card in dark theme, a shade DARKER than
+   the white card in light theme. Done by re-pointing the input tokens inside
+   the page only, so text inputs, the date field and CustomSelect triggers all
+   follow, and every other page keeps the app-wide values. */
+.porting-form {
+  --input-bg: var(--form-field-bg);
+  --input-border: var(--form-field-border);
+  --input-border-hover: var(--form-field-border-hover);
+}
+.dark .porting-form {
+  --surface-hover: #26425e;
 }
 
 /* Dark-theme counterpart (2026-09 fix) — this block never existed before,

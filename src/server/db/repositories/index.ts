@@ -17,6 +17,7 @@ import { PedSuggestionsRepository } from "./pedSuggestionsRepository.js";
 import { SmokeTestPedsRepository } from "./smokeTestPedsRepository.js";
 import { AiMemoryRepository } from "./aiMemoryRepository.js";
 import { PageVisibilityRepository } from "./pageVisibilityRepository.js";
+import { PortingPlanOptionsRepository } from "./portingPlanOptionsRepository.js";
 import { CategoriesRepository } from "./categoriesRepository.js";
 import { PedRepositoryRepository } from "./pedRepositoryRepository.js";
 import { PedAliasesRepository } from "./pedAliasesRepository.js";
@@ -126,6 +127,7 @@ export { AiMemoryRepository, normalizeCondition } from "./aiMemoryRepository.js"
 export type { CreateAiMemoryEntry, AiMemoryStatus } from "./aiMemoryRepository.js";
 
 export { PageVisibilityRepository } from "./pageVisibilityRepository.js";
+export { PortingPlanOptionsRepository } from "./portingPlanOptionsRepository.js";
 
 export { CategoriesRepository } from "./categoriesRepository.js";
 export type { CreateCategoryEntry, UpdateCategoryEntry } from "./categoriesRepository.js";
@@ -280,6 +282,7 @@ export interface Repositories {
   smokeTestPeds: SmokeTestPedsRepository;
   aiMemory: AiMemoryRepository;
   pageVisibility: PageVisibilityRepository;
+  portingPlanOptions: PortingPlanOptionsRepository;
   featureAccess: FeatureAccessRepository;
   departments: DepartmentsRepository;
   orgTeams: OrgTeamsRepository;
@@ -352,6 +355,7 @@ export function createRepositories(db: AnyDb): Repositories {
     smokeTestPeds: new SmokeTestPedsRepository(db),
     aiMemory: new AiMemoryRepository(db),
     pageVisibility: new PageVisibilityRepository(db),
+    portingPlanOptions: new PortingPlanOptionsRepository(db),
     featureAccess: new FeatureAccessRepository(db),
     departments: new DepartmentsRepository(db),
     orgTeams: new OrgTeamsRepository(db),

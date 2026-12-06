@@ -196,18 +196,16 @@ export function LookupPage({
                 and z-10, so the PED suggestion dropdown can float above the
                 guide cards below. */}
             <div
-              className={`min-w-0 min-h-0 relative z-10 rounded-2xl border p-5 short:p-4 flex items-center gap-5 ${
+              className={`min-w-0 min-h-0 relative z-10 rounded-2xl border p-5 flex items-center gap-5 ${
                 theme === "dark"
                   ? "bg-white/[0.02] border-white/[0.08]"
                   : "bg-surface-solid border-stone-300"
               }`}
             >
               <div className="flex-1 min-w-0 flex flex-col gap-2">
-              {/* Plan, then Search & Map, stacked. On short screens (under
-                  800px tall, e.g. a laptop with browser chrome) the two sit
-                  side by side instead, so the page still fits without
-                  scrolling — text sizes are never reduced. */}
-              <div className="shrink-0 flex flex-col gap-3 short:xl:grid short:xl:grid-cols-[2fr_3fr] short:xl:gap-4">
+              {/* Plan, then Search & Map, stacked (the owner's arrangement).
+                  Always stacked: the window height never changes this layout. */}
+              <div className="shrink-0 flex flex-col gap-3">
                 {/* BOX A: Health Insurance Plan */}
                 <div className="px-1 flex flex-col gap-2">
                   <label
