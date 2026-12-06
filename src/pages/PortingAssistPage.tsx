@@ -785,7 +785,7 @@ export function PortingAssistPage({ theme }: PortingAssistPageProps) {
                   {/* Worked out from the inception date, so it can't disagree with it. */}
                   <div
                     className={`${inputCls} !cursor-default flex items-center justify-between gap-2 !bg-transparent border-dashed`}
-                    title={py ? `${yearsText(py.completedYearsAtPorting)} completed at the renewal on ${formatDate(py.portingRenewal)}` : undefined}
+                    title={py ? `Policy age at porting: ${yearsText(py.completedYearsAtPorting)}` : undefined}
                   >
                     <span className={py ? "" : "text-stone-400"}>{py ? `Year ${py.runningPolicyYear}` : startDate ? (pyRaw === "future" ? "Date is in the future" : "Invalid date") : "From inception date"}</span>
                     {py && <span className={`text-[11.5px] font-semibold whitespace-nowrap ${textMuted}`}>auto</span>}
@@ -800,7 +800,7 @@ export function PortingAssistPage({ theme }: PortingAssistPageProps) {
               </div>
               {py && (
                 <p className={`text-[12px] -mt-1 ${textMuted}`}>
-                  <b className={textMain}>{yearsText(py.completedYearsAtPorting)} completed</b> at the renewal on {formatDate(py.portingRenewal)}.
+                  Policy age at porting: <b className={textMain}>{yearsText(py.completedYearsAtPorting)}</b>
                 </p>
               )}
               <div className={insetCls}>
