@@ -13,6 +13,10 @@ import { HEALTH_FAQ_LIBRARY_URL, TERM_FAQ_LIBRARY_URL } from "../constants/produ
 import type { LoggedUser } from "../types/user";
 import { useDialog } from "../hooks/useDialog";
 
+/** Header band + Library/Chat history panel colours (owner, 7 Dec 2026). */
+const PA_CHROME_DARK = "#03101A";
+const PA_CHROME_LIGHT = "#19242D";
+
 /** Health/Term — see the shared "announcement_team" enum this reuses
  * (schema.ts) and server.ts's resolveCallerDomain for the authoritative,
  * server-side version of this same rule. */
@@ -776,10 +780,10 @@ export function ProductAssistPage({ theme, currentUser }: ProductAssistPageProps
             inline (never an overlay) and the whole region scrolls on its
             own once it's taller than the viewport. */}
         <div
-          className="min-w-0 flex flex-col min-h-0 lg:h-full rounded-2xl overflow-hidden"
-          // Dark theme: the same navy as the lifted cards (2026-12 contrast
-          // pass) instead of #020D18, which read as a dark hole below the page.
-          style={{ backgroundColor: dark ? "#0E2235" : "var(--sidebar-bg)" }}
+          className={`min-w-0 flex flex-col min-h-0 lg:h-full rounded-2xl overflow-hidden ${dark ? "border border-white/[0.08]" : ""}`}
+          // Owner's colours (7 Dec 2026): the main sidebar's navy, #03101A in
+          // dark and #19242D in light, shared with the header band below.
+          style={{ backgroundColor: dark ? PA_CHROME_DARK : PA_CHROME_LIGHT }}
         >
           <div className="shrink-0 p-3">
             <ClippedButton
@@ -1019,7 +1023,7 @@ export function ProductAssistPage({ theme, currentUser }: ProductAssistPageProps
               instead of whatever's left over next to the selector. */}
           <div
             className="shrink-0 border-b border-white/[0.08] min-w-0"
-            style={{ backgroundColor: dark ? "#020D18" : "var(--sidebar-bg)" }}
+            style={{ backgroundColor: dark ? PA_CHROME_DARK : PA_CHROME_LIGHT }}
           >
             {scopeLocked ? (
               <div className="flex items-center gap-2 px-4 py-2.5 text-[10.5px] font-semibold min-w-0">
@@ -1342,7 +1346,7 @@ export function ProductAssistPage({ theme, currentUser }: ProductAssistPageProps
               className={`qa-composer flex items-end gap-2 rounded-xl pl-3 pr-1.5 py-1.5 shadow-card transition-colors focus-within:ring-2 ${
                 dark
                   ? "bg-[#1E2C3C] focus-within:ring-white/[0.15]"
-                  : "bg-[#E3E8EF] border border-[var(--border-strong)] focus-within:ring-[#1E2C3C]/15"
+                  : "bg-[#E3E8EF] border border-[#19242D]/35 focus-within:ring-[#19242D]/20"
               }`}
             >
               <textarea
