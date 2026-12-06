@@ -24,14 +24,22 @@ export const STAGING_SERVICE_NAME = "ditto-assist-staging";
 export interface DeploymentFeatures {
   /** Porting Assist (rebuilt, individual only) — staging only until the owner signs it off. */
   portingAssist: boolean;
+  /**
+   * Porting Assist's "Historical sum insured changes" section — on hold
+   * (owner, 7 Dec 2026): staging keeps it for testing, every other
+   * deployment (production included) leaves it out.
+   */
+  portingSiHistory: boolean;
 }
 
 export function resolveDeploymentFeatures(env: Record<string, string | undefined>): DeploymentFeatures {
   const service = env.K_SERVICE?.trim();
   if (service) {
-    return { portingAssist: service === STAGING_SERVICE_NAME };
+    const staging = service === STAGING_SERVICE_NAME;
+    return { portingAssist: staging, portingSiHistory: staging };
   }
-  return { portingAssist: env.PORTING_ASSIST_LOCAL === "true" };
+  const local = env.PORTING_ASSIST_LOCAL === "true";
+  return { portingAssist: local, portingSiHistory: local };
 }
 
 /**

@@ -388,7 +388,12 @@ function LookupIntroPageContent({
   // be shown unconditionally as "the default tab", which leaked it to
   // members of a Group Access group that doesn't tick it — the sidebar hid
   // it but this tile still opened it.)
-  const visibleAdvisory = ADVISORY_WORKSPACE.filter((mod) => hasAccess(mod.featureId, "Viewer"));
+  // Porting Assist stays on the Home row as a masked "Coming Soon" tile for
+  // anyone it is not yet visible to (owner hides it with the feature
+  // visibility tool until launch, 7 Dec 2026); everyone else sees the real tile.
+  const visibleAdvisory = ADVISORY_WORKSPACE.flatMap((mod) =>
+    hasAccess(mod.featureId, "Viewer") ? [mod] : mod.featureId === "porting_assist" ? [{ ...mod, comingSoon: true }] : [],
+  );
   const visibleQuality = [...QUALITY_REFERENCES.filter((mod) => hasAccess(mod.featureId, "Viewer")), OTHER_RESOURCES_TILE];
 
   /** Shared tile renderer for the Workspace Tools grid (icon box size,

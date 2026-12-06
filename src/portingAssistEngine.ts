@@ -450,7 +450,8 @@ export function calculatePorting(input: PortingInput): PortingResult {
     portionKind: p.kind,
     portionLabel: p.label,
     amount: p.amount,
-    status: p.kind === "enhanced" ? "fresh" : p.completedYears >= 1 ? "prior_cover" : "confirm",
+    // A person joining at porting (join year = porting year) has served no time at all, so it starts fresh.
+    status: p.kind === "enhanced" || completedYears === 0 ? "fresh" : p.completedYears >= 1 ? "prior_cover" : "confirm",
   }));
 
   const specificGeneral: WaitingItemResult = {

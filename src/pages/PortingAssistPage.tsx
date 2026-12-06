@@ -45,6 +45,7 @@ import {
   type CoverPortion,
 } from "../portingAssistEngine";
 import { buildWhatsAppExplanation, joinNames } from "../portingExplanation";
+import { PORTING_SI_HISTORY_ENABLED } from "../constants/featureFlags";
 import { getPolicyYearInfo, engineYearAtPorting, formatDate, todayLocal, toIso, type PolicyYearInfo } from "../portingPolicyYear";
 
 interface PortingAssistPageProps {
@@ -91,7 +92,7 @@ interface MemberForm {
   relOther: boolean;
   /** Ticked when this member's details were copied from the member before. */
   sameAsPrevious: boolean;
-  coveredSince: "inception" | "other";
+  coveredSince: "inception" | "other" | "new";
   coveredSinceYear: string;
   hasPed: "no" | "yes";
   peds: PedRow[];
@@ -106,11 +107,13 @@ interface MemberOutcome {
 }
 
 const CUSTOM = "__custom";
+/** Coverage-start choice for a member being added to the policy at porting. */
+const NEW_MEMBER = "__new_member";
 let idCounter = 0;
 const newId = () => `r${Date.now().toString(36)}${(idCounter++).toString(36)}`;
 const digitsOnly = (v: string) => v.replace(/[^\d]/g, "");
 const toNum = (v: string): number => (v.trim() === "" ? NaN : Number(v));
-const newPed = (): PedRow => ({ id: newId(), name: "", declared: "", overrideOn: false, overrideYears: "", overrideReason: "" });
+const newPed = (declared = ""): PedRow => ({ id: newId(), name: "", declared, overrideOn: false, overrideYears: "", overrideReason: "" });
 const newMember = (): MemberForm => ({
   id: newId(),
   name: "",
@@ -162,11 +165,11 @@ const defaultPortingPlans = (opts: PlanOption[]) =>
 const COLOURS = { existing: "#2563eb", bonus: "#0d9488", earlier: "#7c9cc9", enhanced: "#e89d24" };
 /** Thin slate wash over the sum-insured bar so the colours read matte rather than glossy. */
 /**
- * TRIAL (owner, 7 Dec 2026): landscape result image that keeps the original
- * one-line title ("Current plan → New plan(s)"). Set to false to go back to
- * the portrait image with the two-line header.
+ * Result image width (owner, 7 Dec 2026): portrait layout, wide enough for the
+ * original one-line title ("Current plan → New plan(s)") without crowding.
+ * (A landscape trial was tried and dropped.)
  */
-const PORTING_IMAGE_LANDSCAPE = true;
+const IMAGE_WIDTH = 960;
 const BAR_MATTE = "linear-gradient(rgba(30,41,59,0.05), rgba(30,41,59,0.05))";
 
 // ─── Small layout helpers (outside the page so inputs keep focus) ───────────
@@ -401,9 +404,12 @@ export function PortingAssistPage({ theme, pedSuggestions = [] }: PortingAssistP
   const togglePortingPlan = (name: string) =>
     setPortingPlans((cur) => (cur.some((n) => samePlan(n, name)) ? cur.filter((n) => !samePlan(n, name)) : [...cur, name]));
 
-  const joinYearOf = (m: MemberForm) => (m.coveredSince === "inception" ? 1 : toNum(m.coveredSinceYear));
+  // A member added at porting joins in the porting year itself: nothing served, every waiting period starts fresh.
+  const joinYearOf = (m: MemberForm) =>
+    m.coveredSince === "inception" ? 1 : m.coveredSince === "new" ? (py ? engineYearAtPorting(py) : NaN) : toNum(m.coveredSinceYear);
   // A blank change row (shown ready to fill when the section opens) is ignored until something is entered.
-  const filledChanges = siChanges.filter((c) => c.year || c.amount.trim());
+  // On hold outside staging (PORTING_SI_HISTORY_ENABLED): no section, no history used.
+  const filledChanges = PORTING_SI_HISTORY_ENABLED ? siChanges.filter((c) => c.year || c.amount.trim()) : [];
   const history = filledChanges.length > 0;
   const latestBase = (() => {
     if (!history) return toNum(baseSi);
@@ -487,7 +493,7 @@ export function PortingAssistPage({ theme, pedSuggestions = [] }: PortingAssistP
         id: m.id,
         label: memberLabel(members, i),
         result: calculatePorting(buildInput(m)),
-        coveredNote: m.coveredSince === "inception" ? "covered since inception" : `covered since ${yearName(joinYearOf(m))}`,
+        coveredNote: m.coveredSince === "inception" ? "covered since inception" : m.coveredSince === "new" ? "new member, added at porting" : `covered since ${yearName(joinYearOf(m))}`,
       })),
     );
     setResultKey(currentKey);
@@ -629,8 +635,9 @@ export function PortingAssistPage({ theme, pedSuggestions = [] }: PortingAssistP
   const coverageStartOptions: CustomSelectOption[] = [
     { value: "1", label: "Year 1 (Inception)" },
     ...(py ? py.commencedYears.filter((y) => y.policyYear > 1).map((y) => ({ value: String(y.policyYear), label: `Year ${y.policyYear} (from ${formatDate(y.start)})` })) : []),
+    { value: NEW_MEMBER, label: "New member addition (at porting)" },
   ];
-  const coverageStartValue = (m: MemberForm) => (m.coveredSince === "inception" ? "1" : m.coveredSinceYear);
+  const coverageStartValue = (m: MemberForm) => (m.coveredSince === "inception" ? "1" : m.coveredSince === "new" ? NEW_MEMBER : m.coveredSinceYear);
 
   const relationOptions = (m: MemberForm): CustomSelectOption[] => [
     { value: "", label: "-- Select --" },
@@ -663,7 +670,7 @@ export function PortingAssistPage({ theme, pedSuggestions = [] }: PortingAssistP
         const peds = fn(cur.peds);
         return { peds, hasPed: peds.length ? "yes" : "no" };
       });
-    const pedDeclaredOptions: CustomSelectOption[] = [
+    const pedDeclaredOptions: CustomSelectOption[] = m.coveredSince === "new" ? [{ value: "new", label: "Disclosing now, at porting" }] : [
       { value: "", label: "-- When declared --" },
       { value: "join", label: m.coveredSince === "inception" ? "At inception (Year 1)" : `When added${joinIsValid ? ` (Year ${joinYear})` : ""}` },
       { value: "mid", label: "During the policy (choose year)" },
@@ -735,7 +742,7 @@ export function PortingAssistPage({ theme, pedSuggestions = [] }: PortingAssistP
           </div>
         ))}
         <div className="flex flex-wrap items-center gap-3 pt-0.5">
-          <button type="button" className={linkBtnCls} onClick={() => setPeds((rows) => [...rows, newPed()])}>
+          <button type="button" className={linkBtnCls} onClick={() => setPeds((rows) => [...rows, newPed(m.coveredSince === "new" ? "new" : "")])}>
             <Plus className="w-3.5 h-3.5" /> Add another PED
           </button>
           <button type="button" className={`${ghostBtnCls} !py-1 !px-3 !text-[12px] ml-auto`} onClick={close}>
@@ -755,7 +762,7 @@ export function PortingAssistPage({ theme, pedSuggestions = [] }: PortingAssistP
     const editing = editingId === m.id;
     const peds = m.peds.filter((p) => p.name.trim());
     const openEditor = (addNew: boolean) => {
-      if (addNew) updateMember(m.id, (cur) => ({ peds: [...cur.peds.filter((p) => p.name.trim()), newPed()], hasPed: "yes" }));
+      if (addNew) updateMember(m.id, (cur) => ({ peds: [...cur.peds.filter((p) => p.name.trim()), newPed(cur.coveredSince === "new" ? "new" : "")], hasPed: "yes" }));
       setEditingId(m.id);
     };
     return (
@@ -787,7 +794,16 @@ export function PortingAssistPage({ theme, pedSuggestions = [] }: PortingAssistP
             {cellLabel("Coverage start (policy year)")}
             <CustomSelect
               value={coverageStartValue(m)}
-              onChange={(v) => updateMember(m.id, v === "1" ? { coveredSince: "inception", coveredSinceYear: "" } : { coveredSince: "other", coveredSinceYear: v })}
+              onChange={(v) =>
+                updateMember(m.id, (cur) =>
+                  v === "1"
+                    ? { coveredSince: "inception", coveredSinceYear: "" }
+                    : v === NEW_MEMBER
+                      ? // Nothing was declared on the current policy: every PED is disclosed now, at porting.
+                        { coveredSince: "new", coveredSinceYear: "", peds: cur.peds.map((p) => ({ ...p, declared: "new" })) }
+                      : { coveredSince: "other", coveredSinceYear: v },
+                )
+              }
               options={m.coveredSince === "other" && !m.coveredSinceYear ? [{ value: "", label: "-- Select year --" }, ...coverageStartOptions] : coverageStartOptions}
               theme={theme}
             />
@@ -1000,6 +1016,7 @@ export function PortingAssistPage({ theme, pedSuggestions = [] }: PortingAssistP
                   Policy age at porting: <b className={textMain}>{yearsText(py.completedYearsAtPorting)}</b>
                 </p>
               )}
+              {PORTING_SI_HISTORY_ENABLED && (
               <div className={insetCls}>
                 <button type="button" className="w-full flex items-center gap-3 px-4 py-3 cursor-pointer text-left" aria-expanded={siOpen} onClick={() => {
                     const open = !siOpen;
@@ -1037,6 +1054,7 @@ export function PortingAssistPage({ theme, pedSuggestions = [] }: PortingAssistP
                   </div>
                 )}
               </div>
+              )}
             </div>,
           )}
 
@@ -1599,14 +1617,6 @@ function ResultView({
   const secondaryBtnCls = `rounded-lg border-2 px-4 py-2 text-[14px] font-extrabold cursor-pointer inline-flex items-center gap-2 transition-colors ${
     dark ? "border-[#00D3F3]/70 text-[#7fe9fa] hover:bg-[#00D3F3]/10" : "border-[#1d4ed8] text-[#1d4ed8] hover:bg-blue-50"
   }`;
-  /** Staff-only: with SI changes, which cover the bonus belongs to is an unconfirmed rule (it takes the newest cover's years here). */
-  const bonusNote = (() => {
-    const r = outcomes[0].result;
-    const b = r.portions.find((p) => p.kind === "bonus");
-    const bases = r.portions.filter((p) => p.kind === "base");
-    if (!b || bases.length < 2) return null;
-    return { amount: b.amount, year: yearName(bases[bases.length - 1].effectiveFromPolicyYear ?? 1) };
-  })();
   // Same results as the image; WhatsApp bold (*…*) is kept as literal asterisks.
   const explanation = buildWhatsAppExplanation(
     outcomes.map((o) => ({ label: o.label, result: o.result })),
@@ -1638,18 +1648,9 @@ function ResultView({
         </div>
       )}
 
-      {bonusNote && (
-        <div className={`rounded-lg border p-2.5 text-[12px] flex gap-2 ${dark ? "bg-amber-500/10 border-amber-500/30 text-amber-300" : "bg-amber-50 border-amber-200 text-amber-800"}`}>
-          <AlertTriangle className="w-4 h-4 flex-shrink-0 mt-0.5" />
-          <span>
-            <b>Bonus rule not confirmed.</b> The sum insured changed during the policy, so it is unclear which cover the accrued bonus belongs to. This result treats the{" "}
-            {formatInr(bonusNote.amount)} bonus as served alongside the newest cover (from {bonusNote.year}), which is the cautious reading. Confirm with the insurer before sharing.
-          </span>
-        </div>
-      )}
 
       {/* Share: image on the left, explanation beside it on wide screens */}
-      <div className={PORTING_IMAGE_LANDSCAPE ? "space-y-3" : "space-y-3 xl:space-y-0 xl:grid xl:grid-cols-[auto_minmax(0,1fr)] xl:gap-5 xl:items-stretch"}>
+      <div className="space-y-3 2xl:space-y-0 2xl:grid 2xl:grid-cols-[auto_minmax(0,1fr)] 2xl:gap-5 2xl:items-stretch">
         <PortingImage
           outcomes={outcomes}
           currentPlanName={currentPlanName}
@@ -1733,8 +1734,8 @@ function PortingImage({
   const [status, setStatus] = useState<{ text: string; error: boolean }>({ text: "", error: false });
   const many = outcomes.length > 1;
   /** Main title size: steps down for long or multiple plan names so they fit on one line where possible. */
-  const portingTitleLength = portingPlanNames.join(" + ").length;
-  const portingTitleSize = portingTitleLength > 52 ? 19 : portingTitleLength > 40 ? 21 : 25;
+  const portingTitleLength = `${currentPlanName || "Current policy"} → ${portingPlanNames.length ? joinNames(portingPlanNames) : "New plan"}`.length;
+  const portingTitleSize = portingTitleLength > 66 ? 20 : portingTitleLength > 54 ? 22 : 25;
   const common = commonRowKeys(outcomes, yearName);
   /** First PED across members: its waiting period goes in one shared title above the member tables. */
   const pedSource = outcomes.length > 1 ? outcomes.flatMap((o) => o.result.peds)[0] : undefined;
@@ -1762,8 +1763,8 @@ function PortingImage({
       const fontSpecs = collectFontSpecs(target);
       if (!(await ensureMainFontsReady(fontSpecs))) throw new ExportFontsNotReadyError();
       const canvas = await html2canvas(target, {
-        // Transparent outside the rounded frame, so no white corners.
-        backgroundColor: null,
+        // The image is square-edged and fully painted, so nothing shows through.
+        backgroundColor: IMG.headerBg,
         scale: 3,
         onclone: async (cloneDoc: Document) => {
           // html2canvas ignores CSS `zoom` (src/utils/autoZoom.ts): it would
@@ -1892,7 +1893,7 @@ function PortingImage({
           <div style={{ display: "flex", alignItems: "baseline", gap: 8, marginBottom: 12 }}>
             <span style={{ fontSize: 18, fontWeight: 800, color: IMG.ink }}>{show.heading ? show.heading.label : o.label}</span>
             <span style={{ fontSize: 14, color: IMG.muted }}>
-              {show.heading ? show.heading.note : `${o.coveredNote} · will have served ${yearsText(result.completedYears)} by the renewal`}
+              {show.heading ? show.heading.note : result.completedYears === 0 ? `${o.coveredNote} · all waiting periods start fresh` : `${o.coveredNote} · will have served ${yearsText(result.completedYears)} by the renewal`}
               {show.emptyNote ? ` · ${show.emptyNote}` : ""}
             </span>
           </div>
@@ -2048,13 +2049,12 @@ function PortingImage({
       </div>
       <div className="overflow-x-auto">
         {/* Thin frame that continues the header colour down the sides and fades to dark teal at the bottom. */}
-        <div ref={ref} style={{ width: PORTING_IMAGE_LANDSCAPE ? 1406 : 766, padding: 3, borderRadius: 18, background: `linear-gradient(180deg, ${IMG.headerBg} 0%, ${IMG.headerBg} 18%, #0e4a55 70%, #0f5f5a 100%)`, fontFamily: "Manrope, sans-serif" }}>
-        <div style={{ background: "#ffffff", borderRadius: 15, overflow: "hidden" }}>
-          {PORTING_IMAGE_LANDSCAPE ? (
+        {/* Square outer edge (no corners for any app to fill with white). The header runs to the edges; the white content sits inside a thin frame that fades from the header navy to dark teal, with rounded inner corners. */}
+        <div ref={ref} style={{ width: IMAGE_WIDTH, background: `linear-gradient(180deg, ${IMG.headerBg} 0%, ${IMG.headerBg} 25%, #0e4a55 75%, #0f5f5a 100%)`, fontFamily: "Manrope, sans-serif" }}>
             <div style={{ backgroundColor: IMG.headerBg, borderBottom: `3px solid ${IMG.headerRule}`, padding: "20px 28px 18px", display: "flex", justifyContent: "space-between", alignItems: "flex-start", gap: 16 }}>
               <div>
                 <div style={{ fontSize: 13, fontWeight: 800, letterSpacing: 1.2, color: "rgba(255,255,255,0.85)" }}>PORTING SUMMARY</div>
-                <div style={{ fontSize: 27, fontWeight: 800, color: "#ffffff", marginTop: 4, lineHeight: 1.22 }}>
+                <div style={{ fontSize: portingTitleSize, fontWeight: 800, color: "#ffffff", marginTop: 4, lineHeight: 1.22 }}>
                   {currentPlanName || "Current policy"} <span style={{ color: "#38bdf8" }}>→</span> {portingPlanNames.length ? joinNames(portingPlanNames) : "New plan"}
                 </div>
                 <div style={{ fontSize: 15, color: "rgba(255,255,255,0.92)", marginTop: 5 }}>
@@ -2063,75 +2063,8 @@ function PortingImage({
               </div>
               <img src={DITTO_LOGO_DATA_URI} alt="ditto" style={{ height: 30, marginTop: 2 }} />
             </div>
-          ) : (
-          <div style={{ backgroundColor: IMG.headerBg, borderBottom: `3px solid ${IMG.headerRule}`, padding: "20px 26px 18px", display: "flex", justifyContent: "space-between", alignItems: "flex-start", gap: 16 }}>
-            <div>
-              {/* Line 1 (secondary): the current policy. Line 2 (main title): the recommended plan(s). */}
-              <div style={{ fontSize: 14, color: "rgba(255,255,255,0.78)", lineHeight: 1.3 }}>
-                <span style={{ fontSize: 12, fontWeight: 800, letterSpacing: 1.1 }}>PORTING FROM</span>{" "}
-                <span style={{ fontWeight: 700, color: "rgba(255,255,255,0.92)" }}>{currentPlanName || "Current policy"}</span>
-              </div>
-              <div style={{ fontSize: `${portingTitleSize}px`, fontWeight: 800, color: "#ffffff", marginTop: 5, lineHeight: 1.22 }}>
-                {portingPlanNames.length
-                  ? portingPlanNames.map((n, i) => (
-                      <span key={n}>
-                        {i > 0 && <span style={{ color: "#7dd3fc", fontWeight: 700 }}> + </span>}
-                        <span style={{ whiteSpace: "nowrap" }}>{n}</span>
-                      </span>
-                    ))
-                  : "New plan"}
-              </div>
-              <div style={{ fontSize: 15, color: "rgba(255,255,255,0.92)", marginTop: 5 }}>
-                Holding since {holdingSince} · Renewal on {portingRenewal}
-              </div>
-            </div>
-            <img src={DITTO_LOGO_DATA_URI} alt="ditto" style={{ height: 28, marginTop: 2 }} />
-          </div>
-          )}
-          {PORTING_IMAGE_LANDSCAPE ? (
-            <div style={{ display: "grid", gridTemplateColumns: "minmax(0,0.9fr) minmax(0,1.1fr)" }}>
-              {/* Left: cover split and the waiting periods shared by everyone. Right: PEDs per member. */}
-              <div style={{ minWidth: 0 }}>
-                {many ? (
-                  <>
-                    {memberSection(outcomes[0], { cover: true, waiting: false, header: false, years: outcomes.every((o) => o.result.completedYears === outcomes[0].result.completedYears) })}
-                    {common.length > 0 && memberSection(outcomes[0], { cover: false, waiting: true, header: true, years: true, rows: common, heading: { label: "All members", note: "the same for everyone on this policy" } })}
-                    {byMemberKeys.length > 0 && (
-                      <div style={{ padding: "16px 26px 18px", borderTop: `1px solid ${IMG.line}` }}>
-                        {byMemberKeys.map(({ key, columns }, i) => byMemberTable(key, columns, i === 0))}
-                      </div>
-                    )}
-                  </>
-                ) : (
-                  <>
-                    {memberSection(outcomes[0], { cover: true, waiting: false, header: false, years: true })}
-                    {memberSection(outcomes[0], {
-                      cover: false,
-                      waiting: true,
-                      header: true,
-                      years: true,
-                      rows: [INITIAL_ROW, outcomes[0].result.specificGeneral.key, ...outcomes[0].result.specificNamed.map((i) => i.key)],
-                      heading: { label: "Waiting periods", note: "initial and specific diseases" },
-                    })}
-                  </>
-                )}
-              </div>
-              <div style={{ minWidth: 0, borderLeft: `1px solid ${IMG.line}` }}>
-                <div style={{ padding: "18px 26px 4px", fontSize: 18, fontWeight: 800, color: IMG.ink }}>
-                  Pre-existing diseases{" "}
-                  {(pedSource ?? outcomes.find((o) => o.result.peds.length)?.result.peds[0]) && (
-                    <span style={{ fontSize: 15, fontWeight: 600, color: IMG.muted }}>
-                      · waiting period {yearsText((pedSource ?? outcomes.find((o) => o.result.peds.length)!.result.peds[0]).waitingYears)}
-                    </span>
-                  )}
-                </div>
-                {outcomes.map((o) => {
-                  const own = o.result.peds.map((i) => i.key);
-                  return memberSection(o, { cover: false, waiting: own.length > 0, header: true, years: true, rows: own, grouped: true, emptyNote: own.length ? undefined : "no pre-existing diseases" });
-                })}
-              </div>
-            </div>
-          ) : many ? (
+          <div style={{ background: "#ffffff", borderRadius: 14, overflow: "hidden", margin: 4 }}>
+          {many ? (
             <>
               {memberSection(outcomes[0], { cover: true, waiting: false, header: false, years: outcomes.every((o) => o.result.completedYears === outcomes[0].result.completedYears) })}
               {common.length > 0 && memberSection(outcomes[0], { cover: false, waiting: true, header: true, years: true, rows: common, heading: { label: "All members", note: "the same for everyone on this policy" } })}

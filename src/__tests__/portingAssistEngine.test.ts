@@ -276,6 +276,16 @@ describe("Porting Assist – person added to the policy later", () => {
     ]);
   });
 
+  it("a new member added at porting starts every waiting period fresh", () => {
+    const r = calculatePorting(
+      base({ currentPolicyYear: 5, joinedInPolicyYear: 5, accruedBonus: 5 * L, newSumInsured: 20 * L, peds: [{ id: "a", name: "Asthma", declaredInPolicyYear: null }] }),
+    );
+    expect(r.completedYears).toBe(0);
+    expect(r.initialRows.every((x) => x.status === "fresh")).toBe(true);
+    expect(r.specificGeneral.rows.every((x) => x.remainingYears === 2)).toBe(true);
+    expect(r.peds[0].rows.every((x) => x.remainingYears === 3)).toBe(true);
+  });
+
   it("rejects a PED declared before the person joined", () => {
     expect(validatePortingInput(base({ joinedInPolicyYear: 3, peds: [{ id: "a", name: "X", declaredInPolicyYear: 2 }] })).join(" ")).toMatch(/before this person joined/);
   });

@@ -20,6 +20,15 @@ describe("resolveDeploymentFeatures", () => {
     expect(resolveDeploymentFeatures({ PORTING_ASSIST_LOCAL: "true" }).portingAssist).toBe(true);
   });
   it("renders a script that sets the window value", () => {
-    expect(deploymentFeaturesScript({ portingAssist: true })).toBe('window.__DITTO_DEPLOYMENT__=Object.freeze({"portingAssist":true});');
+    expect(deploymentFeaturesScript({ portingAssist: true, portingSiHistory: false })).toBe(
+      'window.__DITTO_DEPLOYMENT__=Object.freeze({"portingAssist":true,"portingSiHistory":false});',
+    );
+  });
+  it("keeps the sum insured history section to staging (and local opt-in) only", () => {
+    expect(resolveDeploymentFeatures({ K_SERVICE: "ditto-assist-staging" }).portingSiHistory).toBe(true);
+    expect(resolveDeploymentFeatures({ K_SERVICE: "ditto-assist" }).portingSiHistory).toBe(false);
+    expect(resolveDeploymentFeatures({ K_SERVICE: "ditto-assist", PORTING_ASSIST_LOCAL: "true" }).portingSiHistory).toBe(false);
+    expect(resolveDeploymentFeatures({ PORTING_ASSIST_LOCAL: "true" }).portingSiHistory).toBe(true);
+    expect(resolveDeploymentFeatures({}).portingSiHistory).toBe(false);
   });
 });

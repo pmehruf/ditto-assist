@@ -16,11 +16,19 @@
  */
 declare global {
   interface Window {
-    __DITTO_DEPLOYMENT__?: { portingAssist?: boolean };
+    __DITTO_DEPLOYMENT__?: { portingAssist?: boolean; portingSiHistory?: boolean };
   }
 }
 export const PORTING_ASSIST_ENABLED: boolean =
   typeof window !== "undefined" && window.__DITTO_DEPLOYMENT__?.portingAssist === true;
+
+/**
+ * Porting Assist's "Historical sum insured changes" section: on hold
+ * (owner, 7 Dec 2026). Staging only, decided by the server like the switch
+ * above; production leaves the section out and ignores any SI history.
+ */
+export const PORTING_SI_HISTORY_ENABLED: boolean =
+  typeof window !== "undefined" && window.__DITTO_DEPLOYMENT__?.portingSiHistory === true;
 
 /** Feature ids currently switched off above. */
 const SWITCHED_OFF_FEATURE_IDS: ReadonlySet<string> = new Set(PORTING_ASSIST_ENABLED ? [] : ["porting_assist", "porting_plan_config"]);
