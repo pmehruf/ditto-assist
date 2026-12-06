@@ -108,6 +108,11 @@ const ACCENT_LIGHT_MODE: Record<string, string> = {
   "#D9A520": "#A16207",
   "#1FB5C9": "#0E7490",
   "#2FB866": "#15803D",
+  // Resource tiles (7 Dec 2026): muted, non-bright accents.
+  "#8C7FD8": "#5B4BB7",
+  "#C27BA0": "#9A3F72",
+  "#5B8FCB": "#2F5F99",
+  "#A0A45E": "#6A6E2C",
 };
 function lightSafe(hex: string, theme: "light" | "dark"): string {
   if (theme === "dark") return hex;
@@ -162,8 +167,6 @@ interface QuickActionTile {
    * behavior — for a tool that's visible (so advisors know it's coming) but
    * not yet launched. See renderTile below. */
   comingSoon?: boolean;
-  /** Bottom resource tiles: softer border than the Workspace Tools row. */
-  soft?: boolean;
 }
 
 /**
@@ -335,8 +338,7 @@ function LookupIntroPageContent({
       title: "Playbook",
       tag: "A mirror of the official Google Sheet, but better.",
       icon: <BookOpen className="w-[18px] h-[18px]" />,
-      hex: "#F59E0B",
-      soft: true,
+      hex: "#8C7FD8",
       onOpen: () => setActiveTab("product_playbook"),
     },
     {
@@ -345,8 +347,7 @@ function LookupIntroPageContent({
       title: "Announcements",
       tag: "Browse every posted update",
       icon: <Newspaper className="w-[18px] h-[18px]" />,
-      hex: "#FB7185",
-      soft: true,
+      hex: "#C27BA0",
       onOpen: () => setActiveTab("announcement_archive"),
     },
     // Moved here from the Workspace Tools row (Porting Assist took its place there).
@@ -356,8 +357,7 @@ function LookupIntroPageContent({
       title: "Specific Illness Assist",
       tag: "2-year waiting period lookup",
       icon: <ClipboardCheck className="w-[18px] h-[18px]" />,
-      hex: "#14B8A6",
-      soft: true,
+      hex: "#5B8FCB",
       onOpen: () => setActiveTab("specific_illness_check"),
     },
     // My Activity removed from this Home dashboard tile set by explicit
@@ -378,8 +378,7 @@ function LookupIntroPageContent({
     title: "Other Resources",
     tag: "Access guides & useful links",
     icon: <FolderOpen className="w-[18px] h-[18px]" />,
-    hex: "#22C55E",
-    soft: true,
+    hex: "#A0A45E",
     onOpen: onOpenExternalResources,
   };
 
@@ -407,13 +406,12 @@ function LookupIntroPageContent({
     const comingSoon = !!mod.comingSoon;
     const dark = theme === "dark";
     // Same colour for the icon and the border so each tile reads as one
-    // colour family (owner, 7 Dec 2026). Bottom resource tiles (soft) use
-    // weaker border alphas than the Workspace Tools row.
+    // colour family (owner, 7 Dec 2026). Both rows use the same treatment;
+    // the resource tiles just use muted colours.
     const accent = lightSafe(mod.hex, theme);
-    const soft = !!mod.soft;
-    const sideAlpha = soft ? (dark ? "26" : "40") : dark ? "4D" : "59";
-    const sideHoverAlpha = soft ? (dark ? "47" : "66") : dark ? "80" : "8C";
-    const leftAlpha = soft ? (dark ? "73" : "8C") : dark ? "B3" : "D9";
+    const sideAlpha = dark ? "4D" : "59";
+    const sideHoverAlpha = dark ? "80" : "8C";
+    const leftAlpha = dark ? "B3" : "D9";
     const tileStyle = comingSoon
       ? undefined
       : ({
