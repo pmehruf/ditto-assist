@@ -1693,8 +1693,8 @@ const IMG = {
   navy: "#0f2a4a",
   // Cover Projection Assist's image-frame colours, teal on the left behind the
   // title and navy on the right so the blue dot on the logo stays visible.
-  // Owner 7 Dec 2026: "Muted Midnight Blue" title background.
-  headerBg: "#1C3552",
+  // Owner 7 Dec 2026: "Deep Slate Blue" title background.
+  headerBg: "#142B45",
   headerRule: "#17a58c",
   ink: "#0f172a",
   muted: "#334155",
