@@ -3,11 +3,11 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
-// Porting Assist — Basic / Advanced, one or more members.
+// Porting Assist — one or more members.
 //
-// Policy-level details (current plan, start date, porting plan, waiting
-// periods) are entered once; each member then has their own cover and PEDs
-// (tabs, like QIP Exception Request's advisors). One combined result covers
+// Four cards: 1 existing policy, 2 new porting policy (with its waiting
+// periods), 3 live cover split, 4 a members table with PED chips. Policy
+// details are entered once; each member has their own coverage start and PEDs. One combined result covers
 // every member: figures, how the new sum insured is made up, the waiting
 // periods under the new plan, a shareable image and a customer explanation.
 // Policy years come from the policy start date and the NEXT renewal
@@ -17,7 +17,7 @@
 // change the calculation.
 
 import { useEffect, useRef, useState, type ReactNode } from "react";
-import { Plus, Trash2, Copy, Check, AlertTriangle, Settings2, Pencil, EyeOff, Eye, Download, X, User } from "lucide-react";
+import { Plus, Trash2, Copy, Check, AlertTriangle, Settings2, Pencil, EyeOff, Eye, Download, X, User, ShieldCheck, FileText, ArrowLeftRight, Calculator, Users, TrendingUp, ChevronRight, CalendarDays, Layers, HeartPulse, Info } from "lucide-react";
 import { CustomSelect, type CustomSelectOption } from "../components/CustomSelect";
 import { DateInputDMY } from "../components/DateInputDMY";
 import { PrimaryCtaButton } from "../components/PrimaryCtaButton";
@@ -78,6 +78,8 @@ interface PedRow {
 interface MemberForm {
   id: string;
   name: string;
+  /** True while "Other" is picked as the relationship and the name is typed. */
+  relOther: boolean;
   /** Ticked when this member's details were copied from the member before. */
   sameAsPrevious: boolean;
   coveredSince: "inception" | "other";
@@ -103,13 +105,16 @@ const newPed = (): PedRow => ({ id: newId(), name: "", declared: "", overrideOn:
 const newMember = (): MemberForm => ({
   id: newId(),
   name: "",
+  relOther: false,
   sameAsPrevious: false,
   coveredSince: "inception",
   coveredSinceYear: "",
   hasPed: "no",
-  peds: [newPed()],
+  peds: [],
 });
 /** Copies every detail except the member's own id and name; all copied fields stay editable. */
+/** PEDs that have a condition name; blank rows (still being typed) are ignored. */
+const namedPeds = (m: MemberForm) => m.peds.filter((p) => p.name.trim());
 const copyMemberDetails = (from: MemberForm, to: MemberForm): MemberForm => ({
   ...to,
   coveredSince: from.coveredSince,
@@ -158,69 +163,6 @@ function Field({ dark, label, hint, children, className }: { dark: boolean; labe
   );
 }
 
-function SectionHead({ dark, step, title, desc, right }: { dark: boolean; step: number; title: string; desc?: ReactNode; right?: ReactNode }) {
-  // Colours come from the --card-header-* theme tokens (index.css).
-  return (
-    <div
-      className="flex flex-wrap items-center justify-between gap-3 px-5 py-3 border-b rounded-t-xl"
-      style={{ backgroundColor: "var(--card-header-bg)", borderColor: "var(--card-header-border)" }}
-    >
-      <div className="flex items-center gap-3 min-w-0">
-        <span
-          className={`w-7 h-7 shrink-0 rounded-full inline-flex items-center justify-center text-[12px] font-black ${dark ? "bg-[#00D3F3]/15 text-[#7fe9fa]" : "bg-[#2f5a8f] text-white"}`}
-        >
-          {step}
-        </span>
-        <div className="min-w-0">
-          <h2 className="text-[16px] font-bold leading-tight tracking-tight" style={{ color: "var(--card-header-text)" }}>
-            {title}
-          </h2>
-          {desc && <p className="text-[12px] mt-0.5" style={{ color: "var(--card-header-muted)" }}>{desc}</p>}
-        </div>
-      </div>
-      {right}
-    </div>
-  );
-}
-
-/** Small uppercase heading for a group of fields inside a card. */
-function GroupLabel({ dark, children, className }: { dark: boolean; children: ReactNode; className?: string }) {
-  return <h3 className={`text-[10.5px] font-black uppercase tracking-[0.08em] mb-3 ${dark ? "text-[#8CA0B3]" : "text-[#5b6b80]"} ${className ?? ""}`}>{children}</h3>;
-}
-
-function SubPanel({ dark, title, right, children }: { dark: boolean; title: ReactNode; right?: ReactNode; children?: ReactNode }) {
-  return (
-    <div className={`rounded-lg border ${dark ? "bg-white/[0.02] border-white/[0.08]" : "bg-[#f7f9fc] border-[var(--border)]"}`}>
-      {/* Toggle sits right after the question, not at the far edge of a wide row. */}
-      <div className="flex flex-wrap items-center gap-x-4 gap-y-2 px-3.5 py-2.5">
-        <div className={`text-[13px] font-semibold ${dark ? "text-stone-100" : "text-stone-800"}`}>{title}</div>
-        {right}
-      </div>
-      {children && <div className={`px-3.5 pb-3.5 pt-0.5 space-y-2`}>{children}</div>}
-    </div>
-  );
-}
-
-function Segmented<T extends string>({ dark, value, onChange, options }: { dark: boolean; value: T; onChange: (v: T) => void; options: { value: T; label: string }[] }) {
-  return (
-    <div className={`inline-flex p-0.5 rounded-lg ${dark ? "bg-white/[0.06]" : "bg-[#eef1f6]"}`} role="group">
-      {options.map((o) => (
-        <button
-          key={o.value}
-          type="button"
-          aria-pressed={value === o.value}
-          onClick={() => onChange(o.value)}
-          className={`px-3 py-1 rounded-md text-[12px] font-semibold cursor-pointer whitespace-nowrap transition-colors ${
-            value === o.value ? (dark ? "bg-[#00D3F3]/15 text-[#7fe9fa]" : "bg-[#2f5a8f] text-[#ffffff] shadow-sm") : dark ? "text-stone-400 hover:text-stone-200" : "text-stone-500 hover:text-stone-800"
-          }`}
-        >
-          {o.label}
-        </button>
-      ))}
-    </div>
-  );
-}
-
 // ─── Page ───────────────────────────────────────────────────────────────────
 
 export function PortingAssistPage({ theme }: PortingAssistPageProps) {
@@ -247,13 +189,14 @@ export function PortingAssistPage({ theme }: PortingAssistPageProps) {
   // Cover (one plan, shared by every member)
   const [baseSi, setBaseSi] = useState("");
   const [bonus, setBonus] = useState("");
-  const [siChanged, setSiChanged] = useState(false);
+  const [siOpen, setSiOpen] = useState(false);
   const [siChanges, setSiChanges] = useState<SiChangeRow[]>([]);
   const [newSi, setNewSi] = useState("");
 
   // Members
   const [members, setMembers] = useState<MemberForm[]>(() => [newMember()]);
-  const [activeId, setActiveId] = useState<string>(() => members[0].id);
+  /** Member whose PED editor row is open (table layout). */
+  const [editingId, setEditingId] = useState<string | null>(null);
 
   const [outcomes, setOutcomes] = useState<MemberOutcome[] | null>(null);
   const [resultKey, setResultKey] = useState("");
@@ -296,7 +239,7 @@ export function PortingAssistPage({ theme }: PortingAssistPageProps) {
   }, [currentPlanName, portingPlan]);
 
   const joinYearOf = (m: MemberForm) => (m.coveredSince === "inception" ? 1 : toNum(m.coveredSinceYear));
-  const history = siChanged;
+  const history = siChanges.length > 0;
   const latestBase = (() => {
     if (!history) return toNum(baseSi);
     const rows = [{ y: 1, a: toNum(baseSi) }, ...siChanges.map((c) => ({ y: toNum(c.year), a: toNum(c.amount) }))].filter((r) => Number.isFinite(r.y) && Number.isFinite(r.a));
@@ -320,7 +263,7 @@ export function PortingAssistPage({ theme }: PortingAssistPageProps) {
       newSumInsured: newSiNum,
       newPlanWaiting: { initialDays: toNum(initialDays), specificIllnessYears: toNum(specificYears), pedYears: toNum(pedYears) },
       illnesses: [],
-      peds: (m.hasPed === "yes" ? m.peds : []).map((p) => ({
+      peds: namedPeds(m).map((p) => ({
         id: p.id,
         name: p.name,
         declaredInPolicyYear: p.declared === "new" ? null : p.declared === "join" ? joinYear : p.declared === "mid" ? NaN : toNum(p.declared),
@@ -358,8 +301,8 @@ export function PortingAssistPage({ theme }: PortingAssistPageProps) {
       const who = many ? `${memberLabel(members, i)}: ` : "";
       const own: string[] = [];
       if (m.coveredSince === "other" && !m.coveredSinceYear) own.push("Choose the year this person was added to the policy.");
-      if (m.hasPed === "yes" && m.peds.some((p) => p.declared === "")) own.push("Choose when each PED was declared.");
-      if (m.hasPed === "yes" && m.peds.some((p) => p.declared === "mid")) own.push("Choose the policy year for each PED declared during the policy.");
+      if (namedPeds(m).some((p) => p.declared === "")) own.push("Choose when each PED was declared.");
+      if (namedPeds(m).some((p) => p.declared === "mid")) own.push("Choose the policy year for each PED declared during the policy.");
       if (py) own.push(...validatePortingInput(buildInput(m)).filter((e) => !e.includes("choose the policy year it was declared")));
       // Cover problems are the same for every member: list them once, without a name.
       for (const e of new Set(own.map(friendlyCoverError))) problems.push(sharedProblem(e) ? e : who + e);
@@ -394,11 +337,11 @@ export function PortingAssistPage({ theme }: PortingAssistPageProps) {
     setPedYears(String(DEFAULT_PED_WAITING_YEARS));
     setBaseSi("");
     setBonus("");
-    setSiChanged(false);
+    setSiOpen(false);
     setSiChanges([]);
     setNewSi("");
     setMembers([fresh]);
-    setActiveId(fresh.id);
+    setEditingId(null);
     setOutcomes(null);
     setErrors([]);
   };
@@ -409,17 +352,13 @@ export function PortingAssistPage({ theme }: PortingAssistPageProps) {
   const addMember = () => {
     const m = newMember();
     setMembers((list) => [...list, m]);
-    setActiveId(m.id);
   };
   const removeMember = (id: string) => {
-    const idx = members.findIndex((m) => m.id === id);
     const rest = members.filter((m) => m.id !== id);
     const list = rest.length ? rest : [newMember()];
     setMembers(list);
-    if (activeId === id) setActiveId(list[Math.max(0, Math.min(idx - 1, list.length - 1))].id);
+    if (editingId === id) setEditingId(null);
   };
-  const activeIdx = Math.max(0, members.findIndex((m) => m.id === activeId));
-  const active = members[activeIdx];
 
   // ─── Styles ───────────────────────────────────────────────────────────────
   const cardCls = `rounded-xl border ${dark ? "bg-white/[0.03] border-white/[0.08]" : "bg-white border-[var(--border)] shadow-card"}`;
@@ -435,13 +374,6 @@ export function PortingAssistPage({ theme }: PortingAssistPageProps) {
   const textMain = dark ? "text-white" : "text-[#111827]";
   const textMuted = dark ? "text-stone-400" : "text-stone-500";
   const checkLabelCls = `inline-flex items-center gap-2 cursor-pointer text-[12.5px] font-semibold ${dark ? "text-stone-200" : "text-stone-700"}`;
-  const statCls = `rounded-lg px-4 py-3 ${dark ? "bg-white/[0.04]" : "bg-[#f3f6fa]"}`;
-  const stat = (label: string, value: string, colour: string) => (
-    <div className={statCls} style={{ boxShadow: `inset 3px 0 0 ${colour}` }}>
-      <div className={`text-[11.5px] font-medium ${textMuted}`}>{label}</div>
-      <div className={`text-[20px] font-extrabold tracking-tight leading-tight mt-0.5 ${textMain}`}>{value}</div>
-    </div>
-  );
 
   // Amount field: digits only, with the amount in words shown inside the
   // field on the right, so every amount field stays one line tall and the
@@ -456,7 +388,8 @@ export function PortingAssistPage({ theme }: PortingAssistPageProps) {
           style={words ? { paddingRight: `${Math.min(14, words.length) * 0.62 + 1.5}em` } : undefined}
           inputMode="numeric"
           aria-label={label}
-          value={value}
+          // Shown with Indian digit grouping (10,00,000); stored as plain digits.
+          value={Number.isFinite(n) ? n.toLocaleString("en-IN") : value}
           onChange={(e) => set(digitsOnly(e.target.value))}
           placeholder={placeholder}
         />
@@ -476,35 +409,93 @@ export function PortingAssistPage({ theme }: PortingAssistPageProps) {
 
   const wpIsDefault =
     initialDays === String(DEFAULT_INITIAL_WAITING_DAYS) && specificYears === String(DEFAULT_SPECIFIC_ILLNESS_WAITING_YEARS) && pedYears === String(DEFAULT_PED_WAITING_YEARS);
-  const wpNote = `${initialDays || "–"} days initial · ${specificYears || "–"} years specific illness · ${pedYears || "–"} years PED`;
 
-  // ─── Member panel ─────────────────────────────────────────────────────────
-  const memberPanel = (m: MemberForm, idx: number) => {
+  // ─── Shared bits for the four cards ─────────────────────────────────────
+  const iconTileCls = `w-11 h-11 shrink-0 rounded-xl inline-flex items-center justify-center border ${
+    dark ? "bg-[#00D3F3]/10 border-[#00D3F3]/25 text-[#5ee6fb]" : "bg-[#e8f0fa] border-[#c9d9ee] text-[#2f5a8f]"
+  }`;
+  const card = (icon: ReactNode, title: string, desc: ReactNode, children: ReactNode, opts?: { right?: ReactNode; className?: string; headClassName?: string }) => (
+    <section className={`${cardCls} p-4 sm:p-5 min-w-0 ${opts?.className ?? ""}`}>
+      <div className={`flex flex-wrap items-start justify-between gap-3 ${opts?.headClassName ?? "mb-4"}`}>
+        <div className="flex items-start gap-3 min-w-0">
+          <span className={iconTileCls}>{icon}</span>
+          <div className="min-w-0 pt-0.5">
+            <h2 className={`text-[17px] font-bold leading-tight tracking-tight ${textMain}`}>{title}</h2>
+            <p className={`text-[12.5px] mt-0.5 ${textMuted}`}>{desc}</p>
+          </div>
+        </div>
+        {opts?.right}
+      </div>
+      {children}
+    </section>
+  );
+  const insetCls = `rounded-xl border ${dark ? "bg-white/[0.025] border-white/[0.08]" : "bg-[#f7f9fc] border-[var(--border)]"}`;
+  const pillBtnCls = `rounded-lg border px-3.5 py-2 text-[13px] font-semibold cursor-pointer inline-flex items-center gap-1.5 transition-colors ${
+    dark ? "border-[#00D3F3]/35 bg-[#00D3F3]/10 text-[#7fe9fa] hover:bg-[#00D3F3]/15" : "border-[#2f5a8f]/30 bg-[#e8f0fa] text-[#2f5a8f] hover:bg-[#dbe7f6]"
+  }`;
+  const inr = (n: number) => `₹${Math.round(n).toLocaleString("en-IN")}`;
+
+  // Coverage start = the policy year the member joined. "1" = since inception.
+  const coverageStartOptions: CustomSelectOption[] = [
+    { value: "1", label: "Year 1 (Inception)" },
+    ...(py ? py.commencedYears.filter((y) => y.policyYear > 1).map((y) => ({ value: String(y.policyYear), label: `Year ${y.policyYear} (from ${formatDate(y.start)})` })) : []),
+  ];
+  const coverageStartValue = (m: MemberForm) => (m.coveredSince === "inception" ? "1" : m.coveredSinceYear);
+
+  const relationOptions = (m: MemberForm): CustomSelectOption[] => [
+    { value: "", label: "-- Select --" },
+    ...RELATION_SUGGESTIONS.map((r) => {
+      const taken = relationBase(m.name) !== r.toLowerCase() && relationTaken(members, m.id, r);
+      return { value: r, label: taken ? `${r} (already added)` : r, disabled: taken };
+    }),
+    { value: CUSTOM, label: "Other (type)" },
+  ];
+  const relationValue = (m: MemberForm) => {
+    if (m.relOther) return CUSTOM;
+    const hit = RELATION_SUGGESTIONS.find((r) => r.toLowerCase() === relationBase(m.name));
+    return hit ?? (m.name.trim() ? CUSTOM : "");
+  };
+
+  /** Short chip text for when a PED was declared: Y1, Y3, "at porting". */
+  const pedWhen = (m: MemberForm, p: PedRow): { text: string; missing: boolean } => {
+    if (p.declared === "join") return { text: `Y${joinYearOf(m)}`, missing: !Number.isFinite(joinYearOf(m)) };
+    if (p.declared === "new") return { text: "at porting", missing: false };
+    if (p.declared === "" || p.declared === "mid") return { text: "when?", missing: true };
+    return { text: `Y${p.declared}`, missing: false };
+  };
+
+  // ─── PED editor (opens under a member's row) ─────────────────────────────
+  const pedEditor = (m: MemberForm, idx: number) => {
     const joinYear = joinYearOf(m);
     const joinIsValid = Number.isInteger(joinYear) && joinYear >= 1;
-    const joinLabel = m.coveredSince === "other" && joinIsValid ? yearLabel(joinYear) : undefined;
-    const setPeds = (fn: (rows: PedRow[]) => PedRow[]) => updateMember(m.id, (cur) => ({ peds: fn(cur.peds) }));
-    // Step 1: when, in broad terms. Step 2 (only for "During the policy"): which policy year.
+    const setPeds = (fn: (rows: PedRow[]) => PedRow[]) =>
+      updateMember(m.id, (cur) => {
+        const peds = fn(cur.peds);
+        return { peds, hasPed: peds.length ? "yes" : "no" };
+      });
     const pedDeclaredOptions: CustomSelectOption[] = [
       { value: "", label: "-- When declared --" },
-      { value: "join", label: m.coveredSince === "inception" ? "At inception" : `When added${joinLabel ? ` (${joinLabel})` : ""}` },
+      { value: "join", label: m.coveredSince === "inception" ? "At inception (Year 1)" : `When added${joinIsValid ? ` (Year ${joinYear})` : ""}` },
       { value: "mid", label: "During the policy (choose year)" },
       { value: "new", label: "Disclosing now, at porting" },
     ];
     const midYears = py && joinIsValid ? py.commencedYears.filter((y) => y.policyYear > joinYear) : [];
     const pedYearOptions: CustomSelectOption[] = [
-      { value: "mid", label: !py ? "Enter start date first" : midYears.length ? "-- Policy year --" : "No later policy year yet" },
-      ...midYears.map((y) => ({ value: String(y.policyYear), label: `${y.label} (from ${formatDate(y.start)})` })),
+      { value: "mid", label: !py ? "Enter inception date first" : midYears.length ? "-- Policy year --" : "No later policy year yet" },
+      ...midYears.map((y) => ({ value: String(y.policyYear), label: `Year ${y.policyYear} (from ${formatDate(y.start)})` })),
     ];
     const pedMode = (d: string) => (d === "" || d === "join" || d === "new" ? d : "mid");
     const prev = idx > 0 ? members[idx - 1] : null;
+    const close = () => {
+      setPeds((rows) => rows.filter((r) => r.name.trim()));
+      setEditingId(null);
+    };
 
     return (
-      <div className="space-y-5">
-        <div>
-        <div className="flex flex-wrap items-center gap-x-5 gap-y-2 mb-3">
-          <GroupLabel dark={dark} className="!mb-0">Member details</GroupLabel>
-          {prev ? (
+      <div className={`${insetCls} p-3.5 space-y-2.5`}>
+        <div className="flex flex-wrap items-center gap-x-5 gap-y-2">
+          <span className={`text-[13px] font-semibold ${textMain}`}>Pre-existing diseases · Member {idx + 1}</span>
+          {prev && (
             <label className={checkLabelCls}>
               <input
                 type="checkbox"
@@ -514,172 +505,240 @@ export function PortingAssistPage({ theme }: PortingAssistPageProps) {
                   updateMember(m.id, (cur) => (on ? { ...copyMemberDetails(prev, cur), sameAsPrevious: true } : { sameAsPrevious: false }));
                 }}
               />
-              Same details as {memberLabel(members, idx - 1)}
+              Same details as Member {idx}
             </label>
-          ) : null}
-          {members.length > 1 && (
-            <button type="button" className={`${linkBtnCls} ml-auto !text-red-600 dark:!text-red-300`} onClick={() => removeMember(m.id)}>
-              <Trash2 className="w-3.5 h-3.5" /> Remove member
-            </button>
           )}
         </div>
-        {/* Same three-column grid as the Plans row above, so both cards line up. */}
-        <div className="grid grid-cols-1 md:grid-cols-3 gap-x-5 gap-y-4 items-start">
-          <Field dark={dark} label="Relationship">
-            <input className={inputCls} value={m.name} onChange={(e) => updateMember(m.id, { name: e.target.value })} placeholder={idx === 0 ? "e.g., Self" : "e.g., Spouse"} />
-            <div className="flex flex-wrap gap-1 mt-1.5">
-              {RELATION_SUGGESTIONS.map((r) => {
-                const on = relationBase(m.name) === r.toLowerCase();
-                const taken = !on && relationTaken(members, m.id, r);
-                return (
-                  <button
-                    key={r}
-                    type="button"
-                    onClick={() => updateMember(m.id, { name: r })}
-                    aria-pressed={on}
-                    disabled={taken}
-                    title={taken ? `${r} is already added` : undefined}
-                    className={`px-2 py-0.5 rounded-full border text-[11px] font-semibold transition-colors ${
-                      taken
-                        ? dark
-                          ? "border-white/[0.06] text-stone-600 cursor-not-allowed line-through"
-                          : "border-stone-200 text-stone-400 cursor-not-allowed line-through"
-                        : on
-                        ? dark
-                          ? "bg-[#00D3F3]/15 border-[#00D3F3]/40 text-[#7fe9fa]"
-                          : "bg-[#1d4ed8] border-[#1d4ed8] text-[#ffffff]"
-                        : dark
-                          ? "border-white/[0.12] text-stone-300 hover:bg-white/[0.06]"
-                          : "border-stone-300 text-stone-600 hover:bg-stone-100"
-                    }`}
-                  >
-                    {r}
-                  </button>
-                );
-              })}
-            </div>
-            {relationTaken(members, m.id, m.name) && (
-              <p className="text-[11.5px] mt-1.5 text-red-600 dark:text-red-300">{titleCase(relationBase(m.name))} can be added only once.</p>
-            )}
-          </Field>
-          <Field dark={dark} label="Member since">
-            <div className="flex flex-wrap items-center gap-2">
-              <Segmented
-                dark={dark}
-                value={m.coveredSince}
-                onChange={(v) => updateMember(m.id, v === "inception" ? { coveredSince: v, coveredSinceYear: "" } : { coveredSince: v })}
-                options={[
-                  { value: "inception", label: "Since inception" },
-                  { value: "other", label: "Another year" },
-                ]}
-              />
-            </div>
-            {m.coveredSince === "other" && (
-              <div className="mt-1.5">
-                <CustomSelect value={m.coveredSinceYear} onChange={(v) => updateMember(m.id, { coveredSinceYear: v })} options={laterYearOptions("-- Select year --")} theme={theme} />
-              </div>
-            )}
-          </Field>
-        </div>
-        {m.sameAsPrevious && prev && <p className={`text-[11.5px] mt-3 ${textMuted}`}>Copied from {memberLabel(members, idx - 1)}. You can still change any field.</p>}
-        </div>
-
-        <SubPanel
-          dark={dark}
-          title="Any pre-existing diseases?"
-          right={
-            <Segmented
-              dark={dark}
-              value={m.hasPed}
-              onChange={(v) => updateMember(m.id, { hasPed: v })}
-              options={[
-                { value: "no", label: "No" },
-                { value: "yes", label: "Yes" },
-              ]}
+        {m.peds.length === 0 && <p className={`text-[12px] ${textMuted}`}>No PEDs. Use “Add PED” to add one.</p>}
+        {m.peds.map((p) => (
+          <div key={p.id} className="grid grid-cols-1 md:grid-cols-3 gap-x-4 gap-y-2 items-center">
+            <input
+              className={inputCls}
+              value={p.name}
+              placeholder="Condition, e.g. Diabetes"
+              aria-label="Condition"
+              autoFocus={!p.name}
+              onChange={(e) => setPeds((rows) => rows.map((r) => (r.id === p.id ? { ...r, name: e.target.value } : r)))}
             />
-          }
-        >
-          {m.hasPed === "yes" ? (
-            <>
-              {m.peds.map((p) => (
-                <div key={p.id} className="grid grid-cols-1 md:grid-cols-3 gap-x-5 gap-y-2 items-center">
-                  <input
-                    className={inputCls}
-                    value={p.name}
-                    placeholder="Condition, e.g. Diabetes"
-                    aria-label="Condition"
-                    onChange={(e) => setPeds((rows) => rows.map((r) => (r.id === p.id ? { ...r, name: e.target.value } : r)))}
-                  />
-                  <CustomSelect
-                    value={pedMode(p.declared)}
-                    onChange={(v) => setPeds((rows) => rows.map((r) => (r.id === p.id ? { ...r, declared: v === "mid" && pedMode(r.declared) === "mid" ? r.declared : v } : r)))}
-                    options={pedDeclaredOptions}
-                    theme={theme}
-                  />
-                  <div className="flex items-center gap-2 min-w-0">
-                    {pedMode(p.declared) === "mid" && (
-                      <div className="flex-1 min-w-0">
-                        <CustomSelect value={p.declared} onChange={(v) => setPeds((rows) => rows.map((r) => (r.id === p.id ? { ...r, declared: v } : r)))} options={pedYearOptions} theme={theme} />
-                      </div>
-                    )}
-                    <button
-                      type="button"
-                      className={`${iconBtnCls} shrink-0 ${pedMode(p.declared) === "mid" ? "" : "ml-auto md:ml-0"}`}
-                      title="Remove PED"
-                      onClick={() => setPeds((rows) => (rows.length > 1 ? rows.filter((r) => r.id !== p.id) : [newPed()]))}
-                    >
-                      <Trash2 className="w-4 h-4" />
-                    </button>
-                  </div>
+            <CustomSelect
+              value={pedMode(p.declared)}
+              onChange={(v) => setPeds((rows) => rows.map((r) => (r.id === p.id ? { ...r, declared: v === "mid" && pedMode(r.declared) === "mid" ? r.declared : v } : r)))}
+              options={pedDeclaredOptions}
+              theme={theme}
+            />
+            <div className="flex items-center gap-2 min-w-0">
+              {pedMode(p.declared) === "mid" && (
+                <div className="flex-1 min-w-0">
+                  <CustomSelect value={p.declared} onChange={(v) => setPeds((rows) => rows.map((r) => (r.id === p.id ? { ...r, declared: v } : r)))} options={pedYearOptions} theme={theme} />
                 </div>
-              ))}
-              <button type="button" className={linkBtnCls} onClick={() => setPeds((rows) => [...rows, newPed()])}>
-                <Plus className="w-3.5 h-3.5" /> Add another PED
+              )}
+              <button type="button" className={`${iconBtnCls} shrink-0 ${pedMode(p.declared) === "mid" ? "" : "ml-auto md:ml-0"}`} title="Remove PED" onClick={() => setPeds((rows) => rows.filter((r) => r.id !== p.id))}>
+                <Trash2 className="w-4 h-4" />
               </button>
-            </>
-          ) : null}
-        </SubPanel>
+            </div>
+          </div>
+        ))}
+        <div className="flex flex-wrap items-center gap-3 pt-0.5">
+          <button type="button" className={linkBtnCls} onClick={() => setPeds((rows) => [...rows, newPed()])}>
+            <Plus className="w-3.5 h-3.5" /> Add another PED
+          </button>
+          <button type="button" className={`${ghostBtnCls} !py-1 !px-3 !text-[12px] ml-auto`} onClick={close}>
+            Done
+          </button>
+        </div>
       </div>
     );
   };
 
-  const tabCls = (on: boolean) =>
-    `relative -mb-px inline-flex items-center gap-1.5 px-3 py-2.5 text-[12.5px] font-semibold cursor-pointer whitespace-nowrap border-b-2 transition-colors ${
-      on
-        ? dark
-          ? "border-[#00D3F3] text-white"
-          : "border-[#2f5a8f] text-[#111827]"
-        : dark
-          ? "border-transparent text-stone-400 hover:text-white"
-          : "border-transparent text-stone-500 hover:text-stone-900"
-    }`;
+  // Member table: Member | Relationship | Coverage start | PEDs | Actions.
+  // Below md each member becomes a stacked block with its own small labels.
+  const memberGridCls = "md:grid md:grid-cols-[minmax(96px,0.7fr)_minmax(150px,1fr)_minmax(170px,1.15fr)_minmax(0,2.2fr)_72px] md:items-center md:gap-x-4";
+  const cellLabel = (t: string) => <span className={`md:hidden block text-[11.5px] font-semibold mb-1 ${textMuted}`}>{t}</span>;
+
+  const memberRow = (m: MemberForm, idx: number) => {
+    const editing = editingId === m.id;
+    const peds = m.peds.filter((p) => p.name.trim());
+    const openEditor = (addNew: boolean) => {
+      if (addNew) updateMember(m.id, (cur) => ({ peds: [...cur.peds.filter((p) => p.name.trim()), newPed()], hasPed: "yes" }));
+      setEditingId(m.id);
+    };
+    return (
+      <div key={m.id} className={`px-4 py-3 ${idx > 0 ? `border-t ${divider}` : ""}`}>
+        <div className={`${memberGridCls} space-y-3 md:space-y-0`}>
+          <div className={`flex items-center gap-2 text-[13.5px] font-semibold ${textMain}`}>
+            <User className={`w-4 h-4 shrink-0 ${dark ? "text-[#5ee6fb]" : "text-[#2f5a8f]"}`} />
+            <span className="truncate">Member {idx + 1}</span>
+            {members.length > 1 && (
+              <button type="button" className={`${iconBtnCls} md:hidden ml-auto`} title="Remove member" onClick={() => removeMember(m.id)}>
+                <Trash2 className="w-4 h-4" />
+              </button>
+            )}
+          </div>
+          <div className="min-w-0">
+            {cellLabel("Relationship")}
+            <CustomSelect
+              value={relationValue(m)}
+              onChange={(v) => updateMember(m.id, v === CUSTOM ? { relOther: true, name: RELATION_SUGGESTIONS.some((r) => r.toLowerCase() === relationBase(m.name)) ? "" : m.name } : { relOther: false, name: v })}
+              options={relationOptions(m)}
+              theme={theme}
+            />
+            {relationValue(m) === CUSTOM && (
+              <input className={`${inputCls} mt-1.5`} value={m.name} onChange={(e) => updateMember(m.id, { name: e.target.value })} placeholder="e.g., Father-in-law" aria-label="Relationship" />
+            )}
+            {relationTaken(members, m.id, m.name) && <p className="text-[11.5px] mt-1 text-red-600 dark:text-red-300">{titleCase(relationBase(m.name))} can be added only once.</p>}
+          </div>
+          <div className="min-w-0">
+            {cellLabel("Coverage start (policy year)")}
+            <CustomSelect
+              value={coverageStartValue(m)}
+              onChange={(v) => updateMember(m.id, v === "1" ? { coveredSince: "inception", coveredSinceYear: "" } : { coveredSince: "other", coveredSinceYear: v })}
+              options={m.coveredSince === "other" && !m.coveredSinceYear ? [{ value: "", label: "-- Select year --" }, ...coverageStartOptions] : coverageStartOptions}
+              theme={theme}
+            />
+          </div>
+          <div className="min-w-0">
+            {cellLabel("Pre-existing diseases (PEDs)")}
+            <div className="flex flex-wrap items-center gap-1.5">
+              {peds.map((p) => {
+                const w = pedWhen(m, p);
+                return (
+                  <span
+                    key={p.id}
+                    className={`inline-flex items-center gap-1 rounded-md border pl-2.5 pr-1 py-1 text-[12.5px] font-semibold max-w-full ${
+                      w.missing
+                        ? dark
+                          ? "border-amber-400/40 bg-amber-400/10 text-amber-200"
+                          : "border-amber-300 bg-amber-50 text-amber-800"
+                        : dark
+                          ? "border-[#00D3F3]/30 bg-[#00D3F3]/10 text-[#7fe9fa]"
+                          : "border-[#c9d9ee] bg-[#e8f0fa] text-[#1f4a7a]"
+                    }`}
+                  >
+                    <button type="button" className="truncate cursor-pointer text-left" title="Edit PED" onClick={() => openEditor(false)}>
+                      {p.name.trim()} ({w.text})
+                    </button>
+                    <button
+                      type="button"
+                      className="p-0.5 rounded cursor-pointer opacity-70 hover:opacity-100"
+                      title={`Remove ${p.name.trim()}`}
+                      onClick={() =>
+                        updateMember(m.id, (cur) => {
+                          const rest = cur.peds.filter((r) => r.id !== p.id);
+                          return { peds: rest, hasPed: rest.length ? "yes" : "no" };
+                        })
+                      }
+                    >
+                      <X className="w-3.5 h-3.5" />
+                    </button>
+                  </span>
+                );
+              })}
+              <button
+                type="button"
+                onClick={() => openEditor(true)}
+                className={`inline-flex items-center gap-1 rounded-md border px-2.5 py-1 text-[12.5px] font-semibold cursor-pointer transition-colors ${
+                  dark ? "border-white/20 text-stone-200 hover:bg-white/[0.06]" : "border-stone-300 text-stone-700 hover:bg-stone-50"
+                }`}
+              >
+                <Plus className="w-3.5 h-3.5" /> Add PED
+              </button>
+            </div>
+          </div>
+          <div className="hidden md:flex items-center justify-end gap-1">
+            <button
+              type="button"
+              className={`p-1.5 rounded-lg cursor-pointer ${dark ? "text-[#5ee6fb] hover:bg-[#00D3F3]/10" : "text-[#2f5a8f] hover:bg-[#e8f0fa]"}`}
+              title="Edit PEDs"
+              aria-expanded={editing}
+              onClick={() => (editing ? setEditingId(null) : openEditor(false))}
+            >
+              <Pencil className="w-4 h-4" />
+            </button>
+            <button type="button" className={`${iconBtnCls} disabled:opacity-30 disabled:cursor-not-allowed`} title="Remove member" disabled={members.length < 2} onClick={() => removeMember(m.id)}>
+              <Trash2 className="w-4 h-4" />
+            </button>
+          </div>
+        </div>
+        {editing && <div className="mt-3">{pedEditor(m, idx)}</div>}
+      </div>
+    );
+  };
+
+  // Cover calculation (live, before Generate)
+  const eligibleOk = Number.isFinite(eligiblePreview) && eligiblePreview > 0;
+  const newSiOk = Number.isFinite(newSiNum) && newSiNum > 0;
+  const eligiblePart = eligibleOk && newSiOk ? Math.min(eligiblePreview, newSiNum) : 0;
+  const eligiblePct = eligibleOk && newSiOk ? Math.round((eligiblePart / newSiNum) * 100) : 0;
+  const enhancedPct = eligibleOk && newSiOk ? 100 - eligiblePct : 0;
+  const coverBox = (title: string, value: string, sub: string, tone: "green" | "amber" | "blue", tip?: string) => {
+    const tones = {
+      green: dark ? "border-emerald-400/60 bg-emerald-500/10" : "border-emerald-500/60 bg-emerald-50",
+      amber: dark ? "border-amber-400/60 bg-amber-500/10" : "border-amber-500/60 bg-amber-50",
+      blue: dark ? "border-sky-400/50 bg-sky-500/10" : "border-[#2f5a8f]/40 bg-[#e8f0fa]",
+    };
+    const subTone = { green: dark ? "text-emerald-300" : "text-emerald-700", amber: dark ? "text-amber-200" : "text-amber-800", blue: textMuted };
+    return (
+      <div className={`rounded-xl border-[1.5px] px-4 py-3 min-w-0 ${tones[tone]}`}>
+        <div className={`flex items-center gap-1.5 text-[13px] font-semibold ${textMain}`}>
+          {title}
+          {tip && (
+            <span title={tip} className="inline-flex">
+              <Info className={`w-3.5 h-3.5 ${textMuted}`} />
+            </span>
+          )}
+        </div>
+        <div className={`text-[24px] font-extrabold tracking-tight leading-tight mt-0.5 tabular-nums ${textMain}`}>{value}</div>
+        {sub && <div className={`text-[12px] mt-0.5 ${subTone[tone]}`}>{sub}</div>}
+      </div>
+    );
+  };
+
+  const wpEditInput = (value: string, set: (v: string) => void, max: number, label: string) => (
+    <input className={`${inputCls} !w-16 !px-2 !py-1 text-center`} inputMode="numeric" aria-label={label} value={value} onChange={(e) => set(digitsOnly(e.target.value).slice(0, max))} />
+  );
+  const wpStat = (icon: ReactNode, label: string, value: string, unit: string, edit: ReactNode) => (
+    <div className="flex items-center gap-3 min-w-0 px-1">
+      <span className={dark ? "text-[#5ee6fb]" : "text-[#2f5a8f]"}>{icon}</span>
+      <div className="min-w-0">
+        <div className={`text-[12px] ${textMuted}`}>{label}</div>
+        {wpOpen ? (
+          <div className="flex items-center gap-1.5 mt-0.5">
+            {edit}
+            <span className={`text-[12.5px] ${textMuted}`}>{unit}</span>
+          </div>
+        ) : (
+          <div className={`text-[15px] font-bold ${textMain}`}>
+            {value || "–"} {unit}
+          </div>
+        )}
+      </div>
+    </div>
+  );
 
   return (
     <>
-      <div className="flex flex-wrap items-end justify-between gap-3 pb-3 border-b border-stone-200 dark:border-stone-800">
-        <div>
-          <h1 className={`text-page-title tracking-tight flex items-center gap-2 ${textMain}`}>
-            <div className="w-8 h-0.5 flex-shrink-0" style={{ backgroundColor: dark ? "#00D3F3" : "#4673a9" }} />
-            <span>Porting Assist</span>
-          </h1>
-          <p className="text-xs mt-1 font-semibold text-content-muted">Waiting-period carry-forward for each member when porting.</p>
+      <div className="flex flex-wrap items-center justify-between gap-3 pb-3 border-b border-stone-200 dark:border-stone-800">
+        <div className="flex items-center gap-3 min-w-0">
+          <ShieldCheck className={`w-9 h-9 shrink-0 ${dark ? "text-[#22d3ee]" : "text-[#2f5a8f]"}`} strokeWidth={1.75} />
+          <div className="min-w-0">
+            <h1 className={`text-page-title tracking-tight ${textMain}`}>Porting Assist</h1>
+            <p className="text-xs mt-0.5 font-semibold text-content-muted">Calculate waiting-period carry forward when porting a health insurance policy.</p>
+          </div>
         </div>
-        <div className="flex flex-wrap items-center gap-2">
-          {canEditPlans && (
-            <button
-              type="button"
-              className={`${ghostBtnCls} !py-1.5 !text-[12px]`}
-              aria-expanded={manageOpen}
-              onClick={() => {
-                const open = !manageOpen;
-                setManageOpen(open);
-                void loadPlans(open);
-              }}
-            >
-              <Settings2 className="w-3.5 h-3.5" /> Configure
-            </button>
-          )}
-        </div>
+        {canEditPlans && (
+          <button
+            type="button"
+            className={pillBtnCls}
+            aria-expanded={manageOpen}
+            onClick={() => {
+              const open = !manageOpen;
+              setManageOpen(open);
+              void loadPlans(open);
+            }}
+          >
+            <Settings2 className="w-4 h-4" /> Configure plans
+          </button>
+        )}
       </div>
 
       <div className="porting-form space-y-4 pb-8 pt-4">
@@ -705,81 +764,61 @@ export function PortingAssistPage({ theme }: PortingAssistPageProps) {
           />
         )}
 
-        {/* Stacked cards, each full width: the fields get the room they need
-            instead of being squeezed into two side-by-side columns. Both cards
-            share one three-column grid, so their fields line up. */}
-        {/* POLICY (shared) */}
-        <section className={cardCls}>
-          <SectionHead dark={dark} step={1} title="Policy and cover" desc="Shared by every member on the policy." />
-          <div className="p-5 space-y-5">
-            <div>
-              <GroupLabel dark={dark}>Plans</GroupLabel>
-              <div className="grid grid-cols-1 md:grid-cols-3 gap-x-5 gap-y-4">
-                <Field dark={dark} label="Current policy">
+        {/* Row 1: existing policy | new porting policy */}
+        <div className="grid grid-cols-1 lg:grid-cols-2 gap-4 items-stretch">
+          {card(
+            <FileText className="w-5 h-5" />,
+            "1. Existing Policy",
+            "Your current health insurance policy details",
+            <div className="space-y-4">
+              <div className="grid grid-cols-1 sm:grid-cols-[minmax(0,3fr)_minmax(0,2fr)] gap-x-4 gap-y-4">
+                <Field dark={dark} label="Current insurer / plan">
                   <CustomSelect value={currentPlan} onChange={setCurrentPlan} options={planChoices("current")} theme={theme} searchable />
-                  {currentPlan === CUSTOM && (
-                    <input className={`${inputCls} mt-1.5`} value={currentPlanCustom} onChange={(e) => setCurrentPlanCustom(e.target.value)} placeholder="Type the plan name" />
-                  )}
+                  {currentPlan === CUSTOM && <input className={`${inputCls} mt-1.5`} value={currentPlanCustom} onChange={(e) => setCurrentPlanCustom(e.target.value)} placeholder="Type the plan name" />}
                 </Field>
-                <Field dark={dark} label="Porting plan">
-                  <CustomSelect value={portingPlan} onChange={setPortingPlan} options={planChoices("porting", currentPlan === CUSTOM ? currentPlanCustom : currentPlan)} theme={theme} searchable />
-                  {portingPlan === CUSTOM && (
-                    <input className={`${inputCls} mt-1.5`} value={portingPlanCustom} onChange={(e) => setPortingPlanCustom(e.target.value)} placeholder="Type the plan name" />
-                  )}
-                </Field>
-                <Field dark={dark} label="Policy start date">
+                <Field dark={dark} label="Policy inception date">
                   <DateInputDMY theme={theme} value={startDate} onChange={setStartDate} max={toIso(today)} displayClassName={`${inputCls} flex items-center justify-between gap-2 cursor-pointer`} wrapperClassName="relative w-full" />
                 </Field>
               </div>
-            </div>
-
-            <div className={`pt-5 border-t ${divider}`}>
-              <GroupLabel dark={dark}>Sum insured</GroupLabel>
-              {/* Three amount fields + two result tiles. Wide screens: one row of
-                  five equal columns. Medium: the three fields, then the tiles. */}
-              <div className="grid grid-cols-1 sm:grid-cols-3 xl:grid-cols-5 gap-x-5 gap-y-4 items-end">
-                <Field dark={dark} label={history ? "Sum insured at start (₹)" : "Current sum insured (₹)"}>
-                  {amountInput(baseSi, setBaseSi, "e.g., 1000000")}
+              <div className="grid grid-cols-1 sm:grid-cols-3 gap-x-4 gap-y-4">
+                <Field dark={dark} label="Current policy year">
+                  {/* Worked out from the inception date, so it can't disagree with it. */}
+                  <div
+                    className={`${inputCls} !cursor-default flex items-center justify-between gap-2 !bg-transparent border-dashed`}
+                    title={py ? `${yearsText(py.completedYearsAtPorting)} completed at the renewal on ${formatDate(py.portingRenewal)}` : undefined}
+                  >
+                    <span className={py ? "" : "text-stone-400"}>{py ? `Year ${py.runningPolicyYear}` : startDate ? (pyRaw === "future" ? "Date is in the future" : "Invalid date") : "From inception date"}</span>
+                    {py && <span className={`text-[11.5px] font-semibold whitespace-nowrap ${textMuted}`}>auto</span>}
+                  </div>
+                </Field>
+                <Field dark={dark} label={history ? "Sum insured at start (₹)" : "Base sum insured (₹)"}>
+                  {amountInput(baseSi, setBaseSi, "e.g., 10,00,000")}
                 </Field>
                 <Field dark={dark} label="Accrued bonus (₹)">
-                  {amountInput(bonus, setBonus, "0")}
+                  {amountInput(bonus, setBonus, "e.g., 5,00,000")}
                 </Field>
-                <Field dark={dark} label="New sum insured (₹)">
-                  {amountInput(newSi, setNewSi, "e.g., 2000000")}
-                </Field>
-                <div className="grid grid-cols-2 gap-x-5 gap-y-3 sm:col-span-3 xl:col-span-2">
-                  {stat("Eligible cover", Number.isFinite(eligiblePreview) && eligiblePreview > 0 ? formatInr(eligiblePreview) : "—", COLOURS.existing)}
-                  {stat("Enhanced cover", Number.isFinite(enhancedPreview) ? (enhancedPreview > 0 ? formatInr(enhancedPreview) : "None") : "—", COLOURS.enhanced)}
-                </div>
               </div>
-
-              <div className="mt-5">
-                <SubPanel
-                  dark={dark}
-                  title="Did the sum insured change during the policy?"
-                  right={
-                    <Segmented
-                      dark={dark}
-                      value={siChanged ? "yes" : "no"}
-                      onChange={(v) => {
-                        const on = v === "yes";
-                        setSiChanged(on);
-                        if (on && siChanges.length === 0) setSiChanges([{ id: newId(), year: "", amount: "" }]);
-                      }}
-                      options={[
-                        { value: "no", label: "No" },
-                        { value: "yes", label: "Yes" },
-                      ]}
-                    />
-                  }
-                >
-                {siChanged && (
-                  <div className="space-y-2">
+              {py && (
+                <p className={`text-[12px] -mt-1 ${textMuted}`}>
+                  <b className={textMain}>{yearsText(py.completedYearsAtPorting)} completed</b> at the renewal on {formatDate(py.portingRenewal)}.
+                </p>
+              )}
+              <div className={insetCls}>
+                <button type="button" className="w-full flex items-center gap-3 px-4 py-3 cursor-pointer text-left" aria-expanded={siOpen} onClick={() => setSiOpen((o) => !o)}>
+                  <TrendingUp className={`w-5 h-5 shrink-0 ${dark ? "text-[#5ee6fb]" : "text-[#2f5a8f]"}`} />
+                  <span className={`text-[13.5px] font-semibold ${textMain}`}>Historical sum insured changes</span>
+                  <span className={`rounded-full px-2.5 py-0.5 text-[11.5px] font-semibold ${dark ? "bg-[#00D3F3]/10 text-[#7fe9fa]" : "bg-[#e8f0fa] text-[#2f5a8f]"}`}>
+                    {siChanges.length ? `${siChanges.length} change${siChanges.length === 1 ? "" : "s"}` : "Optional"}
+                  </span>
+                  <ChevronRight className={`w-4 h-4 ml-auto shrink-0 transition-transform ${siOpen ? "rotate-90" : ""} ${textMuted}`} />
+                </button>
+                {siOpen && (
+                  <div className={`px-4 pb-3.5 pt-3 space-y-2 border-t ${divider}`}>
                     {siChanges.map((c) => (
-                      <div key={c.id} className="grid grid-cols-[minmax(0,1fr)_auto] md:grid-cols-3 gap-x-5 gap-y-2 items-center [&>*:first-child]:col-span-2 md:[&>*:first-child]:col-span-1">
+                      <div key={c.id} className="grid grid-cols-[minmax(0,1fr)_minmax(0,1fr)_auto] gap-x-3 gap-y-2 items-center">
                         <CustomSelect value={c.year} onChange={(v) => setSiChanges((rows) => rows.map((r) => (r.id === c.id ? { ...r, year: v } : r)))} options={laterYearOptions("-- From year --")} theme={theme} />
                         {amountInput(c.amount, (v) => setSiChanges((rows) => rows.map((r) => (r.id === c.id ? { ...r, amount: v } : r))), "New sum insured (₹)", "New sum insured")}
-                        <button type="button" className={`${iconBtnCls} justify-self-end md:justify-self-start`} title="Remove" onClick={() => setSiChanges((rows) => rows.filter((r) => r.id !== c.id))}>
+                        <button type="button" className={iconBtnCls} title="Remove" onClick={() => setSiChanges((rows) => rows.filter((r) => r.id !== c.id))}>
                           <Trash2 className="w-4 h-4" />
                         </button>
                       </div>
@@ -788,115 +827,166 @@ export function PortingAssistPage({ theme }: PortingAssistPageProps) {
                       <button type="button" className={linkBtnCls} onClick={() => setSiChanges((rows) => [...rows, { id: newId(), year: "", amount: "" }])}>
                         <Plus className="w-3.5 h-3.5" /> Add change
                       </button>
-                      <span className={`text-[11px] ${textMuted}`}>
-                        Current sum insured: {Number.isFinite(latestBase) ? formatInr(latestBase) : "—"}. An increase counts only from the year it took effect.
+                      <span className={`text-[11.5px] ${textMuted}`}>
+                        {siChanges.length ? `Current sum insured: ${Number.isFinite(latestBase) ? formatInr(latestBase) : "—"}. ` : "Only if the sum insured changed during the policy. "}
+                        An increase counts only from the year it took effect.
                       </span>
                     </div>
                   </div>
                 )}
-                </SubPanel>
               </div>
-              <p className={`mt-3 text-[11.5px] ${textMuted}`}>
-                Note: waiting periods used are {wpNote}
-                {wpIsDefault ? " (standard defaults)." : " (customised for this case)."}
-              </p>
-            </div>
-          </div>
-
-          <div className={`px-5 py-3 border-t rounded-b-xl ${divider} ${dark ? "bg-white/[0.02]" : "bg-[#f7f9fc]"}`}>
-            <div className="flex flex-wrap items-center justify-between gap-x-6 gap-y-1">
-              <p className={`text-[12px] ${startDate && !py ? "text-red-500" : textMuted}`}>
-                {!startDate ? (
-                  "Enter the start date to work out the policy year at the next renewal."
-                ) : py ? (
-                  <>
-                    <b className={textMain}>{yearsText(py.completedYearsAtPorting)} completed</b> since inception.
-                  </>
-                ) : pyRaw === "future" ? (
-                  "The start date can't be in the future."
-                ) : (
-                  "Enter a valid date."
-                )}
-              </p>
-              <button type="button" className={`text-[12px] font-semibold cursor-pointer inline-flex items-center gap-1 ml-auto text-right ${dark ? "text-[#8a9bb0] hover:text-[#c3cfdc]" : "text-[#5b6b80] hover:text-[#2f3d50]"}`} onClick={() => setWpOpen((o) => !o)} aria-expanded={wpOpen}>
-                <Pencil className="w-3.5 h-3.5 shrink-0" />
-                <span>Customise waiting periods</span>
-              </button>
-            </div>
-          {wpOpen && (
-            <div className={`mt-3 pt-3 border-t ${divider} space-y-2.5`}>
-              {/* A small table: one row per plan, one column per waiting period. */}
-              <div className="grid grid-cols-3 md:grid-cols-4 gap-x-5 gap-y-2 items-center">
-                <span className="hidden md:block" />
-                {["Initial (days)", "Specific disease (yrs)", "PED (yrs)"].map((h) => (
-                  <span key={h} className={`text-[12px] font-semibold leading-tight self-end ${dark ? "text-stone-200" : "text-stone-700"}`}>
-                    {h}
-                  </span>
-                ))}
-                <span className={`col-span-3 md:col-span-1 text-[12px] font-semibold ${textMain}`}>Porting plan</span>
-                <input className={inputCls} inputMode="numeric" aria-label="Initial waiting period, days" value={initialDays} onChange={(e) => setInitialDays(digitsOnly(e.target.value).slice(0, 3))} />
-                <input className={inputCls} inputMode="numeric" aria-label="Specific disease waiting period, years" value={specificYears} onChange={(e) => setSpecificYears(digitsOnly(e.target.value).slice(0, 2))} />
-                <input className={inputCls} inputMode="numeric" aria-label="PED waiting period, years" value={pedYears} onChange={(e) => setPedYears(digitsOnly(e.target.value).slice(0, 2))} />
-              </div>
-              {!wpIsDefault && (
-                <div>
-                  <button
-                    type="button"
-                    className={linkBtnCls}
-                    onClick={() => {
-                      setInitialDays(String(DEFAULT_INITIAL_WAITING_DAYS));
-                      setSpecificYears(String(DEFAULT_SPECIFIC_ILLNESS_WAITING_YEARS));
-                      setPedYears(String(DEFAULT_PED_WAITING_YEARS));
-                    }}
-                  >
-                    Reset to defaults
-                  </button>
-                </div>
-              )}
-            </div>
+            </div>,
           )}
-          </div>
-        </section>
 
-        {/* MEMBERS */}
-        <section className={cardCls}>
-          <SectionHead dark={dark} step={2} title="Members" desc="Who is covered and their pre-existing diseases. One result covers everyone." />
-          <div role="tablist" aria-label="Members" className={`flex flex-wrap items-end gap-1 px-4 border-b ${divider}`}>
-            {members.map((m, i) => (
-              <button key={m.id} type="button" role="tab" aria-selected={i === activeIdx} className={tabCls(i === activeIdx)} onClick={() => setActiveId(m.id)}>
-                <User className="w-3.5 h-3.5" />
-                <span className="max-w-[160px] truncate">{memberLabel(members, i)}</span>
+          {card(
+            <ArrowLeftRight className="w-5 h-5" />,
+            "2. New Porting Policy",
+            "The policy you intend to port to",
+            <div className="space-y-4">
+              <div className="grid grid-cols-1 sm:grid-cols-[minmax(0,3fr)_minmax(0,2fr)] gap-x-4 gap-y-4">
+                <Field dark={dark} label="New insurer / plan">
+                  <CustomSelect value={portingPlan} onChange={setPortingPlan} options={planChoices("porting", currentPlan === CUSTOM ? currentPlanCustom : currentPlan)} theme={theme} searchable />
+                  {portingPlan === CUSTOM && <input className={`${inputCls} mt-1.5`} value={portingPlanCustom} onChange={(e) => setPortingPlanCustom(e.target.value)} placeholder="Type the plan name" />}
+                </Field>
+                <Field dark={dark} label="New sum insured (₹)">
+                  {amountInput(newSi, setNewSi, "e.g., 20,00,000")}
+                </Field>
+              </div>
+              <div className={`${insetCls} px-4 py-3`}>
+                <div className="flex items-center gap-2 mb-3">
+                  <Settings2 className={`w-[18px] h-[18px] ${dark ? "text-[#5ee6fb]" : "text-[#2f5a8f]"}`} />
+                  <span className={`text-[13.5px] font-semibold ${textMain}`}>Waiting periods (new plan)</span>
+                  {!wpIsDefault && <span className={`text-[11.5px] ${textMuted}`}>· customised</span>}
+                  <div className="ml-auto flex items-center gap-3">
+                    {wpOpen && !wpIsDefault && (
+                      <button
+                        type="button"
+                        className={linkBtnCls}
+                        onClick={() => {
+                          setInitialDays(String(DEFAULT_INITIAL_WAITING_DAYS));
+                          setSpecificYears(String(DEFAULT_SPECIFIC_ILLNESS_WAITING_YEARS));
+                          setPedYears(String(DEFAULT_PED_WAITING_YEARS));
+                        }}
+                      >
+                        Reset
+                      </button>
+                    )}
+                    <button type="button" className={linkBtnCls} aria-expanded={wpOpen} onClick={() => setWpOpen((o) => !o)}>
+                      {wpOpen ? (
+                        <>
+                          <Check className="w-3.5 h-3.5" /> Done
+                        </>
+                      ) : (
+                        <>
+                          <Pencil className="w-3.5 h-3.5" /> Edit
+                        </>
+                      )}
+                    </button>
+                  </div>
+                </div>
+                <div className={`grid grid-cols-1 sm:grid-cols-3 gap-3 sm:gap-0 sm:divide-x ${dark ? "sm:divide-white/[0.08]" : "sm:divide-[var(--border)]"}`}>
+                  {wpStat(<CalendarDays className="w-5 h-5" />, "Initial", initialDays, "days", wpEditInput(initialDays, setInitialDays, 3, "Initial waiting period, days"))}
+                  <div className="sm:pl-3">{wpStat(<Layers className="w-5 h-5" />, "Specific illness", specificYears, "years", wpEditInput(specificYears, setSpecificYears, 2, "Specific illness waiting period, years"))}</div>
+                  <div className="sm:pl-3">{wpStat(<HeartPulse className="w-5 h-5" />, "PED", pedYears, "years", wpEditInput(pedYears, setPedYears, 2, "PED waiting period, years"))}</div>
+                </div>
+              </div>
+            </div>,
+          )}
+        </div>
+
+        {/* Row 2: cover calculation */}
+        {card(
+          <Calculator className="w-5 h-5" />,
+          "3. Cover Calculation",
+          "Split of the new sum insured into eligible (ported) cover and enhanced cover",
+          <div>
+            <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+              {coverBox(
+                "Eligible (ported) cover",
+                eligibleOk ? inr(eligiblePreview) : "—",
+                eligibleOk ? `(Base ${inr(latestBase)} + Bonus ${inr(bonusNum)})` : "Base sum insured + accrued bonus",
+                "green",
+                "Current base sum insured plus accrued bonus. This part keeps the waiting-period service already earned.",
+              )}
+              {coverBox(
+                "Enhanced cover",
+                Number.isFinite(enhancedPreview) ? (enhancedPreview > 0 ? inr(enhancedPreview) : "None") : "—",
+                "(Additional cover)",
+                "amber",
+                "The part of the new sum insured above the eligible cover. It starts fresh waiting periods.",
+              )}
+              {coverBox("New sum insured", newSiOk ? inr(newSiNum) : "—", "", "blue")}
+            </div>
+            <div className="mt-4">
+              <div className={`h-3 rounded-full overflow-hidden flex ${dark ? "bg-white/[0.08]" : "bg-[#e5eaf1]"}`}>
+                {eligiblePct > 0 && <div className="h-full" style={{ width: `${eligiblePct}%`, backgroundColor: "#10b981" }} />}
+                {enhancedPct > 0 && <div className="h-full" style={{ width: `${enhancedPct}%`, backgroundColor: "#f59e0b" }} />}
+              </div>
+              <div className={`flex flex-wrap justify-between gap-2 mt-2 text-[12.5px] ${dark ? "text-stone-300" : "text-stone-600"}`}>
+                <span>
+                  <b className={`rounded px-1.5 py-0.5 mr-1.5 tabular-nums ${dark ? "bg-white/[0.08] text-white" : "bg-[#eef1f6] text-stone-800"}`}>{eligibleOk && newSiOk ? `${eligiblePct}%` : "–"}</b>
+                  Eligible cover
+                </span>
+                <span>
+                  <b className={`rounded px-1.5 py-0.5 mr-1.5 tabular-nums ${dark ? "bg-white/[0.08] text-white" : "bg-[#eef1f6] text-stone-800"}`}>{eligibleOk && newSiOk ? `${enhancedPct}%` : "–"}</b>
+                  Enhanced cover
+                </span>
+              </div>
+            </div>
+          </div>,
+        )}
+
+        {/* Row 3: members table */}
+        {card(
+          <Users className="w-5 h-5" />,
+          "4. Insured Members & Conditions",
+          "Add all members covered in the policy and their pre-existing diseases (PEDs).",
+          <>
+            <div className={`rounded-xl border ${dark ? "border-white/[0.08]" : "border-[var(--border)]"}`}>
+              <div className={`hidden md:grid ${memberGridCls} px-4 py-2.5 rounded-t-xl border-b text-[12.5px] font-semibold ${divider} ${dark ? "bg-white/[0.03] text-stone-200" : "bg-[#f3f6fa] text-stone-700"}`}>
+                <span>Member</span>
+                <span>Relationship</span>
+                <span className="inline-flex items-center gap-1">
+                  Coverage start (policy year)
+                  <span title="The policy year this member was added. Year 1 = covered since inception." className="inline-flex">
+                    <Info className={`w-3.5 h-3.5 ${textMuted}`} />
+                  </span>
+                </span>
+                <span>Pre-existing diseases (PEDs)</span>
+                <span className="text-right">Actions</span>
+              </div>
+              {members.map((m, i) => memberRow(m, i))}
+            </div>
+            <div className="flex flex-wrap items-center gap-3 mt-4">
+              <PrimaryCtaButton theme={theme} onClick={calculate}>
+                Generate
+              </PrimaryCtaButton>
+              <ClippedButton
+                size="lg"
+                onClick={resetAll}
+                noTexture
+                borderColor={dark ? "rgba(255,255,255,0.22)" : "#a9b7c8"}
+                className={`px-6 text-xs font-mono uppercase font-bold tracking-[0.2em] ${dark ? "text-stone-100" : "text-[#1f2d3d]"}`}
+                style={{
+                  background: dark ? "#13263a" : "#ffffff",
+                  // Same height as the Generate button next to it.
+                  paddingTop: "clamp(8px, calc(1.2vh/var(--app-zoom,1)), 12px)",
+                  paddingBottom: "clamp(8px, calc(1.2vh/var(--app-zoom,1)), 12px)",
+                }}
+              >
+                Reset
+              </ClippedButton>
+              {members.length > 1 && <span className={`self-center text-[12px] ${textMuted}`}>One result for all {members.length} members.</span>}
+            </div>
+          </>,
+          {
+            right: (
+              <button type="button" className={pillBtnCls} onClick={addMember} id="portingAddMember">
+                <Plus className="w-4 h-4" /> Add Member
               </button>
-            ))}
-            <button type="button" className={`${tabCls(false)} ${dark ? "!text-blue-300" : "!text-blue-700"}`} onClick={addMember} id="portingAddMember">
-              <Plus className="w-3.5 h-3.5" /> Add member
-            </button>
-          </div>
-          <div role="tabpanel" className="p-5">
-            {active ? memberPanel(active, activeIdx) : null}
-          </div>
-          <div className={`px-5 py-3.5 border-t rounded-b-xl ${divider} ${dark ? "bg-white/[0.02]" : "bg-[#f7f9fc]"} flex flex-wrap items-center gap-3`}>
-            <PrimaryCtaButton theme={theme} onClick={calculate}>
-              Generate
-            </PrimaryCtaButton>
-            <ClippedButton
-              size="lg"
-              onClick={resetAll}
-              noTexture
-              borderColor={dark ? "rgba(255,255,255,0.22)" : "#a9b7c8"}
-              className={`px-6 text-xs font-mono uppercase font-bold tracking-[0.2em] ${dark ? "text-stone-100" : "text-[#1f2d3d]"}`}
-              style={{
-                background: dark ? "#13263a" : "#ffffff",
-                // Same height as the Generate button next to it.
-                paddingTop: "clamp(8px, calc(1.2vh/var(--app-zoom,1)), 12px)",
-                paddingBottom: "clamp(8px, calc(1.2vh/var(--app-zoom,1)), 12px)",
-              }}
-            >
-              Reset
-            </ClippedButton>
-            {members.length > 1 && <span className={`self-center text-[12px] ${textMuted}`}>One result for all {members.length} members.</span>}
-          </div>
-        </section>
+            ),
+          },
+        )}
 
         {errors.length > 0 && (
           <div className={`rounded-xl border p-3 text-[13px] ${dark ? "bg-red-500/10 border-red-500/30 text-red-300" : "bg-red-50 border-red-200 text-red-700"}`}>
