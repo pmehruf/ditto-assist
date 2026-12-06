@@ -3,7 +3,7 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
-import { useState, type ReactNode } from "react";
+import { useRef, useState, type ReactNode } from "react";
 import {
   Sparkles,
   ChartColumnIncreasing,
@@ -23,7 +23,6 @@ import { HomeAnnouncementCard } from "../components/HomeAnnouncementCard";
 import { AnnouncementCounterCard } from "../components/AnnouncementCounterCard";
 import { AnnouncementStatModal } from "../components/AnnouncementStatModal";
 import { useAppViewport } from "../hooks/useAppViewport";
-import { useMeasuredHeight } from "../hooks/useMeasuredHeight";
 import { QAAnnouncement } from "../types/announcements";
 import { LoggedUser } from "../types/user";
 import { TrainingHomePage } from "./TrainingHomePage";
@@ -240,7 +239,7 @@ function LookupIntroPageContent({
   // construction — not by hand-computed guesswork: the browser's own layout
   // of the left column is the source of truth, so this stays correct even
   // if tile labels wrap differently.
-  const [leftColRef, announcementHeightPx] = useMeasuredHeight(isDesktop);
+  const leftColRef = useRef<HTMLDivElement>(null);
 
   // QA PERFORMANCE COLUMN height (QA Performance + Announcement Counter +
   // the 4 reference tiles), measured the exact same way, applied to Did You
@@ -261,7 +260,7 @@ function LookupIntroPageContent({
   // Did You Know's own `h-full` + internal scroll body (see
   // DidYouKnowCard.tsx) resolves against a genuine definite height and
   // contains any FAQ length without affecting this column's height at all.
-  const [qaColRef, qaColHeightPx] = useMeasuredHeight(isDesktop);
+  const qaColRef = useRef<HTMLDivElement>(null);
 
   // PRIMARY — the tools an advisor reaches for every day.
   const ADVISORY_WORKSPACE: QuickActionTile[] = [
@@ -534,7 +533,7 @@ function LookupIntroPageContent({
             below) — so the two columns' bottoms land on exactly the same
             line, it's just that "the left column's height" now means its
             true natural content height, not an inflated stretched one. */}
-        <div className="grid grid-cols-1 lg:grid-cols-[minmax(0,2.3fr)_minmax(0,1fr)] lg:items-start gap-[clamp(10px,1.8vh,24px)] flex-1 min-h-0">
+        <div className="grid grid-cols-1 lg:grid-cols-[minmax(0,2.3fr)_minmax(0,1fr)] lg:content-start lg:items-start gap-[clamp(10px,1.8vh,24px)] flex-1 min-h-0">
           {/* LEFT — 2/3: Workspace Tools, QA Performance, Did you know. */}
           <div ref={leftColRef} className="min-w-0 flex flex-col gap-[clamp(10px,1.8vh,24px)] min-h-0">
             {/* WORKSPACE TOOLS — row 1 only: the primary Advisory Workspace
@@ -582,7 +581,11 @@ function LookupIntroPageContent({
                   fixes). The card's overall height still fills the space
                   next to QA Performance + Announcement Counter + the tiles
                   below them, right down to their shared bottom line. */}
-              <div className="min-w-0" style={isDesktop && qaColHeightPx ? { height: qaColHeightPx } : undefined}>
+              {/* Height comes from CSS, not a JS measurement (6 Dec 2026): h-0 +
+                  min-h-full makes this cell add nothing to the row's height
+                  but fill whatever the QA column next to it sets, so it can
+                  never keep a stale size after a screen/zoom change. */}
+              <div className="min-w-0 lg:h-0 lg:min-h-full lg:flex lg:flex-col lg:[&>*]:flex-1 lg:[&>*]:min-h-0">
                 <DidYouKnowCard theme={theme} />
               </div>
               {/* RIGHT — QA Performance, Announcement Counter, then the 4
@@ -629,10 +632,9 @@ function LookupIntroPageContent({
               min-h-0`, so the card automatically absorbs "measured total
               minus the label and gap" with no separate calculation, and
               still lands its bottom edge exactly on the left column's. */}
-          <div
-            className="min-w-0 min-h-0 flex flex-col gap-[clamp(6px,1vh,12px)]"
-            style={isDesktop && announcementHeightPx ? { height: announcementHeightPx } : undefined}
-          >
+          {/* Same CSS-only height as Did You Know: ends exactly where the left
+              column ends, with no JS measurement to go stale. */}
+          <div className="min-w-0 min-h-0 flex flex-col gap-[clamp(6px,1vh,12px)] lg:h-0 lg:min-h-full">
             <div className="flex items-center justify-between gap-2 shrink-0">
               <div className="flex items-center gap-2 select-none min-w-0">
                 {/* Aqua blue (#0EA5E9), same hex SectionLabel uses for

@@ -61,14 +61,50 @@ function applyViewportTokens(): void {
   }
 }
 
+let lastWidth = -1;
+let lastDpr = -1;
+
 function applyZoom(): void {
   // CSS zoom on <html> does not change window.innerWidth, so this can't loop.
-  currentZoom = Math.round(computeZoom(window.innerWidth) * 1000) / 1000;
+  const width = window.innerWidth;
+  const dpr = window.devicePixelRatio || 1;
+  if (width === lastWidth && dpr === lastDpr) return;
+  lastWidth = width;
+  lastDpr = dpr;
+  const next = Math.round(computeZoom(width) * 1000) / 1000;
+  const zoomChanged = next !== currentZoom;
+  currentZoom = next;
   const value = String(currentZoom);
   document.documentElement.style.setProperty("zoom", value);
   document.documentElement.style.setProperty("--app-zoom", value);
   applyViewportTokens();
   window.dispatchEvent(new Event(APP_VIEWPORT_EVENT));
+  // Code that measured the page on its own resize listener (charts, menus,
+  // measured card heights) re-measures now, after the new zoom is in place,
+  // instead of keeping sizes from the previous screen until the page is
+  // reopened. Guarded by lastWidth above, so this can't loop.
+  if (zoomChanged) window.dispatchEvent(new Event("resize"));
+}
+
+/** Re-check on a display change that may not fire `resize` promptly. */
+function watchDisplayChanges(): void {
+  // Device pixel ratio changes when the window moves to a screen with a
+  // different Windows scaling; re-arm the query for the new ratio each time.
+  const watchDpr = () => {
+    const mq = window.matchMedia(`(resolution: ${window.devicePixelRatio || 1}dppx)`);
+    mq.addEventListener("change", () => {
+      scheduleApplyZoom();
+      watchDpr();
+    }, { once: true });
+  };
+  watchDpr();
+  window.visualViewport?.addEventListener("resize", scheduleApplyZoom);
+  window.addEventListener("focus", scheduleApplyZoom);
+  document.addEventListener("visibilitychange", scheduleApplyZoom);
+  // Last resort for a move that fires nothing at all: a cheap width check.
+  window.setInterval(() => {
+    if (window.innerWidth !== lastWidth || (window.devicePixelRatio || 1) !== lastDpr) scheduleApplyZoom();
+  }, 500);
 }
 
 let rafId: number | null = null;
@@ -88,4 +124,5 @@ export function initAutoZoom(): void {
   initialized = true;
   applyZoom();
   window.addEventListener("resize", scheduleApplyZoom);
+  watchDisplayChanges();
 }
