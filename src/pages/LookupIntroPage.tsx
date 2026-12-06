@@ -3,7 +3,7 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
-import { useRef, useState, type ReactNode } from "react";
+import { useRef, useState, type CSSProperties, type ReactNode } from "react";
 import {
   Sparkles,
   ChartColumnIncreasing,
@@ -14,8 +14,8 @@ import {
   ArrowUpRight,
   Gift,
   FolderOpen,
-  Milestone,
   ArrowLeftRight,
+  BookOpen,
 } from "lucide-react";
 import { ProductAssistIcon } from "../components/icons";
 import { PORTING_ASSIST_ENABLED } from "../constants/featureFlags";
@@ -38,6 +38,7 @@ type HomeTabId =
   | "porting_assist"
   | "advisory_zone"
   | "announcement_archive"
+  | "product_playbook"
   | "my_activity";
 
 interface LookupIntroPageProps {
@@ -156,6 +157,9 @@ interface QuickActionTile {
    * behavior — for a tool that's visible (so advisors know it's coming) but
    * not yet launched. See renderTile below. */
   comingSoon?: boolean;
+  /** Workspace Tools only: colour of the tile's matte border and left
+   * edge stripe (owner's 7 Dec 2026 mockup). */
+  border?: string;
 }
 
 /**
@@ -271,9 +275,10 @@ function LookupIntroPageContent({
       id: "lookup",
       featureId: "lookup",
       title: "Declaration Assist",
-      tag: "Map conditions to declarations",
+      tag: "Intelligent mapping of medical condition - Declaration section",
       icon: <Sparkles className="w-[18px] h-[18px]" />,
       hex: "#0EA5E9",
+      border: "#E0566A",
       onOpen: () => setShowIntro(false),
     },
     {
@@ -282,19 +287,11 @@ function LookupIntroPageContent({
       id: "product_assist",
       featureId: "product_assist",
       title: "Product Assist",
-      tag: "Ask questions about insurer plans",
+      tag: "Workspace grounded intelligent insurance AI chat bot",
       icon: <ProductAssistIcon className="w-[18px] h-[18px]" />,
       hex: "#6366F1",
+      border: "#D9A520",
       onOpen: () => setActiveTab("product_assist"),
-    },
-    {
-      id: "coverage_projection",
-      featureId: "coverage_projection",
-      title: "Cover Projection Assist",
-      tag: "Base, bonus & restoration cover",
-      icon: <ChartColumnIncreasing className="w-[18px] h-[18px]" />,
-      hex: "#22C55E",
-      onOpen: () => setActiveTab("coverage_projection"),
     },
     // Shown only where Porting Assist is switched on (staging for now),
     // same switch as the sidebar entry.
@@ -304,13 +301,24 @@ function LookupIntroPageContent({
             id: "porting_assist",
             featureId: "porting_assist",
             title: "Porting Assist",
-            tag: "Check porting eligibility and waiting-period carry-forward",
+            tag: "Porting and continuity - PEDs, Cover changes, Member additions",
             icon: <ArrowLeftRight className="w-[18px] h-[18px]" />,
             hex: "#06B6D4",
+            border: "#1FB5C9",
             onOpen: () => setActiveTab("porting_assist"),
           },
         ]
       : []),
+    {
+      id: "coverage_projection",
+      featureId: "coverage_projection",
+      title: "Cover Projection Assist",
+      tag: "Sum Insured over the years - Base, bonus & restoration",
+      icon: <ChartColumnIncreasing className="w-[18px] h-[18px]" />,
+      hex: "#22C55E",
+      border: "#2FB866",
+      onOpen: () => setActiveTab("coverage_projection"),
+    },
   ];
 
   // Quality/reference tools, visited less often than the above — rendered
@@ -319,14 +327,16 @@ function LookupIntroPageContent({
   // here (it's still fully reachable — the QA Performance card in Quick
   // Peek below links straight to it via "View QA Dashboard").
   const QUALITY_REFERENCES: QuickActionTile[] = [
+    // Playbook replaced the Payment Journey tile (7 Dec 2026, owner's
+    // request); Payment Journey is still in the sidebar.
     {
-      id: "advisory_zone",
-      featureId: "advisory_zone",
-      title: "Payment Journey",
-      tag: "Plan questions & illness lists",
-      icon: <Milestone className="w-4 h-4" />,
+      id: "product_playbook",
+      featureId: "product_playbook",
+      title: "Playbook",
+      tag: "A mirror of the official Google Sheet, but better.",
+      icon: <BookOpen className="w-4 h-4" />,
       hex: "#F59E0B",
-      onOpen: () => setActiveTab("advisory_zone"),
+      onOpen: () => setActiveTab("product_playbook"),
     },
     {
       id: "announcement_archive",
@@ -412,6 +422,14 @@ function LookupIntroPageContent({
         // truncating to one, top-aligning the icon with the title's own
         // line reads better than centering it against a now-variable-height
         // text block.
+        style={
+          mod.border && !comingSoon
+            ? ({
+                "--tile-b": `${lightSafe(mod.border, theme)}${theme === "dark" ? "4D" : "66"}`,
+                "--tile-bh": `${lightSafe(mod.border, theme)}${theme === "dark" ? "80" : "99"}`,
+              } as CSSProperties)
+            : undefined
+        }
         className={`group relative flex items-start gap-3 text-left rounded-xl border transition-all duration-200 min-w-0 ${
           comingSoon ? "cursor-not-allowed opacity-55" : "cursor-pointer hover:-translate-y-0.5"
         } ${
@@ -439,11 +457,23 @@ function LookupIntroPageContent({
             ? theme === "dark"
               ? "bg-white/[0.02] border-white/[0.06]"
               : "bg-stone-100/60 border-stone-200"
+            : mod.border
+            ? `border-[color:var(--tile-b)] hover:border-[color:var(--tile-bh)] overflow-hidden pl-[calc(clamp(8px,1.1vh,12px)+4px)] ${
+                theme === "dark" ? "bg-white/[0.03] hover:bg-white/[0.06]" : "bg-white/60 hover:bg-white hover:shadow-sm"
+              }`
             : theme === "dark"
             ? "bg-white/[0.03] border-white/[0.08] hover:bg-white/[0.06] hover:border-white/[0.16]"
             : "bg-white/60 border-stone-300 hover:bg-white hover:border-stone-400 hover:shadow-sm"
         }`}
       >
+        {/* Matte accent stripe on the left edge (Workspace Tools only). */}
+        {mod.border && !comingSoon && (
+          <span
+            aria-hidden
+            className="absolute left-0 top-0 bottom-0 w-[4px]"
+            style={{ backgroundColor: `${lightSafe(mod.border, theme)}${theme === "dark" ? "B3" : "CC"}` }}
+          />
+        )}
         {/* comingSoon fully masks the tile's identity — it's meant to be a
             surprise, not a preview, so the icon, title, and tag never
             render the real ones below; a generic "gift" icon + "Coming
@@ -471,7 +501,7 @@ function LookupIntroPageContent({
         </div>
         <div className="min-w-0 flex-1">
           <h3
-            className={`font-black uppercase tracking-wide truncate ${compact ? "text-[12px]" : "text-[13px]"} ${
+            className={`font-black uppercase tracking-wide ${mod.border ? "leading-tight" : "truncate"} ${compact ? "text-[12px]" : "text-[13px]"} ${
               theme === "dark" ? "text-white" : "text-stone-900"
             }`}
           >
@@ -573,7 +603,7 @@ function LookupIntroPageContent({
             {visibleAdvisory.length > 0 && (
               <div ref={leftColRef} className="shrink-0 min-w-0 lg:col-start-1 lg:col-span-2 lg:row-start-1">
                 <SectionLabel icon={<Briefcase className="w-4 h-4" />} text="Workspace Tools" hex={lightSafe("#0EA5E9", theme)} size="lg" />
-                <div className="grid grid-cols-1 xs:grid-cols-2 lg:grid-cols-4 gap-[clamp(8px,1.2vh,12px)]">
+                <div className="grid grid-cols-1 xs:grid-cols-2 lg:grid-cols-none lg:grid-flow-col lg:auto-cols-fr gap-[clamp(8px,1.2vh,12px)]">
                   {visibleAdvisory.map((mod) => renderTile(mod, true))}
                 </div>
               </div>
