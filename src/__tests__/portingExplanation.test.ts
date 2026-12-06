@@ -19,8 +19,9 @@ const msg = (members: { label: string; input: PortingInput }[], planNames = ["HD
 describe("WhatsApp porting explanation", () => {
   it("covers bonus, two plans, additional cover, and ends with the disclaimer", () => {
     const t = msg([{ label: "Self", input: base() }]);
-    expect(t.startsWith("*Your Health Insurance Portability Summary*")).toBe(true);
-    expect(t).toContain("base cover of ₹10 lakh and a bonus of ₹5 lakh, giving you a total eligible cover of ₹15 lakh");
+    expect(t.startsWith("Your current policy has a base cover")).toBe(true);
+    expect(t).not.toContain("Portability Summary");
+    expect(t).toContain("base cover of ₹10 lakh and an accrued bonus of ₹5 lakh, giving you a total eligible cover of ₹15 lakh");
     expect(t).toContain("Under the recommended *HDFC ERGO Optima Secure* and *Care Supreme* policies, with a sum insured of ₹25 lakh, ₹15 lakh will be eligible");
     expect(t).toContain("The remaining ₹10 lakh is additional cover");
     expect(t).toContain("*1. Initial waiting period – 30 days*");
@@ -46,9 +47,9 @@ describe("WhatsApp porting explanation", () => {
     ]);
     expect(t).toContain("• *Self and Daughter*: The waiting period is completed for the existing eligible cover.");
     expect(t).toContain("• *Spouse*: One more year of waiting period applies to the existing eligible cover.");
-    expect(t).toContain("*Self*\n• Diabetes: The waiting period is completed for the existing eligible cover. A fresh three-year waiting period will apply to the additional cover.");
-    expect(t).toContain("• hypertension: A fresh three-year waiting period applies to the full cover of ₹25 lakh.");
-    expect(t).toContain("*Spouse*\n• Cataract: Two more years of waiting period apply to the existing eligible cover.");
+    expect(t).toContain("*Self*\n• *Diabetes:* The waiting period is completed for the existing eligible cover. A fresh 3-year waiting period will apply to the additional cover.");
+    expect(t).toContain("• *hypertension:* A fresh 3-year waiting period applies to the full cover of ₹25 lakh.");
+    expect(t).toContain("*Spouse*\n• *Cataract:* Two more years of waiting period apply to the existing eligible cover.");
     expect(t).toContain("*Daughter*\nNo pre-existing diseases have been reported.");
   });
 

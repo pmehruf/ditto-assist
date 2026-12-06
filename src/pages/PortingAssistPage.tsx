@@ -168,7 +168,7 @@ const BAR_MATTE = "linear-gradient(rgba(30,41,59,0.05), rgba(30,41,59,0.05))";
 function Field({ dark, label, hint, children, className }: { dark: boolean; label: ReactNode; hint?: ReactNode; children: ReactNode; className?: string }) {
   return (
     <div className={`min-w-0 ${className ?? ""}`}>
-      <label className={`block text-[12px] font-semibold mb-1.5 truncate ${dark ? "text-stone-200" : "text-stone-700"}`}>{label}</label>
+      <label className={`block text-[12px] font-semibold mb-1.5 truncate ${dark ? "text-stone-200" : "text-[#334155]"}`}>{label}</label>
       {children}
       {hint && <p className={`text-[11px] mt-1 ${dark ? "text-stone-500" : "text-stone-400"}`}>{hint}</p>}
     </div>
@@ -522,8 +522,13 @@ export function PortingAssistPage({ theme, pedSuggestions = [] }: PortingAssistP
   };
 
   // ─── Styles ───────────────────────────────────────────────────────────────
-  const cardCls = `rounded-xl border ${dark ? "bg-white/[0.03] border-white/[0.08]" : "bg-white border-[var(--border)] shadow-card"}`;
-  const divider = dark ? "border-white/[0.08]" : "border-[var(--border)]";
+  // Light theme: solid near-white cards on the app's blue-grey page, with a
+  // fine border and a restrained shadow (same baseline as Declaration Assist
+  // and Cover Projection Assist). Dark theme unchanged.
+  const cardCls = `rounded-xl border ${
+    dark ? "bg-white/[0.03] border-white/[0.08]" : "bg-[#fdfeff] border-[#d3dae5] shadow-[0_1px_2px_rgba(15,23,42,0.04),0_6px_18px_rgba(15,23,42,0.05)]"
+  }`;
+  const divider = dark ? "border-white/[0.08]" : "border-[#dfe5ed]";
   const inputCls = `w-full rounded-lg border px-3 py-[7px] text-[13.5px] font-medium outline-none transition-colors focus:border-[#117FDA] focus:ring-2 focus:ring-[#117FDA]/15 ${
     dark ? "bg-[var(--input-bg)] border-[var(--input-border)] text-[#eff6ff] placeholder:text-stone-400 hover:border-[var(--input-border-hover)]" : "bg-[var(--input-bg)] border-[var(--input-border)] text-stone-850 placeholder:text-stone-400 hover:border-[var(--input-border-hover)]"
   }`;
@@ -532,9 +537,10 @@ export function PortingAssistPage({ theme, pedSuggestions = [] }: PortingAssistP
     dark ? "border-white/15 text-stone-200 hover:bg-white/5" : "border-stone-300 text-stone-700 hover:bg-stone-50"
   }`;
   const iconBtnCls = `p-1.5 rounded-lg cursor-pointer ${dark ? "text-red-300 hover:bg-red-500/10" : "text-red-600 hover:bg-red-50"}`;
-  const textMain = dark ? "text-white" : "text-[#111827]";
-  const textMuted = dark ? "text-stone-400" : "text-stone-500";
-  const checkLabelCls = `inline-flex items-center gap-2 cursor-pointer text-[12.5px] font-semibold ${dark ? "text-stone-200" : "text-stone-700"}`;
+  // Light: dark navy headings, slate supporting text.
+  const textMain = dark ? "text-white" : "text-[#0f2a4a]";
+  const textMuted = dark ? "text-stone-400" : "text-[#5b6b80]";
+  const checkLabelCls = `inline-flex items-center gap-2 cursor-pointer text-[12.5px] font-semibold ${dark ? "text-stone-200" : "text-[#334155]"}`;
 
   // Amount field: digits only, with the amount in words shown inside the
   // field on the right, so every amount field stays one line tall and the
@@ -590,7 +596,7 @@ export function PortingAssistPage({ theme, pedSuggestions = [] }: PortingAssistP
       {children}
     </section>
   );
-  const insetCls = `rounded-xl border ${dark ? "bg-white/[0.025] border-white/[0.08]" : "bg-[#f7f9fc] border-[var(--border)]"}`;
+  const insetCls = `rounded-xl border ${dark ? "bg-white/[0.025] border-white/[0.08]" : "bg-[#f4f7fb] border-[#dce3ec]"}`;
   const pillBtnCls = `rounded-lg border px-3.5 py-2 text-[13px] font-semibold cursor-pointer inline-flex items-center gap-1.5 transition-colors ${
     dark ? "border-[#00D3F3]/35 bg-[#00D3F3]/10 text-[#7fe9fa] hover:bg-[#00D3F3]/15" : "border-[#2f5a8f]/30 bg-[#e8f0fa] text-[#2f5a8f] hover:bg-[#dbe7f6]"
   }`;
@@ -853,11 +859,12 @@ export function PortingAssistPage({ theme, pedSuggestions = [] }: PortingAssistP
   const enhancedPct = eligibleOk && newSiOk ? 100 - eligiblePct : 0;
   const coverBox = (title: string, value: string, sub: string, tone: "green" | "amber" | "blue", tip?: string) => {
     const tones = {
-      green: dark ? "border-emerald-400/60 bg-emerald-500/10" : "border-emerald-500/60 bg-emerald-50",
-      amber: dark ? "border-amber-400/60 bg-amber-500/10" : "border-amber-500/60 bg-amber-50",
-      blue: dark ? "border-sky-400/50 bg-sky-500/10" : "border-[#2f5a8f]/40 bg-[#e8f0fa]",
+      // Light: soft tints with a clear coloured edge, so the three amounts stay distinct without shouting.
+      green: dark ? "border-emerald-400/60 bg-emerald-500/10" : "border-[#8fd1b0] bg-[#f1faf5]",
+      amber: dark ? "border-amber-400/60 bg-amber-500/10" : "border-[#e9c37a] bg-[#fff8eb]",
+      blue: dark ? "border-sky-400/50 bg-sky-500/10" : "border-[#b6c9e2] bg-[#f0f5fb]",
     };
-    const subTone = { green: dark ? "text-emerald-300" : "text-emerald-700", amber: dark ? "text-amber-200" : "text-amber-800", blue: textMuted };
+    const subTone = { green: dark ? "text-emerald-300" : "text-[#17694a]", amber: dark ? "text-amber-200" : "text-[#8a5a06]", blue: textMuted };
     return (
       <div className={`rounded-xl border-[1.5px] px-4 py-3 min-w-0 ${tones[tone]}`}>
         <div className={`flex items-center gap-1.5 text-[13px] font-semibold ${textMain}`}>
@@ -1144,8 +1151,8 @@ export function PortingAssistPage({ theme, pedSuggestions = [] }: PortingAssistP
           "4. Insured Members & Conditions",
           "Add all members covered in the policy and their pre-existing diseases (PEDs).",
           <>
-            <div className={`rounded-xl border ${dark ? "border-white/[0.08]" : "border-[var(--border)]"}`}>
-              <div className={`hidden md:grid ${memberGridCls} px-4 py-2.5 rounded-t-xl border-b text-[12.5px] font-semibold ${divider} ${dark ? "bg-white/[0.03] text-stone-200" : "bg-[#f3f6fa] text-stone-700"}`}>
+            <div className={`rounded-xl border ${dark ? "border-white/[0.08]" : "border-[#d3dae5] bg-[#ffffff]"}`}>
+              <div className={`hidden md:grid ${memberGridCls} px-4 py-2.5 rounded-t-xl border-b text-[12.5px] font-semibold ${divider} ${dark ? "bg-white/[0.03] text-stone-200" : "bg-[#f1f4f8] text-[#334155]"}`}>
                 <span>Member</span>
                 <span>Relationship</span>
                 <span className="inline-flex items-center gap-1">
@@ -1630,7 +1637,7 @@ function ResultView({
         <PortingImage
           outcomes={outcomes}
           currentPlanName={currentPlanName}
-          portingPlanName={portingPlanName}
+          portingPlanNames={portingPlanNames}
           portingRenewal={portingRenewal}
           holdingSince={holdingSince}
           yearName={yearName}
@@ -1688,7 +1695,7 @@ const IMG = {
 function PortingImage({
   outcomes,
   currentPlanName,
-  portingPlanName,
+  portingPlanNames,
   portingRenewal,
   holdingSince,
   yearName,
@@ -1698,7 +1705,7 @@ function PortingImage({
 }: {
   outcomes: MemberOutcome[];
   currentPlanName: string;
-  portingPlanName: string;
+  portingPlanNames: string[];
   portingRenewal: string;
   holdingSince: string;
   yearName: (y: number) => string;
@@ -1709,6 +1716,9 @@ function PortingImage({
   const ref = useRef<HTMLDivElement>(null);
   const [status, setStatus] = useState<{ text: string; error: boolean }>({ text: "", error: false });
   const many = outcomes.length > 1;
+  /** Main title size: steps down for long or multiple plan names so they fit on one line where possible. */
+  const portingTitleLength = portingPlanNames.join(" + ").length;
+  const portingTitleSize = portingTitleLength > 52 ? 19 : portingTitleLength > 40 ? 21 : 25;
   const common = commonRowKeys(outcomes, yearName);
   /** First PED across members: its waiting period goes in one shared title above the member tables. */
   const pedSource = outcomes.length > 1 ? outcomes.flatMap((o) => o.result.peds)[0] : undefined;
@@ -2008,10 +2018,20 @@ function PortingImage({
         <div ref={ref} style={{ width: 760, background: "#ffffff", borderRadius: 16, overflow: "hidden", fontFamily: "Manrope, sans-serif", border: `1px solid ${IMG.line}` }}>
           <div style={{ backgroundColor: IMG.headerBg, borderBottom: `3px solid ${IMG.headerRule}`, padding: "20px 26px 18px", display: "flex", justifyContent: "space-between", alignItems: "flex-start", gap: 16 }}>
             <div>
-              <div style={{ fontSize: 13, fontWeight: 800, letterSpacing: 1.2, color: "rgba(255,255,255,0.92)" }}>PORTING SUMMARY</div>
-              {/* Two recommended plans make a long title: step the size down so it stays on one or two lines. */}
-              <div style={{ fontSize: `${(currentPlanName || "Current policy").length + (portingPlanName || "New plan").length > 46 ? 21 : 25}px`, fontWeight: 800, color: "#ffffff", marginTop: 4, lineHeight: 1.25 }}>
-                {currentPlanName || "Current policy"} <span style={{ color: "#7dd3fc" }}>→</span> {portingPlanName || "New plan"}
+              {/* Line 1 (secondary): the current policy. Line 2 (main title): the recommended plan(s). */}
+              <div style={{ fontSize: 14, color: "rgba(255,255,255,0.78)", lineHeight: 1.3 }}>
+                <span style={{ fontSize: 12, fontWeight: 800, letterSpacing: 1.1 }}>PORTING FROM</span>{" "}
+                <span style={{ fontWeight: 700, color: "rgba(255,255,255,0.92)" }}>{currentPlanName || "Current policy"}</span>
+              </div>
+              <div style={{ fontSize: `${portingTitleSize}px`, fontWeight: 800, color: "#ffffff", marginTop: 5, lineHeight: 1.22 }}>
+                {portingPlanNames.length
+                  ? portingPlanNames.map((n, i) => (
+                      <span key={n}>
+                        {i > 0 && <span style={{ color: "#7dd3fc", fontWeight: 700 }}> + </span>}
+                        <span style={{ whiteSpace: "nowrap" }}>{n}</span>
+                      </span>
+                    ))
+                  : "New plan"}
               </div>
               <div style={{ fontSize: 15, color: "rgba(255,255,255,0.92)", marginTop: 5 }}>
                 Holding since {holdingSince} · Renewal on {portingRenewal}

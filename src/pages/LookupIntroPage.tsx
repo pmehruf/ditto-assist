@@ -15,8 +15,10 @@ import {
   Gift,
   FolderOpen,
   Milestone,
+  ArrowLeftRight,
 } from "lucide-react";
 import { ProductAssistIcon } from "../components/icons";
+import { PORTING_ASSIST_ENABLED } from "../constants/featureFlags";
 import { QaPerformancePeek } from "../components/QaPerformancePeek";
 import { DidYouKnowCard } from "../components/DidYouKnowCard";
 import { HomeAnnouncementCard } from "../components/HomeAnnouncementCard";
@@ -33,6 +35,7 @@ type HomeTabId =
   | "qa_dashboard"
   | "coverage_projection"
   | "specific_illness_check"
+  | "porting_assist"
   | "advisory_zone"
   | "announcement_archive"
   | "my_activity";
@@ -293,15 +296,21 @@ function LookupIntroPageContent({
       hex: "#22C55E",
       onOpen: () => setActiveTab("coverage_projection"),
     },
-    {
-      id: "specific_illness_check",
-      featureId: "specific_illness_check",
-      title: "Specific Illness Assist",
-      tag: "2-year waiting period lookup",
-      icon: <ClipboardCheck className="w-[18px] h-[18px]" />,
-      hex: "#14B8A6",
-      onOpen: () => setActiveTab("specific_illness_check"),
-    },
+    // Shown only where Porting Assist is switched on (staging for now),
+    // same switch as the sidebar entry.
+    ...(PORTING_ASSIST_ENABLED
+      ? [
+          {
+            id: "porting_assist",
+            featureId: "porting_assist",
+            title: "Porting Assist",
+            tag: "Check porting eligibility and waiting-period carry-forward",
+            icon: <ArrowLeftRight className="w-[18px] h-[18px]" />,
+            hex: "#06B6D4",
+            onOpen: () => setActiveTab("porting_assist"),
+          },
+        ]
+      : []),
   ];
 
   // Quality/reference tools, visited less often than the above — rendered
@@ -327,6 +336,16 @@ function LookupIntroPageContent({
       icon: <Newspaper className="w-4 h-4" />,
       hex: "#FB7185",
       onOpen: () => setActiveTab("announcement_archive"),
+    },
+    // Moved here from the Workspace Tools row (Porting Assist took its place there).
+    {
+      id: "specific_illness_check",
+      featureId: "specific_illness_check",
+      title: "Specific Illness Assist",
+      tag: "2-year waiting period lookup",
+      icon: <ClipboardCheck className="w-4 h-4" />,
+      hex: "#14B8A6",
+      onOpen: () => setActiveTab("specific_illness_check"),
     },
     // My Activity removed from this Home dashboard tile set by explicit
     // request (2026-09) — it's still fully reachable from the sidebar's
@@ -533,9 +552,14 @@ function LookupIntroPageContent({
             below) — so the two columns' bottoms land on exactly the same
             line, it's just that "the left column's height" now means its
             true natural content height, not an inflated stretched one. */}
-        <div className="grid grid-cols-1 lg:grid-cols-[minmax(0,2.3fr)_minmax(0,1fr)] lg:content-start lg:items-start gap-[clamp(10px,1.8vh,24px)] flex-1 min-h-0">
-          {/* LEFT — 2/3: Workspace Tools, QA Performance, Did you know. */}
-          <div ref={leftColRef} className="min-w-0 flex flex-col gap-[clamp(10px,1.8vh,24px)] min-h-0">
+        {/* Desktop (lg+): one 3-column grid.
+              Row 1: Workspace Tools (cols 1–2) | Updates (col 3, rows 1–2).
+              Row 2: Did You Know (col 1, rows 2–3) | QA Performance + Announcements (col 2).
+              Row 3: resource tiles (cols 2–3), running under Updates.
+            Did You Know and Updates take no height of their own (h-0 +
+            min-h-full), so they always end exactly where their neighbours end.
+            Below lg everything stacks in source order. */}
+        <div className="grid grid-cols-1 lg:grid-cols-[320px_minmax(0,1.5fr)_minmax(0,1fr)] lg:content-start lg:items-start gap-[clamp(10px,1.8vh,24px)] flex-1 min-h-0">
             {/* WORKSPACE TOOLS — row 1 only: the primary Advisory Workspace
                 tools (Declaration Assist, Product Assist, Cover Projection
                 Assist, Specific Illness Assist) — the
@@ -547,7 +571,7 @@ function LookupIntroPageContent({
                 column on a phone-width viewport, 2 on a narrow tablet, 4
                 side by side from lg up. */}
             {visibleAdvisory.length > 0 && (
-              <div className="shrink-0">
+              <div ref={leftColRef} className="shrink-0 min-w-0 lg:col-start-1 lg:col-span-2 lg:row-start-1">
                 <SectionLabel icon={<Briefcase className="w-4 h-4" />} text="Workspace Tools" hex={lightSafe("#0EA5E9", theme)} size="lg" />
                 <div className="grid grid-cols-1 xs:grid-cols-2 lg:grid-cols-4 gap-[clamp(8px,1.2vh,12px)]">
                   {visibleAdvisory.map((mod) => renderTile(mod, true))}
@@ -570,7 +594,6 @@ function LookupIntroPageContent({
                 technique `announcementHeightPx` already uses for the
                 Updates card). Below `lg` the measurement resets to null and
                 everything renders at natural height, stacked. */}
-            <div className="grid grid-cols-1 lg:grid-cols-[320px_minmax(0,1fr)] gap-[clamp(10px,1.8vh,24px)]">
               {/* LEFT — Did You Know. Fixed to `qaColHeightPx` (see above) —
                   a genuine, definite pixel height, so its own `h-full` +
                   internal `flex-1 min-h-0 overflow-y-auto` body (see
@@ -585,7 +608,7 @@ function LookupIntroPageContent({
                   min-h-full makes this cell add nothing to the row's height
                   but fill whatever the QA column next to it sets, so it can
                   never keep a stale size after a screen/zoom change. */}
-              <div className="min-w-0 lg:h-0 lg:min-h-full lg:flex lg:flex-col lg:[&>*]:flex-1 lg:[&>*]:min-h-0">
+              <div className="min-w-0 lg:col-start-1 lg:row-start-2 lg:row-span-2 lg:h-0 lg:min-h-full lg:flex lg:flex-col lg:[&>*]:flex-1 lg:[&>*]:min-h-0">
                 <DidYouKnowCard theme={theme} />
               </div>
               {/* RIGHT — QA Performance, Announcement Counter, then the 4
@@ -602,7 +625,7 @@ function LookupIntroPageContent({
                   automatically equal QA Performance's own width, since both
                   share this same column — no separate width matching
                   needed. */}
-              <div ref={qaColRef} className="min-w-0 flex flex-col gap-[clamp(10px,1.8vh,24px)]">
+              <div ref={qaColRef} className="min-w-0 flex flex-col gap-[clamp(10px,1.8vh,24px)] lg:col-start-2 lg:row-start-2">
                 <div className="shrink-0">
                   <QaPerformancePeek
                     theme={theme}
@@ -615,12 +638,11 @@ function LookupIntroPageContent({
                 </div>
                 {/* An odd last tile spans both columns so the 2-column
                     grid never leaves an empty cell. */}
-                <div className="shrink-0 grid grid-cols-2 gap-[clamp(6px,1vh,10px)] [&>*:last-child:nth-child(odd)]:col-span-2 lg:grid-cols-none lg:grid-flow-col lg:auto-cols-fr lg:[&>*:last-child:nth-child(odd)]:col-span-1">
-                  {visibleQuality.map((mod) => renderTile(mod, true))}
-                </div>
               </div>
-            </div>
-          </div>
+              {/* Resource tiles: one row under QA Performance and Updates. */}
+              <div className="shrink-0 min-w-0 grid grid-cols-2 gap-[clamp(6px,1vh,10px)] [&>*:last-child:nth-child(odd)]:col-span-2 lg:col-start-2 lg:col-span-2 lg:row-start-3 lg:grid-cols-none lg:grid-flow-col lg:auto-cols-fr lg:[&>*:last-child:nth-child(odd)]:col-span-1">
+                {visibleQuality.map((mod) => renderTile(mod, true))}
+              </div>
 
           {/* RIGHT — 1/3: "Updates - Live feed" label (same level/row as
               "Workspace Tools" on the left — both are the first thing in
@@ -634,7 +656,7 @@ function LookupIntroPageContent({
               still lands its bottom edge exactly on the left column's. */}
           {/* Same CSS-only height as Did You Know: ends exactly where the left
               column ends, with no JS measurement to go stale. */}
-          <div className="min-w-0 min-h-0 flex flex-col gap-[clamp(6px,1vh,12px)] lg:h-0 lg:min-h-full">
+          <div className="min-w-0 min-h-0 flex flex-col gap-[clamp(6px,1vh,12px)] lg:col-start-3 lg:row-start-1 lg:row-span-2 lg:h-0 lg:min-h-full">
             <div className="flex items-center justify-between gap-2 shrink-0">
               <div className="flex items-center gap-2 select-none min-w-0">
                 {/* Aqua blue (#0EA5E9), same hex SectionLabel uses for

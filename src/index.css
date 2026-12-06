@@ -1373,6 +1373,14 @@ html:not(.dark) input:focus, html:not(.dark) select:focus, html:not(.dark) texta
 .dark .porting-form {
   --surface-hover: #26425e;
 }
+/* Light theme only: fields are a cool off-white with a firm border, so they
+   stand out from Porting Assist's near-white cards (Declaration Assist /
+   Cover Projection Assist baseline). Dark theme keeps the tokens above. */
+html:not(.dark) .porting-form {
+  --input-bg: #f3f6fa;
+  --input-border: #c3cedb;
+  --input-border-hover: #8fa1b6;
+}
 
 /* Dark-theme counterpart (2026-09 fix) — this block never existed before,
    so a plain native input/select/textarea with no page-specific dark

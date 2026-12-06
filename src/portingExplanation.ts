@@ -34,8 +34,8 @@ export function joinNames(names: string[]): string {
   return `${n.slice(0, -1).join(", ")} and ${n[n.length - 1]}`;
 }
 
-/** "a fresh three-year waiting period" / "a fresh 12-year waiting period". */
-const freshPeriod = (years: number) => `a fresh ${numWord(years)}-year waiting period`;
+/** "a fresh 3-year waiting period". */
+const freshPeriod = (years: number) => `a fresh ${years}-year waiting period`;
 
 /** "One more year of waiting period applies" / "Two more years of waiting period apply". */
 const moreYears = (years: number) => (years === 1 ? "one more year of waiting period applies" : `${numWord(years)} more years of waiting period apply`);
@@ -96,7 +96,7 @@ function coverParagraphs(r: PortingResult, planNames: string[]): string[] {
   const out: string[] = [];
   if (r.accruedBonus > 0) {
     out.push(
-      `Your current policy has a base cover of ${formatInr(r.currentBaseSumInsured)} and a bonus of ${formatInr(r.accruedBonus)}, giving you a total eligible cover of ${formatInr(r.eligibleAmount)}.`,
+      `Your current policy has a base cover of ${formatInr(r.currentBaseSumInsured)} and an accrued bonus of ${formatInr(r.accruedBonus)}, giving you a total eligible cover of ${formatInr(r.eligibleAmount)}.`,
     );
   } else {
     out.push(`Your current policy has a base cover of ${formatInr(r.currentBaseSumInsured)}, which is your eligible cover for porting.`);
@@ -160,7 +160,6 @@ function specificSection(members: ExplanationMember[]): string[] {
     if (!(ill.waitingYears > 0)) continue;
     const entries = members.map((m) => ({ label: m.label, text: itemOutcome(m.result.specificNamed.find((i) => i.key === ill.key) ?? ill) }));
     const groups = groupSame(entries);
-    if (lines.length) lines.push("");
     lines.push(bold(`${ill.name} – ${ill.waitingYears} ${ill.waitingYears === 1 ? "year" : "years"}`));
     if (members.length === 1 || groups.length === 1) lines.push(groups[0].text);
     else for (const g of groups) lines.push(`• ${bold(joinNames(g.labels))}: ${g.text}`);
@@ -173,13 +172,13 @@ function pedSection(members: ExplanationMember[]): string[] {
   if (!anyPed) return [bold("Pre-existing diseases"), members.length === 1 ? "No pre-existing diseases have been reported." : "No pre-existing diseases have been reported for any member."];
   const w = members.find((m) => m.result.peds.length)!.result.peds[0].waitingYears;
   const lines = [bold(`Pre-existing disease (PED) waiting period – ${w} ${w === 1 ? "year" : "years"}`)];
-  const pedLine = (p: WaitingItemResult) => `• ${p.name}: ${p.waitingYears > 0 ? itemOutcome(p) : "No waiting period applies."}`;
+  // Condition names in WhatsApp bold so each PED stands out: "• *Diabetes:* …".
+  const pedLine = (p: WaitingItemResult) => `• ${bold(`${p.name}:`)} ${p.waitingYears > 0 ? itemOutcome(p) : "No waiting period applies."}`;
   if (members.length === 1) {
     lines.push(...members[0].result.peds.map(pedLine));
     return lines;
   }
   members.forEach((m) => {
-    lines.push("");
     lines.push(bold(m.label));
     if (m.result.peds.length) lines.push(...m.result.peds.map(pedLine));
     else lines.push("No pre-existing diseases have been reported.");
@@ -191,8 +190,7 @@ function pedSection(members: ExplanationMember[]): string[] {
 export function buildWhatsAppExplanation(members: ExplanationMember[], opts: { planNames: string[] }): string {
   if (!members.length) return "";
   const blocks: string[][] = [];
-  blocks.push([bold("Your Health Insurance Portability Summary")]);
-  blocks.push([coverParagraphs(members[0].result, opts.planNames).join("\n\n")]);
+  blocks.push([coverParagraphs(members[0].result, opts.planNames).join("\n")]);
 
   const sections = [initialSection(members), specificSection(members), pedSection(members)].filter((s) => s.length);
   // Number the waiting-period sections that are actually shown: "*1. Initial waiting period – 30 days*".
@@ -201,5 +199,6 @@ export function buildWhatsAppExplanation(members: ExplanationMember[], opts: { p
     blocks.push(s);
   });
   blocks.push([UNDERWRITING_DISCLAIMER]);
-  return blocks.map((b) => b.join("\n")).join("\n\n");
+  // No blank lines between sections: each bold heading starts its section.
+  return blocks.map((b) => b.join("\n")).join("\n");
 }
