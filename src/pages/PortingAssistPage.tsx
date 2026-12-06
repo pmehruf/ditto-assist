@@ -161,6 +161,12 @@ const defaultPortingPlans = (opts: PlanOption[]) =>
 
 const COLOURS = { existing: "#2563eb", bonus: "#0d9488", earlier: "#7c9cc9", enhanced: "#e89d24" };
 /** Thin slate wash over the sum-insured bar so the colours read matte rather than glossy. */
+/**
+ * TRIAL (owner, 7 Dec 2026): landscape result image that keeps the original
+ * one-line title ("Current plan → New plan(s)"). Set to false to go back to
+ * the portrait image with the two-line header.
+ */
+const PORTING_IMAGE_LANDSCAPE = true;
 const BAR_MATTE = "linear-gradient(rgba(30,41,59,0.05), rgba(30,41,59,0.05))";
 
 // ─── Small layout helpers (outside the page so inputs keep focus) ───────────
@@ -1643,7 +1649,7 @@ function ResultView({
       )}
 
       {/* Share: image on the left, explanation beside it on wide screens */}
-      <div className="space-y-3 xl:space-y-0 xl:grid xl:grid-cols-[auto_minmax(0,1fr)] xl:gap-5 xl:items-stretch">
+      <div className={PORTING_IMAGE_LANDSCAPE ? "space-y-3" : "space-y-3 xl:space-y-0 xl:grid xl:grid-cols-[auto_minmax(0,1fr)] xl:gap-5 xl:items-stretch"}>
         <PortingImage
           outcomes={outcomes}
           currentPlanName={currentPlanName}
@@ -2042,8 +2048,22 @@ function PortingImage({
       </div>
       <div className="overflow-x-auto">
         {/* Thin frame that continues the header colour down the sides and fades to dark teal at the bottom. */}
-        <div ref={ref} style={{ width: 766, padding: 3, borderRadius: 18, background: `linear-gradient(180deg, ${IMG.headerBg} 0%, ${IMG.headerBg} 18%, #0e4a55 70%, #0f5f5a 100%)`, fontFamily: "Manrope, sans-serif" }}>
+        <div ref={ref} style={{ width: PORTING_IMAGE_LANDSCAPE ? 1406 : 766, padding: 3, borderRadius: 18, background: `linear-gradient(180deg, ${IMG.headerBg} 0%, ${IMG.headerBg} 18%, #0e4a55 70%, #0f5f5a 100%)`, fontFamily: "Manrope, sans-serif" }}>
         <div style={{ background: "#ffffff", borderRadius: 15, overflow: "hidden" }}>
+          {PORTING_IMAGE_LANDSCAPE ? (
+            <div style={{ backgroundColor: IMG.headerBg, borderBottom: `3px solid ${IMG.headerRule}`, padding: "20px 28px 18px", display: "flex", justifyContent: "space-between", alignItems: "flex-start", gap: 16 }}>
+              <div>
+                <div style={{ fontSize: 13, fontWeight: 800, letterSpacing: 1.2, color: "rgba(255,255,255,0.85)" }}>PORTING SUMMARY</div>
+                <div style={{ fontSize: 27, fontWeight: 800, color: "#ffffff", marginTop: 4, lineHeight: 1.22 }}>
+                  {currentPlanName || "Current policy"} <span style={{ color: "#38bdf8" }}>→</span> {portingPlanNames.length ? joinNames(portingPlanNames) : "New plan"}
+                </div>
+                <div style={{ fontSize: 15, color: "rgba(255,255,255,0.92)", marginTop: 5 }}>
+                  Holding since {holdingSince} · Renewal on {portingRenewal}
+                </div>
+              </div>
+              <img src={DITTO_LOGO_DATA_URI} alt="ditto" style={{ height: 30, marginTop: 2 }} />
+            </div>
+          ) : (
           <div style={{ backgroundColor: IMG.headerBg, borderBottom: `3px solid ${IMG.headerRule}`, padding: "20px 26px 18px", display: "flex", justifyContent: "space-between", alignItems: "flex-start", gap: 16 }}>
             <div>
               {/* Line 1 (secondary): the current policy. Line 2 (main title): the recommended plan(s). */}
@@ -2067,7 +2087,51 @@ function PortingImage({
             </div>
             <img src={DITTO_LOGO_DATA_URI} alt="ditto" style={{ height: 28, marginTop: 2 }} />
           </div>
-          {many ? (
+          )}
+          {PORTING_IMAGE_LANDSCAPE ? (
+            <div style={{ display: "grid", gridTemplateColumns: "minmax(0,0.9fr) minmax(0,1.1fr)" }}>
+              {/* Left: cover split and the waiting periods shared by everyone. Right: PEDs per member. */}
+              <div style={{ minWidth: 0 }}>
+                {many ? (
+                  <>
+                    {memberSection(outcomes[0], { cover: true, waiting: false, header: false, years: outcomes.every((o) => o.result.completedYears === outcomes[0].result.completedYears) })}
+                    {common.length > 0 && memberSection(outcomes[0], { cover: false, waiting: true, header: true, years: true, rows: common, heading: { label: "All members", note: "the same for everyone on this policy" } })}
+                    {byMemberKeys.length > 0 && (
+                      <div style={{ padding: "16px 26px 18px", borderTop: `1px solid ${IMG.line}` }}>
+                        {byMemberKeys.map(({ key, columns }, i) => byMemberTable(key, columns, i === 0))}
+                      </div>
+                    )}
+                  </>
+                ) : (
+                  <>
+                    {memberSection(outcomes[0], { cover: true, waiting: false, header: false, years: true })}
+                    {memberSection(outcomes[0], {
+                      cover: false,
+                      waiting: true,
+                      header: true,
+                      years: true,
+                      rows: [INITIAL_ROW, outcomes[0].result.specificGeneral.key, ...outcomes[0].result.specificNamed.map((i) => i.key)],
+                      heading: { label: "Waiting periods", note: "initial and specific diseases" },
+                    })}
+                  </>
+                )}
+              </div>
+              <div style={{ minWidth: 0, borderLeft: `1px solid ${IMG.line}` }}>
+                <div style={{ padding: "18px 26px 4px", fontSize: 18, fontWeight: 800, color: IMG.ink }}>
+                  Pre-existing diseases{" "}
+                  {(pedSource ?? outcomes.find((o) => o.result.peds.length)?.result.peds[0]) && (
+                    <span style={{ fontSize: 15, fontWeight: 600, color: IMG.muted }}>
+                      · waiting period {yearsText((pedSource ?? outcomes.find((o) => o.result.peds.length)!.result.peds[0]).waitingYears)}
+                    </span>
+                  )}
+                </div>
+                {outcomes.map((o) => {
+                  const own = o.result.peds.map((i) => i.key);
+                  return memberSection(o, { cover: false, waiting: own.length > 0, header: true, years: true, rows: own, grouped: true, emptyNote: own.length ? undefined : "no pre-existing diseases" });
+                })}
+              </div>
+            </div>
+          ) : many ? (
             <>
               {memberSection(outcomes[0], { cover: true, waiting: false, header: false, years: outcomes.every((o) => o.result.completedYears === outcomes[0].result.completedYears) })}
               {common.length > 0 && memberSection(outcomes[0], { cover: false, waiting: true, header: true, years: true, rows: common, heading: { label: "All members", note: "the same for everyone on this policy" } })}
