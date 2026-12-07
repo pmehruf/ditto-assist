@@ -61,6 +61,8 @@ import { createCategory, createRule, deleteCategory, deleteRule, listCategories,
 import type { UsersRepository } from "./src/server/db/repositories/index.js";
 import { parseListQuery, pickEnumValue } from "./src/server/pagination.js";
 import { normalizeTactId } from "./src/utils/tactId.js";
+import { checkMatchInput } from "./src/server/matchInput.js";
+import { secretMatches, isMalformedJsonBodyError, apiRateLimitKey } from "./src/server/httpGuards.js";
 import {
   getDashboardData as getQaDashboardData,
   listAdvisorsForCaller as listQaAdvisorsForCaller,
@@ -238,6 +240,9 @@ const apiLimiter = rateLimit({
   limit: 300,
   standardHeaders: true,
   legacyHeaders: false,
+  // Counted per signed-in user, or per network address when signed out
+  // (owner decision ND-1, 7 Dec 2026). Needs attachUser to run first.
+  keyGenerator: (req) => apiRateLimitKey(req),
 });
 const expensiveActionLimiter = rateLimit({
   windowMs: 15 * 60 * 1000,
@@ -246,11 +251,10 @@ const expensiveActionLimiter = rateLimit({
   legacyHeaders: false,
   message: { error: "Too many requests. Please wait a few minutes and try again." },
 });
-app.use("/api", apiLimiter);
-
-app.use(express.json());
 app.use(cookieParser());
 app.use(attachUser);
+app.use("/api", apiLimiter);
+app.use(express.json());
 app.use("/assets", express.static(path.join(process.cwd(), "assets")));
 
 // Deployment-level feature switches (see src/server/deploymentFeatures.ts).
@@ -465,11 +469,14 @@ app.post("/api/match", requireAuth, matchLimiter, async (req, res) => {
     // the search itself must be refused here too, or a signed-in user could
     // still call this route directly.
     if (!(await requireFeatureAccess(req, res, "lookup", "Viewer", "Running a Declaration Assist search"))) return;
-    const { planName, ped } = req.body;
-
-    if (!planName || !ped) {
-      return res.status(400).json({ error: "Missing planName or ped in request body" });
+    // Shape check before any lookup work (see src/server/matchInput.ts):
+    // non-text, blank or over-long input is refused here instead of being
+    // sent to the AI fallback and saved as a pending AI Memory entry.
+    const input = checkMatchInput(req.body);
+    if ("error" in input) {
+      return res.status(400).json({ error: input.error });
     }
+    const { planName, ped } = input;
 
     const repos = createRepositories(getDb());
     const {
@@ -1006,6 +1013,9 @@ app.post("/api/match", requireAuth, matchLimiter, async (req, res) => {
 // AI Workflow for Add Plan
 app.post("/api/ai-plan-workflow", requireAuth, expensiveActionLimiter, async (req, res) => {
   try {
+    // Plan Management's "Suggest"/"Refine with AI" helper. It can call
+    // Gemini, so it needs the same feature as the page that uses it.
+    if (!(await requireFeatureAccess(req, res, "plan_scope", "Viewer", "Using the plan setup assistant"))) return;
     const { planName, insurerName, questions = [], illnessSchedules = [] } = req.body;
     
     // Fallback results initialized — CATEGORY_AUTO_MAP_RULES (src/types.ts)
@@ -2821,7 +2831,7 @@ app.get("/api/announcements/sync-status", requireAuth, async (_req, res) => {
 app.post("/api/announcements/sync-cron", async (req, res) => {
   const secret = process.env.ANNOUNCEMENT_SYNC_SECRET;
   const provided = req.header("X-Cron-Secret");
-  if (!secret || !provided || provided !== secret) {
+  if (!secretMatches(provided, secret)) {
     return res.status(401).json({ error: "Missing or invalid X-Cron-Secret." });
   }
   const result = await syncAnnouncementsFromSheet(getDb(), { trigger: "cron" });
@@ -6965,6 +6975,9 @@ app.post("/api/qa-dashboard/advisor-directory-sync", requireAuth, expensiveActio
 // ever reports the last run that actually completed cleanly.
 app.get("/api/qa-dashboard/advisor-directory-sync/last-run", requireAuth, async (req, res) => {
   try {
+    // The stored run result lists advisors by name, email and TACT ID, so
+    // it is shown only to people who can see Connections (where it appears).
+    if (!(await requireFeatureAccess(req, res, "connections", "Viewer", "Viewing the last Advisor Directory Sync"))) return;
     const { changeLogs } = createRepositories(getDb());
     const [entry] = await changeLogs.list({ actionType: "Advisor Directory Synced", limit: 1 });
     if (!entry) return res.json({ result: null });
@@ -7035,6 +7048,8 @@ app.post("/api/relationship-mappings/guide-mentor-advisors/sync", requireAuth, e
 
 app.get("/api/relationship-mappings/guide-mentor-advisors/last-run", requireAuth, async (req, res) => {
   try {
+    // Same view permission as the mapping list it summarises (see below).
+    if (!(await requireFeatureAccess(req, res, "master_advisors", "Viewer", "Viewing the last Guide/Mentor mapping sync"))) return;
     const { changeLogs } = createRepositories(getDb());
     const [entry] = await changeLogs.list({ actionType: "Guide/Mentor Advisor Mappings Synced", limit: 1 });
     if (!entry) return res.json({ result: null });
@@ -7285,7 +7300,7 @@ app.post("/api/product-assist-logs/export-and-clear", async (req, res) => {
   try {
     const cronSecret = process.env.PRODUCT_ASSIST_LOG_EXPORT_SECRET;
     const providedSecret = req.header("X-Cron-Secret");
-    const viaCron = !!cronSecret && !!providedSecret && providedSecret === cronSecret;
+    const viaCron = secretMatches(providedSecret, cronSecret);
 
     if (!viaCron) {
       // attachUser (mounted globally) has already populated req.user, if any,
@@ -10648,6 +10663,12 @@ async function startServer() {
   // default handler, which can leak stack traces to the client.
   // eslint-disable-next-line @typescript-eslint/no-unused-vars
   app.use((err: any, req: express.Request, res: express.Response, next: express.NextFunction) => {
+    // A body that is not valid JSON is the caller's mistake, not a server
+    // fault: answer 400 instead of the generic 500 below.
+    if (isMalformedJsonBodyError(err) && !res.headersSent) {
+      res.status(400).json({ error: "The request body is not valid JSON." });
+      return;
+    }
     console.error("Unhandled error:", err);
     if (res.headersSent) return;
     res.status(500).json({ error: "An unexpected server error occurred. Please try again." });

@@ -64,7 +64,11 @@ export function getDb(): Db {
           "See .env.example for the expected format."
       );
     }
-    _sql = postgres(connectionString, { max: 10 });
+    // idle_timeout: close a pooled connection after 20 idle seconds. The
+    // database host drops idle connections on its side, and reusing one it
+    // has already dropped failed the next query with "read ECONNRESET"
+    // (seen in production logs on 30 Nov 2026 and in local testing).
+    _sql = postgres(connectionString, { max: 10, idle_timeout: 20 });
     _db = drizzle(_sql, { schema });
   }
   return _db;
