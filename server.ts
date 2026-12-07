@@ -153,7 +153,7 @@ import { ruleMatchesCaller, levelAllows, type ActionType as AccessActionType } f
 import { evaluateAccess, getGroupFeatureLevels } from "./src/server/accessControl/evaluateAccess.js";
 import { countCatalogDependencies, blocksDeletion, needsConfirmation, describeDependencies } from "./src/server/accessControl/catalogDependencies.js";
 import { describeUserAccessChanges } from "./src/server/accessControl/describeUserAccessChanges.js";
-import { resolveDeploymentFeatures, deploymentFeaturesScript } from "./src/server/deploymentFeatures.js";
+import { resolveDeploymentFeatures, deploymentFeaturesScript, withLaunchHold } from "./src/server/deploymentFeatures.js";
 import { PortingPlanNameTakenError, cleanPlanName, PORTING_PLAN_LIST_TYPES, type PortingPlanListType } from "./src/server/db/repositories/portingPlanOptionsRepository.js";
 
 dotenv.config();
@@ -262,7 +262,9 @@ app.use("/assets", express.static(path.join(process.cwd(), "assets")));
 // handed to the browser by a tiny script index.html loads before the app.
 // Porting Assist is on for the staging service only.
 const DEPLOYMENT_FEATURES = resolveDeploymentFeatures(process.env);
-console.log(`[Features] Porting Assist: ${DEPLOYMENT_FEATURES.portingAssist ? "ON" : "off"} (service: ${process.env.K_SERVICE || "local"})`);
+console.log(
+  `[Features] Porting Assist: ${DEPLOYMENT_FEATURES.portingAssist ? "ON" : "off"}${DEPLOYMENT_FEATURES.portingAssistHiddenByDefault ? " (hidden until made Visible in Feature Visibility)" : ""} (service: ${process.env.K_SERVICE || "local"})`,
+);
 app.get("/deployment-features.js", (_req, res) => {
   res.set("Cache-Control", "no-store");
   res.type("application/javascript").send(deploymentFeaturesScript(DEPLOYMENT_FEATURES));
@@ -3284,7 +3286,8 @@ app.get("/api/page-visibility", requireAuth, async (req, res) => {
   try {
     const { pageVisibility } = createRepositories(getDb());
     const rows = await pageVisibility.list();
-    return res.json({ entries: rows });
+    // Production launch hold: Porting Assist reads as Hidden until the owner sets it in Feature Visibility.
+    return res.json({ entries: withLaunchHold(rows, DEPLOYMENT_FEATURES) });
   } catch (err: any) {
     console.error("Failed to list page visibility:", err);
     return res.status(500).json({ error: `Failed to load page visibility: ${err.message}` });

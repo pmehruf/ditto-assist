@@ -77,7 +77,7 @@ import {
 
 import { SCRIPT_DICTIONARY } from "./constants/scriptDictionary";
 import { DEFAULT_FEATURE_PERMISSIONS } from "./constants/featurePermissions";
-import { PORTING_ASSIST_ENABLED } from "./constants/featureFlags";
+import { PORTING_ASSIST_ENABLED, PORTING_HELD_BY_DEFAULT } from "./constants/featureFlags";
 import { resolveAccess, levelAllows } from "./accessRuleEvaluator";
 import { AuditLogEntry, ReportedIssue, QAAnnouncement, ExternalResource } from "./types/announcements";
 import { LoggedUser, UserProfile } from "./types/user";
@@ -336,7 +336,7 @@ export default function App() {
   // Developer-hidden pages (feature ids). Fetched for every signed-in user
   // because the nav needs it; only the Developer can change it. See hasAccess()
   // — the Developer short-circuit runs before this is consulted.
-  const [hiddenPages, setHiddenPages] = useState<string[]>([]);
+  const [hiddenPages, setHiddenPages] = useState<string[]>(() => [...PORTING_HELD_BY_DEFAULT]);
   // Access Control Center state — see hasAccess()'s featurePermissions
   // useMemo (overrides) and ProfileAccessManagement's Departments tab
   // (departments). Both fetched for every signed-in user because hasAccess()
