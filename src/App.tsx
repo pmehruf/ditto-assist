@@ -4722,6 +4722,10 @@ export default function App() {
             // results view keeps the 20px above.
             marginTop: showIntro && activeTab === "lookup" ? "2px" : !showIntro && activeTab === "lookup" && !isResultsActive ? "8px" : (!showIntro && activeTab === "lookup") || activeTab === "product_assist" ? "20px" : "10px",
             marginBottom: showIntro && activeTab === "lookup" ? "2px" : !showIntro && activeTab === "lookup" && !isResultsActive ? "8px" : (!showIntro && activeTab === "lookup") || activeTab === "product_assist" ? "20px" : "18px",
+            // On a phone the fixed "Open navigation menu" button (top 12px,
+            // 40px tall, see above) sat on top of every page's title. Start
+            // the page below it instead.
+            ...(isMobileWindow ? { paddingTop: "56px" } : {}),
           }}
           className={`flex-grow w-full p-3 sm:p-4 bg-transparent outline-none ${
             showIntro && activeTab === "lookup"

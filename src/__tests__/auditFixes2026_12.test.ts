@@ -94,3 +94,11 @@ describe("Declaration Assist client", () => {
     expect(block.indexOf("if (!response.ok)")).toBeLessThan(block.indexOf("tempResults.push"));
   });
 });
+
+describe("phone layout", () => {
+  it("starts the page below the fixed 'Open navigation menu' button", () => {
+    // The button is fixed at top 12px and 40px tall on phones (isMobileWindow).
+    expect(app).toMatch(/aria-label="Open navigation menu"/);
+    expect(app).toMatch(/\.\.\.\(isMobileWindow \? \{ paddingTop: "56px" \} : \{\}\)/);
+  });
+});
