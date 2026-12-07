@@ -2102,10 +2102,11 @@ function PortingImage({
             </div>
           )}
           <div style={{ background: IMG.soft, borderTop: `1px solid ${IMG.line}`, padding: "10px 26px", fontSize: 13, color: IMG.muted }}>
+            {/* Owner's wording (7 Dec 2026). The reduction variant only appears where sum insured history is on (staging). */}
             {outcomes.some((o) => o.result.earlierCoverAmount > 0)
-              ? "Time already served on existing cover, and on cover held before a reduction, is recognised; waiting periods on new cover start fresh."
-              : "Time already served on existing cover is recognised; waiting periods on enhanced cover start fresh."}{" "}
-            Illustration only — final terms depend on the new insurer&apos;s acceptance, underwriting and the plan&apos;s wording.
+              ? "Time already served on existing cover, including cover held before a reduction, is carried forward to the ported plan. Waiting periods on new cover, additional cover features like Secure benefit and Unlimited Restoration start fresh."
+              : "Time already served on existing cover is carried forward to the ported plan. Waiting periods on enhanced cover, additional cover features like Secure benefit and Unlimited Restoration start fresh."}{" "}
+            Final terms depend on the new insurer&apos;s underwriting.
           </div>
         </div>
         </div>
