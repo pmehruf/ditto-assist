@@ -64,14 +64,15 @@ export class ProductAssistUnresolvedQueriesRepository {
     if (filter.to !== undefined) conditions.push(lte(productAssistUnresolvedQueries.createdAt, filter.to));
     const query = this.db.select().from(productAssistUnresolvedQueries);
     const rows = conditions.length > 0 ? await query.where(and(...conditions)) : await query;
-    return [...rows].sort((a, b) => b.createdAt.getTime() - a.createdAt.getTime());
+    // Rows saved in the same millisecond tie on createdAt; the serial id breaks the tie.
+    return [...rows].sort((a, b) => b.createdAt.getTime() - a.createdAt.getTime() || b.id - a.id);
   }
 
   /** Every row currently exported (used by the Google Sheets export, which
    * always writes the full current snapshot rather than an incremental
    * append — see productAssistUnresolvedQueriesSheetsClient.ts). */
   async listAll(): Promise<ProductAssistUnresolvedQueryRow[]> {
-    return this.db.select().from(productAssistUnresolvedQueries).orderBy(desc(productAssistUnresolvedQueries.createdAt));
+    return this.db.select().from(productAssistUnresolvedQueries).orderBy(desc(productAssistUnresolvedQueries.createdAt), desc(productAssistUnresolvedQueries.id));
   }
 
   /** The one write this table supports outside of create() — resolving
