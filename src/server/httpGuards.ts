@@ -27,3 +27,15 @@ export function isMalformedJsonBodyError(err: unknown): boolean {
   const e = err as { type?: unknown; status?: unknown };
   return e.type === "entity.parse.failed" && e.status === 400;
 }
+
+/**
+ * Key for the general /api rate limit (owner decision ND-1, 7 Dec 2026):
+ * a signed-in user is counted on their own, by email, so colleagues behind
+ * one office network address no longer share a single allowance. Anyone not
+ * signed in is still counted by network address.
+ */
+export function apiRateLimitKey(req: { user?: { email?: string } | null; ip?: string }): string {
+  const email = req.user?.email?.trim().toLowerCase();
+  if (email) return `user:${email}`;
+  return `ip:${req.ip ?? "unknown"}`;
+}

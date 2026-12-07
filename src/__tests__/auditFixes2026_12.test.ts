@@ -15,7 +15,7 @@ import fs from "fs";
 import path from "path";
 import { describe, expect, it } from "vitest";
 import { checkMatchInput, MAX_MATCH_PED_LENGTH } from "../server/matchInput";
-import { isMalformedJsonBodyError, secretMatches } from "../server/httpGuards";
+import { apiRateLimitKey, isMalformedJsonBodyError, secretMatches } from "../server/httpGuards";
 
 const root = path.join(__dirname, "../..");
 const server = fs.readFileSync(path.join(root, "server.ts"), "utf8").replace(/\r\n/g, "\n");
@@ -107,5 +107,29 @@ describe("database connection pool", () => {
   it("closes idle connections before the host drops them", () => {
     const client = fs.readFileSync(path.join(root, "src/server/db/client.ts"), "utf8");
     expect(client).toContain("postgres(connectionString, { max: 10, idle_timeout: 20 })");
+  });
+});
+
+describe("general API rate limit (ND-1: per signed-in user)", () => {
+  it("counts a signed-in user by email, case-insensitively", () => {
+    expect(apiRateLimitKey({ user: { email: "A.User@Example.com" }, ip: "1.2.3.4" })).toBe("user:a.user@example.com");
+    expect(apiRateLimitKey({ user: { email: "a.user@example.com" }, ip: "5.6.7.8" })).toBe("user:a.user@example.com");
+  });
+  it("gives two users on one network address separate keys", () => {
+    const a = apiRateLimitKey({ user: { email: "a@example.com" }, ip: "1.2.3.4" });
+    const b = apiRateLimitKey({ user: { email: "b@example.com" }, ip: "1.2.3.4" });
+    expect(a).not.toBe(b);
+  });
+  it("falls back to the network address when nobody is signed in", () => {
+    expect(apiRateLimitKey({ ip: "1.2.3.4" })).toBe("ip:1.2.3.4");
+    expect(apiRateLimitKey({ user: { email: "  " }, ip: "1.2.3.4" })).toBe("ip:1.2.3.4");
+  });
+  it("keeps 300 per 15 minutes and runs after the session is read", () => {
+    expect(server).toContain("const apiLimiter = rateLimit({\n  windowMs: 15 * 60 * 1000,\n  limit: 300,");
+    expect(server).toContain("keyGenerator: (req) => apiRateLimitKey(req)");
+    const attach = server.indexOf("app.use(attachUser);");
+    const limiter = server.indexOf('app.use("/api", apiLimiter);');
+    expect(attach).toBeGreaterThan(-1);
+    expect(limiter).toBeGreaterThan(attach);
   });
 });

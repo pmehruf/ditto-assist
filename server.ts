@@ -62,7 +62,7 @@ import type { UsersRepository } from "./src/server/db/repositories/index.js";
 import { parseListQuery, pickEnumValue } from "./src/server/pagination.js";
 import { normalizeTactId } from "./src/utils/tactId.js";
 import { checkMatchInput } from "./src/server/matchInput.js";
-import { secretMatches, isMalformedJsonBodyError } from "./src/server/httpGuards.js";
+import { secretMatches, isMalformedJsonBodyError, apiRateLimitKey } from "./src/server/httpGuards.js";
 import {
   getDashboardData as getQaDashboardData,
   listAdvisorsForCaller as listQaAdvisorsForCaller,
@@ -240,6 +240,9 @@ const apiLimiter = rateLimit({
   limit: 300,
   standardHeaders: true,
   legacyHeaders: false,
+  // Counted per signed-in user, or per network address when signed out
+  // (owner decision ND-1, 7 Dec 2026). Needs attachUser to run first.
+  keyGenerator: (req) => apiRateLimitKey(req),
 });
 const expensiveActionLimiter = rateLimit({
   windowMs: 15 * 60 * 1000,
@@ -248,11 +251,10 @@ const expensiveActionLimiter = rateLimit({
   legacyHeaders: false,
   message: { error: "Too many requests. Please wait a few minutes and try again." },
 });
-app.use("/api", apiLimiter);
-
-app.use(express.json());
 app.use(cookieParser());
 app.use(attachUser);
+app.use("/api", apiLimiter);
+app.use(express.json());
 app.use("/assets", express.static(path.join(process.cwd(), "assets")));
 
 // Deployment-level feature switches (see src/server/deploymentFeatures.ts).
