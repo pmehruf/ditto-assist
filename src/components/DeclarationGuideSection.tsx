@@ -293,9 +293,17 @@ export function DeclarationGuideSection({ theme }: DeclarationGuideSectionProps)
           <AlertTriangle className="w-4 h-4 shrink-0" style={{ color: other }} />
           <p className="text-xs font-black" style={{ color: other }}>Others section — use only when required</p>
         </div>
-        <p className="text-xs leading-snug" style={t.body}>
-          Use the “Others” section only when the main PED question or the umbrella question (surgery / hospitalisation / medication / investigative tests) doesn’t apply to the PED or can’t cover all the relevant details listed under “What to declare”.
-        </p>
+        <div className="min-w-0 space-y-1">
+          <p className="text-xs leading-snug" style={t.body}>
+            Use the “Others” section only when the main PED question or the umbrella question (surgery / hospitalisation / medication / investigative tests) doesn’t apply to the PED or can’t cover all the relevant details listed under “What to declare”.
+          </p>
+          {/* Owner's approved wording, 7 Dec 2026. */}
+          <p className="text-xs leading-snug" style={t.body}>
+            <b style={{ color: other }}>Avoid generic notes:</b> Don't write phrases like "Medical details available" or "Medical reports available" in the Others section. QA will mark these.
+            <br />
+            <b>Exception:</b> "Medication ongoing for [PED name]" is still required.
+          </p>
+        </div>
       </section>
     </div>
   );
