@@ -3,8 +3,9 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
-import { useEffect, useState } from "react";
-import { Star, ArrowUpRight, TrendingUp, TrendingDown, Clock } from "lucide-react";
+import { useEffect, useState, type CSSProperties } from "react";
+import { Star, ArrowUpRight, TrendingUp, TrendingDown, Clock, CalendarRange } from "lucide-react";
+import { useAppViewport } from "../hooks/useAppViewport";
 import { qaMonthDates, qaMonthOf } from "../utils/qaCycle";
 
 interface QaPerformancePeekProps {
@@ -38,6 +39,16 @@ function monthRange(monthsAgo: number): { checkedFrom: string; checkedTo: string
   const current = qaMonthOf();
   const target = new Date(current.year, current.monthIndex0 - monthsAgo, 1);
   return qaMonthDates(target.getFullYear(), target.getMonth());
+}
+
+/** "Nov 26 to Dec 25" - the QA month the card's scores cover. */
+function evaluationPeriodLabel(): string {
+  const { checkedFrom, checkedTo } = monthRange(0);
+  const fmt = (iso: string) => {
+    const [y, m, d] = iso.split("-").map(Number);
+    return `${new Date(y, m - 1, d).toLocaleString("en-US", { month: "short" })} ${d}`;
+  };
+  return `${fmt(checkedFrom)} to ${fmt(checkedTo)}`;
 }
 
 function avgOf(a: number | null, b: number | null): number | null {
@@ -227,6 +238,13 @@ async function fetchCompanyWideAggregate(qs: string): Promise<AggregateResult | 
  */
 export function QaPerformancePeek({ theme, userEmail, onOpenQaDashboard }: QaPerformancePeekProps) {
   const [state, setState] = useState<WidgetState>({ kind: "loading" });
+  // Content grows with the window's height (1x up to a 760px-tall window,
+  // growing to 1.5x by 1000px) so the card takes up the spare height instead of leaving
+  // an empty band under the Home grid. Sizes below are written as
+  // calc(<laptop px> * var(--qs)).
+  const { height: vpH } = useAppViewport();
+  const qs = Math.round(Math.min(1.5, Math.max(1, 1 + ((vpH - 760) / 240) * 0.5)) * 100) / 100;
+  const period = evaluationPeriodLabel();
 
   useEffect(() => {
     if (!userEmail) {
@@ -365,6 +383,7 @@ export function QaPerformancePeek({ theme, userEmail, onOpenQaDashboard }: QaPer
   // measures this card's real height directly instead of relying on an
   // arbitrary constant). Vertical padding still uses clamp(floor, Xvh,
   // ceiling) so the card compresses gracefully on a short viewport.
+  const cardStyle = { "--qs": qs } as CSSProperties;
   const cardClass = `relative rounded-2xl border px-5 py-[clamp(10px,calc(1.4vh/var(--app-zoom,1)),18px)] flex flex-col ${
     theme === "dark" ? "bg-white/[0.03] border-white/[0.08]" : "bg-white/60 border-stone-300"
   }`;
@@ -378,7 +397,7 @@ export function QaPerformancePeek({ theme, userEmail, onOpenQaDashboard }: QaPer
 
   if (state.kind === "loading") {
     return (
-      <div className={cardClass}>
+      <div className={cardClass} style={cardStyle}>
         <div className="flex items-center justify-between mb-2">
           <div className="flex items-center gap-2 select-none">
             <div className="w-8 h-8 rounded-lg flex items-center justify-center shrink-0" style={{ backgroundColor: headerIconBg, color: headerIconColor }}>
@@ -397,7 +416,7 @@ export function QaPerformancePeek({ theme, userEmail, onOpenQaDashboard }: QaPer
 
   if (state.kind === "unavailable") {
     return (
-      <div className={cardClass}>
+      <div className={cardClass} style={cardStyle}>
         <div className="flex items-center gap-2 select-none mb-[clamp(6px,calc(1vh/var(--app-zoom,1)),14px)]">
           <div className="w-8 h-8 rounded-lg flex items-center justify-center shrink-0" style={{ backgroundColor: headerIconBg, color: headerIconColor }}>
             <Star className="w-4 h-4" />
@@ -416,15 +435,22 @@ export function QaPerformancePeek({ theme, userEmail, onOpenQaDashboard }: QaPer
   const trend = state.consolidated !== null && state.prevConsolidated !== null ? Math.round((state.consolidated - state.prevConsolidated) * 100) / 100 : null;
 
   return (
-    <div className={cardClass}>
-      <div className="flex items-center justify-between mb-2.5">
+    <div className={cardClass} style={cardStyle}>
+      <div className="flex items-center justify-between mb-[calc(10px*var(--qs))]">
         <div className="flex items-center gap-2 select-none min-w-0">
           <div className="w-8 h-8 rounded-lg flex items-center justify-center shrink-0" style={{ backgroundColor: headerIconBg, color: headerIconColor }}>
             <Star className="w-4 h-4" />
           </div>
-          <span className={`text-[14px] font-black uppercase tracking-wide truncate ${theme === "dark" ? "text-white" : "text-stone-900"}`}>
-            QA Performance
-          </span>
+          <div className="min-w-0 flex flex-col">
+            <span className={`text-[14px] leading-tight font-black uppercase tracking-wide truncate ${theme === "dark" ? "text-white" : "text-stone-900"}`}>
+              QA Performance
+            </span>
+            {/* QA month the scores cover (26th-25th cycle, utils/qaCycle.ts); styled like the footer's sync note. */}
+            <span className={`flex items-center gap-1 text-[11.5px] leading-tight font-medium truncate ${theme === "dark" ? "text-stone-500" : "text-stone-400"}`}>
+              <CalendarRange className="w-3 h-3 shrink-0" />
+              QA Evaluation Period: {period}
+            </span>
+          </div>
         </div>
         <button
           type="button"
@@ -438,6 +464,7 @@ export function QaPerformancePeek({ theme, userEmail, onOpenQaDashboard }: QaPer
         </button>
       </div>
 
+
       {/* CONSOLIDATED SCORE (left) + LEAD/PAYMENTS/CHAT/CALL (right, 2x2
           grid) — sized to fit five metrics in a compact, natural-height
           card (no more fixed lg:h-[380px] — see cardClass's comment).
@@ -447,28 +474,28 @@ export function QaPerformancePeek({ theme, userEmail, onOpenQaDashboard }: QaPer
           that Chat QA and Call QA are shown alongside them. */}
       <div className="flex items-stretch gap-5 sm:gap-6">
         <div className="min-w-0 flex-1 flex flex-col items-start text-left justify-center">
-          <div className={`text-[11px] font-bold uppercase tracking-wide mb-1 ${theme === "dark" ? "text-stone-500" : "text-stone-500"}`}>
+          <div className={`text-[calc(11px*var(--qs))] font-bold uppercase tracking-wide mb-[calc(4px*var(--qs))] ${theme === "dark" ? "text-stone-500" : "text-stone-500"}`}>
             Consolidated Score
           </div>
-          <div className="flex flex-col items-start gap-0.5 mb-1 max-w-full">
+          <div className="flex flex-col items-start gap-[calc(2px*var(--qs))] mb-[calc(4px*var(--qs))] max-w-full">
             {/* Stars stay a fixed amber (same accent as this card's own
                 header icon) rather than the tier color — with the score
                 number and tier badge both already using tier.color right
                 next to each other, tinting the stars the same made three
                 same-colored elements in a row read as a mistake rather
                 than a signal. */}
-            <StarRating score={state.consolidated} size={20} color="#FBBF24" />
+            <StarRating score={state.consolidated} size={Math.round(20 * qs)} color="#FBBF24" />
             {/* Number and tier badge share one line (wrapping onto a second
                 line only if the card gets too narrow to fit both) rather
                 than the badge sitting in its own row below — keeps the
                 score and its qualitative read ("Outstanding"/"Excellent")
                 as one glance instead of two. */}
             <div className="flex items-center gap-2 flex-wrap max-w-full">
-              <span className={`text-[34px] leading-none font-black font-mono ${theme === "dark" ? "text-white" : "text-stone-900"}`}>
+              <span className={`text-[calc(34px*var(--qs))] leading-none font-black font-mono ${theme === "dark" ? "text-white" : "text-stone-900"}`}>
                 {state.consolidated !== null ? state.consolidated.toFixed(2) : "—"}
               </span>
               <span
-                className="text-[11px] font-black uppercase tracking-wide px-1.5 py-0.5 rounded"
+                className="text-[calc(11px*var(--qs))] font-black uppercase tracking-wide px-1.5 py-0.5 rounded"
                 style={{ color: tier.color, backgroundColor: tier.subtle }}
               >
                 {tier.label}
@@ -476,8 +503,8 @@ export function QaPerformancePeek({ theme, userEmail, onOpenQaDashboard }: QaPer
             </div>
           </div>
           {trend !== null && trend !== 0 && (
-            <div className="flex items-center justify-start gap-2 mb-1 flex-wrap">
-              <span className={`text-[11px] font-bold flex items-center gap-0.5 ${trend > 0 ? "text-emerald-500" : "text-orange-400"}`}>
+            <div className="flex items-center justify-start gap-2 mb-[calc(4px*var(--qs))] flex-wrap">
+              <span className={`text-[calc(11px*var(--qs))] font-bold flex items-center gap-0.5 ${trend > 0 ? "text-emerald-500" : "text-orange-400"}`}>
                 {trend > 0 ? <TrendingUp className="w-3.5 h-3.5" /> : <TrendingDown className="w-3.5 h-3.5" />}
                 {trend > 0 ? "+" : ""}
                 {trend.toFixed(2)} this month
@@ -488,7 +515,7 @@ export function QaPerformancePeek({ theme, userEmail, onOpenQaDashboard }: QaPer
               "vs last month", since it sits directly under the Consolidated
               Score above, not a per-metric figure. */}
           {state.prevConsolidated !== null && (
-            <div className={`text-[11px] font-medium ${theme === "dark" ? "text-stone-500" : "text-stone-400"}`}>
+            <div className={`text-[calc(11px*var(--qs))] font-medium ${theme === "dark" ? "text-stone-500" : "text-stone-400"}`}>
               Last month: {state.prevConsolidated.toFixed(2)}
             </div>
           )}
@@ -504,7 +531,7 @@ export function QaPerformancePeek({ theme, userEmail, onOpenQaDashboard }: QaPer
             calling (see fetchTeamAggregate/fetchOwnAggregate/
             fetchCompanyWideAggregate above) — Chat/Call were already
             present in the underlying data, just not surfaced here before. */}
-        <div className="min-w-0 flex-1 grid grid-cols-2 gap-x-4 gap-y-2">
+        <div className="min-w-0 flex-1 grid grid-cols-2 gap-x-4 gap-y-[calc(8px*var(--qs)*var(--qs))]">
           {([
             ["Lead QA", state.lead, state.leadCount],
             ["Payments QA", state.payments, state.paymentsCount],
@@ -514,7 +541,7 @@ export function QaPerformancePeek({ theme, userEmail, onOpenQaDashboard }: QaPer
             const t = tierFor(score, theme);
             return (
               <div key={label} className="min-w-0 flex flex-col items-start text-left">
-                <div className={`text-[10px] font-bold uppercase tracking-wide mb-0.5 ${theme === "dark" ? "text-stone-500" : "text-stone-500"}`}>
+                <div className={`text-[calc(10px*var(--qs))] font-bold uppercase tracking-wide mb-[calc(2px*var(--qs))] ${theme === "dark" ? "text-stone-500" : "text-stone-500"}`}>
                   {label}
                 </div>
                 {/* Tier-colored here, neutral white on Consolidated above —
@@ -527,12 +554,12 @@ export function QaPerformancePeek({ theme, userEmail, onOpenQaDashboard }: QaPer
                     next metric — the fixed-width star row doesn't shrink,
                     so without wrap this is what overflowed/overlapped. */}
                 <div className="flex flex-wrap items-baseline gap-x-1.5 gap-y-0 mb-0.5 max-w-full">
-                  <StarRating score={score} size={14} color="#FBBF24" />
-                  <span className="text-[18px] leading-none font-black font-mono" style={{ color: t.color }}>
+                  <StarRating score={score} size={Math.round(14 * Math.min(qs, 1.2))} color="#FBBF24" />
+                  <span className="text-[calc(18px*var(--qs))] leading-none font-black font-mono" style={{ color: t.color }}>
                     {score !== null ? score.toFixed(2) : "—"}
                   </span>
                 </div>
-                <div className={`text-[10px] font-medium truncate ${theme === "dark" ? "text-stone-500" : "text-stone-400"}`}>
+                <div className={`text-[calc(10px*var(--qs))] font-medium truncate ${theme === "dark" ? "text-stone-500" : "text-stone-400"}`}>
                   {count > 0 ? `${count.toLocaleString("en-IN")} eval${count === 1 ? "" : "s"}` : "No data yet"}
                 </div>
               </div>
@@ -546,7 +573,7 @@ export function QaPerformancePeek({ theme, userEmail, onOpenQaDashboard }: QaPer
           appsScriptClient.ts), not a guess and not hidden behind hover. */}
       {lastRunAt && (
         <div
-          className={`flex items-center justify-end gap-1.5 text-[11px] font-medium mt-2 pt-2 border-t ${
+          className={`flex items-center justify-end gap-1.5 text-[calc(11px*var(--qs))] font-medium mt-[calc(8px*var(--qs)*var(--qs))] pt-[calc(8px*var(--qs))] border-t ${
             theme === "dark" ? "text-stone-500 border-white/[0.06]" : "text-stone-400 border-stone-200"
           }`}
         >

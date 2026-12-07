@@ -104,6 +104,7 @@ import { ErrorBoundary, TabLoadingFallback } from "./components/ErrorBoundary";
 import { MappingChangeDialogHost } from "./components/MappingChangeDialog";
 import { APP_VIEWPORT_EVENT, getAppViewport, getAppZoom } from "./utils/autoZoom";
 
+
 // ─────────────────────────────────────────────
 // Lazy-loaded tab pages (Phase 2: Performance)
 // ─────────────────────────────────────────────
@@ -1042,7 +1043,6 @@ export default function App() {
   }, [activeTab]);
 
   useEffect(() => {
-    // Zoom-aware width (see autoZoom.ts) so this agrees with the `md:` classes.
     const handleResize = () => {
       setIsMobileWindow(getAppViewport().width < 768);
     };
@@ -3290,7 +3290,6 @@ export default function App() {
   // checking server state or actively showing the warning.
   if (productAssistGateState === "checking" && activeTab === "product_assist") {
     return (
-      // h-[calc(...)] instead of h-screen: see autoZoom.ts's doc comment.
       <div
         className={`h-[calc(100vh/var(--app-zoom,1))] w-full flex items-center justify-center ${
           isDark ? "bg-[#001322] text-[#F5F7FA]" : "bg-[#F1F6FB] text-stone-900"
@@ -3995,8 +3994,7 @@ export default function App() {
                 const bottom = Math.max(12, window.innerHeight - rect.bottom);
                 // rect is in screen pixels; the fixed card sits inside the zoomed
                     // <html>, so convert back (same fix as CustomSelect.tsx).
-                    const zoom = getAppZoom();
-                    setProfileMenuPos({ bottom: bottom / zoom, left: (rect.right + 8) / zoom });
+                    setProfileMenuPos({ bottom: bottom / getAppZoom(), left: (rect.right + 8) / getAppZoom() });
               }
               setProfileOpen(!profileOpen);
               if (isMobile) setIsMenuOpen(false);
@@ -4362,8 +4360,7 @@ export default function App() {
                     const bottom = Math.max(12, window.innerHeight - rect.bottom);
                     // rect is in screen pixels; the fixed card sits inside the zoomed
                     // <html>, so convert back (same fix as CustomSelect.tsx).
-                    const zoom = getAppZoom();
-                    setProfileMenuPos({ bottom: bottom / zoom, left: (rect.right + 8) / zoom });
+                    setProfileMenuPos({ bottom: bottom / getAppZoom(), left: (rect.right + 8) / getAppZoom() });
                   }
                   setProfileOpen(!profileOpen);
                 }}
@@ -4721,14 +4718,14 @@ export default function App() {
           }}
           className={`flex-grow w-full p-3 sm:p-4 bg-transparent outline-none ${
             showIntro && activeTab === "lookup"
-              ? "lg:p-3 xl:p-4 pt-1 sm:pt-1.5 flex flex-col justify-start min-h-0"
+              ? "lg:p-3 xl:p-4 pt-1 sm:pt-1.5 pb-2 lg:pb-2 xl:pb-2 flex flex-col justify-start min-h-0"
               : (!showIntro && activeTab === "lookup") || activeTab === "product_assist"
               ? "lg:p-5 pt-1.5 sm:pt-2 lg:flex lg:flex-col lg:min-h-0"
               : "lg:p-6 pt-1.5 sm:pt-2"
           }`}
         >
           {/* Expanded premium layout container, reducing margin distance to human-optimal minimums */}
-          <div className={`w-full lg:w-[98%] xl:w-[96%] max-w-[var(--container-content)] mx-auto ${
+          <div className={`page-container ${
             showIntro && activeTab === "lookup"
               ? "flex-grow flex flex-col min-h-0"
               : (!showIntro && activeTab === "lookup") || activeTab === "product_assist"
@@ -4745,7 +4742,7 @@ export default function App() {
               exit={{ opacity: 0 }}
               transition={{ duration: 0.3 }}
               style={{ width: "100%", maxWidth: "100%", marginTop: "2px", marginBottom: "2px" }}
-              className="py-1 sm:py-2 space-y-2 flex-grow flex flex-col justify-start min-h-0"
+              className="pt-1 sm:pt-2 pb-0 space-y-2 flex-grow flex flex-col justify-start min-h-0"
             >
               <ErrorBoundary theme={theme} label="Declaration Assist">
                 <Suspense fallback={<TabLoadingFallback theme={theme} />}>
@@ -4782,9 +4779,6 @@ export default function App() {
               }}
               style={{
                 width: "100%",
-                maxWidth: "1400px",
-                paddingLeft: "30px",
-                paddingRight: "30px",
                 paddingTop: "0px",
                 paddingBottom: "0px",
                 marginLeft: "auto",
@@ -5088,7 +5082,7 @@ export default function App() {
             >
               <ErrorBoundary theme={theme} label="Porting Assist">
               <Suspense fallback={<TabLoadingFallback theme={theme} />}>
-              <PortingAssistPage theme={theme} />
+              <PortingAssistPage theme={theme} pedSuggestions={dynamicSuggestions} />
               </Suspense>
               </ErrorBoundary>
             </motion.div>
@@ -5426,8 +5420,10 @@ export default function App() {
           just the lookup intro. Wrapped in the same centering/padding
           classes as <main> so it lines up edge-to-edge with the page
           content exactly like the original design did. */}
-      <div className="shrink-0 relative z-10 w-full p-3 sm:p-4 lg:p-5 pt-0 sm:pt-0 lg:pt-0">
-        <div className="w-full lg:w-[98%] xl:w-[96%] max-w-[var(--container-content)] mx-auto">
+      {/* pt-3/lg:pt-4: a small, fixed gap between the page content and the
+          footer line, so cards never sit flush against it (owner, 6 Dec 2026). */}
+      <div className="shrink-0 relative z-10 w-full p-3 sm:p-4 lg:p-5 pt-3 sm:pt-3 lg:pt-4">
+        <div className="page-container">
           <div
             style={{ borderColor: !isDark && activeTab !== "smoke_test" ? "#707a80" : undefined }}
             // Both halves of this footer now share one color/weight token —

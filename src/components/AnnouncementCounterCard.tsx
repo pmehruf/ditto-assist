@@ -75,7 +75,7 @@ export function AnnouncementCounterCard({ theme, allAnnouncements, onOpenStat }:
     return { newThisWeekList: newList, wentLiveThisWeekList: wentLiveList, liveTodayList, last30Total };
   }, [allAnnouncements]);
 
-  const cardClass = `relative rounded-2xl border px-4 sm:px-5 py-4 h-full flex flex-col justify-center gap-2.5 ${
+  const cardClass = `relative rounded-2xl border px-4 sm:px-5 py-[clamp(8px,1.4vh,16px)] h-full flex flex-col justify-center gap-2.5 ${
     theme === "dark" ? "bg-white/[0.03] border-white/[0.08]" : "bg-white/60 border-stone-300"
   }`;
 

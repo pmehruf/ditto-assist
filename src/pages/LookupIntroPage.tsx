@@ -3,7 +3,7 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
-import { useState, type ReactNode } from "react";
+import { useEffect, useRef, useState, type CSSProperties, type ReactNode } from "react";
 import {
   Sparkles,
   ChartColumnIncreasing,
@@ -14,16 +14,17 @@ import {
   ArrowUpRight,
   Gift,
   FolderOpen,
-  Milestone,
+  ArrowLeftRight,
+  BookOpen,
 } from "lucide-react";
 import { ProductAssistIcon } from "../components/icons";
+import { PORTING_ASSIST_ENABLED } from "../constants/featureFlags";
 import { QaPerformancePeek } from "../components/QaPerformancePeek";
 import { DidYouKnowCard } from "../components/DidYouKnowCard";
 import { HomeAnnouncementCard } from "../components/HomeAnnouncementCard";
 import { AnnouncementCounterCard } from "../components/AnnouncementCounterCard";
 import { AnnouncementStatModal } from "../components/AnnouncementStatModal";
 import { useAppViewport } from "../hooks/useAppViewport";
-import { useMeasuredHeight } from "../hooks/useMeasuredHeight";
 import { QAAnnouncement } from "../types/announcements";
 import { LoggedUser } from "../types/user";
 import { TrainingHomePage } from "./TrainingHomePage";
@@ -34,8 +35,10 @@ type HomeTabId =
   | "qa_dashboard"
   | "coverage_projection"
   | "specific_illness_check"
+  | "porting_assist"
   | "advisory_zone"
   | "announcement_archive"
+  | "product_playbook"
   | "my_activity";
 
 interface LookupIntroPageProps {
@@ -100,6 +103,16 @@ const ACCENT_LIGHT_MODE: Record<string, string> = {
   "#FB7185": "#BE123C", // rose-400 -> rose-700
   "#14B8A6": "#0F766E", // teal-500 -> teal-700
   "#6366F1": "#4338CA", // indigo-500 -> indigo-700
+  // Workspace Tools accents (7 Dec 2026 mockup).
+  "#E0566A": "#BE123C",
+  "#D9A520": "#A16207",
+  "#1FB5C9": "#0E7490",
+  "#2FB866": "#15803D",
+  // Resource tiles (7 Dec 2026): muted, non-bright accents.
+  "#8C7FD8": "#5B4BB7",
+  "#C27BA0": "#9A3F72",
+  "#5B8FCB": "#2F5F99",
+  "#A0A45E": "#6A6E2C",
 };
 function lightSafe(hex: string, theme: "light" | "dark"): string {
   if (theme === "dark") return hex;
@@ -130,7 +143,7 @@ function SectionLabel({
   size?: "md" | "lg";
 }) {
   return (
-    <div className={`flex items-center gap-2 select-none ${size === "lg" ? "mb-[clamp(6px,calc(1vh/var(--app-zoom,1)),12px)]" : "mb-[clamp(3px,calc(0.7vh/var(--app-zoom,1)),12px)]"}`}>
+    <div className={`flex items-center gap-2 select-none ${size === "lg" ? "mb-[clamp(6px,1vh,12px)]" : "mb-[clamp(3px,0.7vh,12px)]"}`}>
       <span style={{ color: hex }}>{icon}</span>
       <span
         style={{ color: hex }}
@@ -230,8 +243,35 @@ function LookupIntroPageContent({
   // height-matching effect that keeps the right column's height in sync
   // with it — below `lg` the page is a simple stacked single column and
   // neither applies.
-  // Zoom-aware (see autoZoom.ts) so it matches the `lg:` classes exactly.
   const isDesktop = useAppViewport().width >= 1024;
+
+  // Balanced framing on big windows: the dashboard keeps its natural height
+  // and sits centred vertically; whatever height is left over is matched by
+  // an equal inset on the left and right, so the margins look even on all
+  // four sides. 0 on a laptop where the content already fills the height.
+  const homeRef = useRef<HTMLDivElement>(null);
+  const [sideInset, setSideInset] = useState(0);
+  useEffect(() => {
+    const el = homeRef.current;
+    if (!el || !isDesktop) {
+      setSideInset(0);
+      return;
+    }
+    const measure = () => {
+      const kids = Array.from(el.children) as HTMLElement[];
+      const gap = parseFloat(getComputedStyle(el).rowGap) || 0;
+      const content = kids.reduce((h, k) => h + k.offsetHeight, 0) + gap * Math.max(0, kids.length - 1);
+      const spare = el.clientHeight - content;
+      // Cap at 12% of the width per side so cards never get cramped.
+      const next = Math.round(Math.max(0, Math.min(spare / 2, el.clientWidth * 0.12)));
+      setSideInset((prev) => (Math.abs(prev - next) > 8 ? next : prev));
+    };
+    measure();
+    const ro = new ResizeObserver(measure);
+    ro.observe(el);
+    for (const k of Array.from(el.children)) ro.observe(k as Element);
+    return () => ro.disconnect();
+  }, [isDesktop]);
 
   // LEFT COLUMN height, measured live — Workspace Tools (the merged tools
   // + former References grid) + the supporting row (QA Performance / Did
@@ -241,7 +281,7 @@ function LookupIntroPageContent({
   // construction — not by hand-computed guesswork: the browser's own layout
   // of the left column is the source of truth, so this stays correct even
   // if tile labels wrap differently.
-  const [leftColRef, announcementHeightPx] = useMeasuredHeight(isDesktop);
+  const leftColRef = useRef<HTMLDivElement>(null);
 
   // QA PERFORMANCE COLUMN height (QA Performance + Announcement Counter +
   // the 4 reference tiles), measured the exact same way, applied to Did You
@@ -262,7 +302,7 @@ function LookupIntroPageContent({
   // Did You Know's own `h-full` + internal scroll body (see
   // DidYouKnowCard.tsx) resolves against a genuine definite height and
   // contains any FAQ length without affecting this column's height at all.
-  const [qaColRef, qaColHeightPx] = useMeasuredHeight(isDesktop);
+  const qaColRef = useRef<HTMLDivElement>(null);
 
   // PRIMARY — the tools an advisor reaches for every day.
   const ADVISORY_WORKSPACE: QuickActionTile[] = [
@@ -270,9 +310,9 @@ function LookupIntroPageContent({
       id: "lookup",
       featureId: "lookup",
       title: "Declaration Assist",
-      tag: "Map conditions to declarations",
+      tag: "Intelligent mapping of medical condition - Declaration section",
       icon: <Sparkles className="w-[18px] h-[18px]" />,
-      hex: "#0EA5E9",
+      hex: "#E0566A",
       onOpen: () => setShowIntro(false),
     },
     {
@@ -281,28 +321,34 @@ function LookupIntroPageContent({
       id: "product_assist",
       featureId: "product_assist",
       title: "Product Assist",
-      tag: "Ask questions about insurer plans",
+      tag: "Workspace grounded intelligent insurance AI chat bot",
       icon: <ProductAssistIcon className="w-[18px] h-[18px]" />,
-      hex: "#6366F1",
+      hex: "#D9A520",
       onOpen: () => setActiveTab("product_assist"),
     },
+    // Shown only where Porting Assist is switched on (staging for now),
+    // same switch as the sidebar entry.
+    ...(PORTING_ASSIST_ENABLED
+      ? [
+          {
+            id: "porting_assist",
+            featureId: "porting_assist",
+            title: "Porting Assist",
+            tag: "Porting and continuity - PEDs, Cover changes, Member additions",
+            icon: <ArrowLeftRight className="w-[18px] h-[18px]" />,
+            hex: "#1FB5C9",
+            onOpen: () => setActiveTab("porting_assist"),
+          },
+        ]
+      : []),
     {
       id: "coverage_projection",
       featureId: "coverage_projection",
       title: "Cover Projection Assist",
-      tag: "Base, bonus & restoration cover",
+      tag: "Sum Insured over the years - Base, bonus & restoration",
       icon: <ChartColumnIncreasing className="w-[18px] h-[18px]" />,
-      hex: "#22C55E",
+      hex: "#2FB866",
       onOpen: () => setActiveTab("coverage_projection"),
-    },
-    {
-      id: "specific_illness_check",
-      featureId: "specific_illness_check",
-      title: "Specific Illness Assist",
-      tag: "2-year waiting period lookup",
-      icon: <ClipboardCheck className="w-[18px] h-[18px]" />,
-      hex: "#14B8A6",
-      onOpen: () => setActiveTab("specific_illness_check"),
     },
   ];
 
@@ -312,23 +358,35 @@ function LookupIntroPageContent({
   // here (it's still fully reachable — the QA Performance card in Quick
   // Peek below links straight to it via "View QA Dashboard").
   const QUALITY_REFERENCES: QuickActionTile[] = [
+    // Playbook replaced the Payment Journey tile (7 Dec 2026, owner's
+    // request); Payment Journey is still in the sidebar.
     {
-      id: "advisory_zone",
-      featureId: "advisory_zone",
-      title: "Payment Journey",
-      tag: "Plan questions & illness lists",
-      icon: <Milestone className="w-4 h-4" />,
-      hex: "#F59E0B",
-      onOpen: () => setActiveTab("advisory_zone"),
+      id: "product_playbook",
+      featureId: "product_playbook",
+      title: "Playbook",
+      tag: "A mirror of the official Google Sheet, but better.",
+      icon: <BookOpen className="w-[18px] h-[18px]" />,
+      hex: "#8C7FD8",
+      onOpen: () => setActiveTab("product_playbook"),
     },
     {
       id: "announcement_archive",
       featureId: "announcement_archive",
       title: "Announcements",
       tag: "Browse every posted update",
-      icon: <Newspaper className="w-4 h-4" />,
-      hex: "#FB7185",
+      icon: <Newspaper className="w-[18px] h-[18px]" />,
+      hex: "#C27BA0",
       onOpen: () => setActiveTab("announcement_archive"),
+    },
+    // Moved here from the Workspace Tools row (Porting Assist took its place there).
+    {
+      id: "specific_illness_check",
+      featureId: "specific_illness_check",
+      title: "Specific Illness Assist",
+      tag: "2-year waiting period lookup",
+      icon: <ClipboardCheck className="w-[18px] h-[18px]" />,
+      hex: "#5B8FCB",
+      onOpen: () => setActiveTab("specific_illness_check"),
     },
     // My Activity removed from this Home dashboard tile set by explicit
     // request (2026-09) — it's still fully reachable from the sidebar's
@@ -347,8 +405,8 @@ function LookupIntroPageContent({
     featureId: "other_resources",
     title: "Other Resources",
     tag: "Access guides & useful links",
-    icon: <FolderOpen className="w-4 h-4" />,
-    hex: "#22C55E",
+    icon: <FolderOpen className="w-[18px] h-[18px]" />,
+    hex: "#A0A45E",
     onOpen: onOpenExternalResources,
   };
 
@@ -358,7 +416,12 @@ function LookupIntroPageContent({
   // be shown unconditionally as "the default tab", which leaked it to
   // members of a Group Access group that doesn't tick it — the sidebar hid
   // it but this tile still opened it.)
-  const visibleAdvisory = ADVISORY_WORKSPACE.filter((mod) => hasAccess(mod.featureId, "Viewer"));
+  // Porting Assist stays on the Home row as a masked "Coming Soon" tile for
+  // anyone it is not yet visible to (owner hides it with the feature
+  // visibility tool until launch, 7 Dec 2026); everyone else sees the real tile.
+  const visibleAdvisory = ADVISORY_WORKSPACE.flatMap((mod) =>
+    hasAccess(mod.featureId, "Viewer") ? [mod] : mod.featureId === "porting_assist" ? [{ ...mod, comingSoon: true }] : [],
+  );
   const visibleQuality = [...QUALITY_REFERENCES.filter((mod) => hasAccess(mod.featureId, "Viewer")), OTHER_RESOURCES_TILE];
 
   /** Shared tile renderer for the Workspace Tools grid (icon box size,
@@ -374,6 +437,21 @@ function LookupIntroPageContent({
    * navigating immediately; that accordion step is gone). */
   const renderTile = (mod: QuickActionTile, compact: boolean) => {
     const comingSoon = !!mod.comingSoon;
+    const dark = theme === "dark";
+    // Same colour for the icon and the border so each tile reads as one
+    // colour family (owner, 7 Dec 2026). Both rows use the same treatment;
+    // the resource tiles just use muted colours.
+    const accent = lightSafe(mod.hex, theme);
+    const sideAlpha = dark ? "4D" : "59";
+    const sideHoverAlpha = dark ? "80" : "8C";
+    const leftAlpha = dark ? "B3" : "D9";
+    const tileStyle = comingSoon
+      ? undefined
+      : ({
+          "--tile-b": `${accent}${sideAlpha}`,
+          "--tile-bh": `${accent}${sideHoverAlpha}`,
+          borderLeftColor: `${accent}${leftAlpha}`,
+        } as CSSProperties);
     return (
       <button
         key={mod.id}
@@ -385,90 +463,51 @@ function LookupIntroPageContent({
           mod.onOpen();
         }}
         title={comingSoon ? "A new tool is coming soon" : mod.title}
-        // Icon-left / text-right row instead of a stacked (icon-on-top)
-        // layout — on a wide monitor a 3-across grid gives each tile far
-        // more width than a small stacked block needs, which read as a
-        // mostly-empty card. A horizontal row naturally uses the tile's
-        // full assigned width at every breakpoint instead of only its
-        // top-left corner. `items-start` (was `items-center`) — now that
-        // the tagline below can wrap to two lines instead of always
-        // truncating to one, top-aligning the icon with the title's own
-        // line reads better than centering it against a now-variable-height
-        // text block.
-        className={`group relative flex items-start gap-3 text-left rounded-xl border transition-all duration-200 min-w-0 ${
-          comingSoon ? "cursor-not-allowed opacity-55" : "cursor-pointer hover:-translate-y-0.5"
-        } ${
-          // The single Workspace Tools grid (Advisory Workspace + the
-          // former References tier, merged into one section — see the
-          // grid above this render function) renders every tile compact,
-          // keeping the merged section's authored height close to what it
-          // was pre-merge — a shorter Workspace Tools section means the
-          // supporting cards below start higher on the page. Back to
-          // `p-[clamp(8px,1.1vh,12px)]` (was briefly bumped up when the
-          // tagline below first stopped truncating) — these tiles are now
-          // wider (see the two-main-sections grid's column ratio below),
-          // which is what actually gives a wrapped tagline's second line
-          // room to breathe; the extra padding was compensating for the
-          // OLD, narrower tile width and just cost vertical space the
-          // supporting cards below needed back once QA Performance's real
-          // (loaded, taller-than-its-skeleton) content is on screen. The
-          // non-compact size below is kept for any future caller that
-          // needs the heavier look this originally shipped with (e.g. a
-          // single-row, few-tiles case) — not used by the current render
-          // path.
-          compact ? "p-[clamp(8px,calc(1.1vh/var(--app-zoom,1)),12px)]" : "p-[clamp(14px,calc(1.8vh/var(--app-zoom,1)),20px)]"
+        style={tileStyle}
+        // Rounded like the QA Dashboard score cards: a thin matte border
+        // in the tile's accent colour with a 4px left edge that follows
+        // the corner curve. Icon + heading share one row and the tagline
+        // runs the tile's full width underneath (owner, 7 Dec 2026).
+        className={`group relative flex flex-col text-left rounded-2xl border border-l-4 transition-all duration-200 min-w-0 ${
+          compact ? "px-[clamp(10px,1.2vh,14px)] py-[clamp(8px,1.1vh,12px)]" : "p-[clamp(14px,1.8vh,20px)]"
         } ${
           comingSoon
-            ? theme === "dark"
-              ? "bg-white/[0.02] border-white/[0.06]"
-              : "bg-stone-100/60 border-stone-200"
-            : theme === "dark"
-            ? "bg-white/[0.03] border-white/[0.08] hover:bg-white/[0.06] hover:border-white/[0.16]"
-            : "bg-white/60 border-stone-300 hover:bg-white hover:border-stone-400 hover:shadow-sm"
+            ? `cursor-not-allowed opacity-55 ${dark ? "bg-white/[0.02] border-white/[0.06]" : "bg-stone-100/60 border-stone-200"}`
+            : `cursor-pointer hover:-translate-y-0.5 border-[color:var(--tile-b)] hover:border-[color:var(--tile-bh)] ${
+                dark ? "bg-white/[0.03] hover:bg-white/[0.06]" : "bg-white/60 hover:bg-white hover:shadow-sm"
+              }`
         }`}
       >
-        {/* comingSoon fully masks the tile's identity — it's meant to be a
-            surprise, not a preview, so the icon, title, and tag never
-            render the real ones below; a generic "gift" icon + "Coming
-            Soon" copy replace them entirely instead of layering a badge
-            over the real content. */}
-        <div
-          className={`rounded-lg border flex items-center justify-center shrink-0 transition-transform duration-200 ${comingSoon ? "" : "group-hover:scale-105"} ${
-            compact ? "w-8 h-8" : "w-10 h-10"
-          }`}
-          style={
-            comingSoon
-              ? undefined
-              : {
-                  backgroundColor: `${lightSafe(mod.hex, theme)}1A`,
-                  borderColor: `${lightSafe(mod.hex, theme)}4D`,
-                  color: lightSafe(mod.hex, theme),
-                }
-          }
-        >
-          {comingSoon ? (
-            <Gift className={compact ? "w-4 h-4" : "w-[18px] h-[18px]"} />
-          ) : (
-            mod.icon
-          )}
-        </div>
-        <div className="min-w-0 flex-1">
+        <div className="flex items-center gap-2.5 min-w-0 min-h-8">
+          <div
+            className={`rounded-lg border flex items-center justify-center shrink-0 transition-transform duration-200 ${comingSoon ? "" : "group-hover:scale-105"} ${
+              compact ? "w-8 h-8" : "w-10 h-10"
+            }`}
+            style={
+              comingSoon
+                ? undefined
+                : { backgroundColor: `${accent}1A`, borderColor: `${accent}4D`, color: accent }
+            }
+          >
+            {comingSoon ? <Gift className={compact ? "w-4 h-4" : "w-[18px] h-[18px]"} /> : mod.icon}
+          </div>
           <h3
-            className={`font-black uppercase tracking-wide truncate ${compact ? "text-[12px]" : "text-[13px]"} ${
-              theme === "dark" ? "text-white" : "text-stone-900"
+            className={`min-w-0 font-black uppercase tracking-wide leading-tight ${compact ? "text-[12px]" : "text-[13px]"} ${
+              dark ? "text-white" : "text-stone-900"
             }`}
           >
             {comingSoon ? "Coming Soon" : mod.title}
           </h3>
-          {/* No more `truncate` — some taglines were getting clipped with
-              an ellipsis at this tile's width even though the full text is
-              short enough to just wrap onto a second line (see this tile's
-              own bumped padding above, which gives that second line
-              room). */}
-          <p className={`font-semibold leading-snug mt-0.5 ${compact ? "text-[11px]" : "text-[12px]"} ${theme === "dark" ? "text-white/50" : "text-stone-500"}`}>
-            {comingSoon ? "A new tool is on the way" : mod.tag}
-          </p>
         </div>
+        {/* Full tile width; room for two lines on every tile so the top
+            and bottom rows come out the same height. */}
+        <p
+          className={`font-semibold leading-snug mt-1.5 min-h-[2.75em] ${compact ? "text-[11px]" : "text-[12px]"} ${
+            dark ? "text-white/55" : "text-stone-500"
+          }`}
+        >
+          {comingSoon ? "A new tool is on the way" : mod.tag}
+        </p>
       </button>
     );
   };
@@ -491,7 +530,9 @@ function LookupIntroPageContent({
         // explicit request, so the page's content never reads as pinned
         // edge-to-edge against the footer bar below it, regardless of how
         // tall the viewport is.
-        className={`w-full max-w-[1900px] mx-auto font-sans flex flex-col flex-1 min-h-0 gap-[clamp(10px,calc(1.8vh/var(--app-zoom,1)),24px)] pb-6 ${
+        ref={homeRef}
+        style={sideInset ? { paddingLeft: sideInset, paddingRight: sideInset } : undefined}
+        className={`w-full font-sans flex flex-col lg:justify-center-safe flex-1 min-h-0 gap-[clamp(10px,calc(3.5vh-16px),24px)] pb-[clamp(4px,calc(3vh-16px),24px)] ${
           theme === "dark" ? "text-[#FFFFFF]" : "text-stone-900"
         }`}
       >
@@ -501,8 +542,8 @@ function LookupIntroPageContent({
           <div className="flex items-baseline gap-2.5 min-w-0">
             <div className="w-6 h-0.5 flex-shrink-0 self-center" style={{ backgroundColor: "var(--accent)" }} />
             <h1
-              className={`font-black tracking-tight truncate ${theme === "dark" ? "text-white" : "text-stone-900"}`}
-              style={{ fontSize: "clamp(20px, calc(2.4vw/var(--app-zoom,1)), 26px)" }}
+              className={`font-black tracking-tight leading-[1.1] truncate ${theme === "dark" ? "text-white" : "text-stone-900"}`}
+              style={{ fontSize: "clamp(20px, 2.4vw, 26px)" }}
             >
               {getGreeting()}{firstName ? `, ${firstName}` : ""}.
             </h1>
@@ -535,9 +576,14 @@ function LookupIntroPageContent({
             below) — so the two columns' bottoms land on exactly the same
             line, it's just that "the left column's height" now means its
             true natural content height, not an inflated stretched one. */}
-        <div className="grid grid-cols-1 lg:grid-cols-[minmax(0,2.3fr)_minmax(0,1fr)] lg:items-start gap-[clamp(10px,calc(1.8vh/var(--app-zoom,1)),24px)] flex-1 min-h-0">
-          {/* LEFT — 2/3: Workspace Tools, QA Performance, Did you know. */}
-          <div ref={leftColRef} className="min-w-0 flex flex-col gap-[clamp(10px,calc(1.8vh/var(--app-zoom,1)),24px)] min-h-0">
+        {/* Desktop (lg+): one 3-column grid.
+              Row 1: Workspace Tools (cols 1–2) | Updates (col 3, rows 1–2).
+              Row 2: Did You Know (col 1, rows 2–3) | QA Performance + Announcements (col 2).
+              Row 3: resource tiles (cols 2–3), running under Updates.
+            Did You Know and Updates take no height of their own (h-0 +
+            min-h-full), so they always end exactly where their neighbours end.
+            Below lg everything stacks in source order. */}
+        <div className="grid grid-cols-1 lg:grid-cols-[minmax(320px,0.8fr)_minmax(0,1.5fr)_minmax(0,1fr)] lg:content-start lg:items-start gap-[clamp(10px,calc(3.5vh-16px),24px)] flex-1 lg:flex-none min-h-0">
             {/* WORKSPACE TOOLS — row 1 only: the primary Advisory Workspace
                 tools (Declaration Assist, Product Assist, Cover Projection
                 Assist, Specific Illness Assist) — the
@@ -549,9 +595,9 @@ function LookupIntroPageContent({
                 column on a phone-width viewport, 2 on a narrow tablet, 4
                 side by side from lg up. */}
             {visibleAdvisory.length > 0 && (
-              <div className="shrink-0">
+              <div ref={leftColRef} className="shrink-0 min-w-0 lg:col-start-1 lg:col-span-2 lg:row-start-1">
                 <SectionLabel icon={<Briefcase className="w-4 h-4" />} text="Workspace Tools" hex={lightSafe("#0EA5E9", theme)} size="lg" />
-                <div className="grid grid-cols-1 xs:grid-cols-2 lg:grid-cols-4 gap-[clamp(8px,calc(1.2vh/var(--app-zoom,1)),12px)]">
+                <div className="grid grid-cols-1 xs:grid-cols-2 lg:grid-cols-none lg:grid-flow-col lg:auto-cols-fr gap-[clamp(8px,1.2vh,12px)]">
                   {visibleAdvisory.map((mod) => renderTile(mod, true))}
                 </div>
               </div>
@@ -572,7 +618,6 @@ function LookupIntroPageContent({
                 technique `announcementHeightPx` already uses for the
                 Updates card). Below `lg` the measurement resets to null and
                 everything renders at natural height, stacked. */}
-            <div className="grid grid-cols-1 lg:grid-cols-[320px_minmax(0,1fr)] gap-[clamp(10px,calc(1.8vh/var(--app-zoom,1)),24px)]">
               {/* LEFT — Did You Know. Fixed to `qaColHeightPx` (see above) —
                   a genuine, definite pixel height, so its own `h-full` +
                   internal `flex-1 min-h-0 overflow-y-auto` body (see
@@ -583,7 +628,11 @@ function LookupIntroPageContent({
                   fixes). The card's overall height still fills the space
                   next to QA Performance + Announcement Counter + the tiles
                   below them, right down to their shared bottom line. */}
-              <div className="min-w-0" style={isDesktop && qaColHeightPx ? { height: qaColHeightPx } : undefined}>
+              {/* Height comes from CSS, not a JS measurement (6 Dec 2026): h-0 +
+                  min-h-full makes this cell add nothing to the row's height
+                  but fill whatever the QA column next to it sets, so it can
+                  never keep a stale size after a screen/zoom change. */}
+              <div className="min-w-0 lg:col-start-1 lg:row-start-2 lg:row-span-2 lg:h-0 lg:min-h-full lg:flex lg:flex-col lg:[&>*]:flex-1 lg:[&>*]:min-h-0">
                 <DidYouKnowCard theme={theme} />
               </div>
               {/* RIGHT — QA Performance, Announcement Counter, then the 4
@@ -591,7 +640,7 @@ function LookupIntroPageContent({
                   Did You Know's height above is measured from. All three
                   stay `shrink-0` at their own natural height — including
                   the tile grid now (previously force-fit to a fixed
-                  `clamp(160px,calc(20vh/var(--app-zoom,1)),220px)`, a leftover from when Did You
+                  `clamp(160px,20vh,220px)`, a leftover from when Did You
                   Know itself used to be capped at that height; the tiles'
                   actual content is much shorter, so that fixed height just
                   stretched each tile row and read as mostly-empty cards —
@@ -600,7 +649,9 @@ function LookupIntroPageContent({
                   automatically equal QA Performance's own width, since both
                   share this same column — no separate width matching
                   needed. */}
-              <div ref={qaColRef} className="min-w-0 flex flex-col gap-[clamp(10px,calc(1.8vh/var(--app-zoom,1)),24px)]">
+              {/* Cards keep their natural height (owner, 7 Dec 2026: stretched cards
+                  looked awkward). Wide screens give the spare width to Did You Know. */}
+              <div ref={qaColRef} className="min-w-0 flex flex-col gap-[clamp(10px,calc(3.5vh-16px),24px)] lg:col-start-2 lg:row-start-2">
                 <div className="shrink-0">
                   <QaPerformancePeek
                     theme={theme}
@@ -613,12 +664,11 @@ function LookupIntroPageContent({
                 </div>
                 {/* An odd last tile spans both columns so the 2-column
                     grid never leaves an empty cell. */}
-                <div className="shrink-0 grid grid-cols-2 gap-[clamp(6px,calc(1vh/var(--app-zoom,1)),10px)] [&>*:last-child:nth-child(odd)]:col-span-2">
-                  {visibleQuality.map((mod) => renderTile(mod, true))}
-                </div>
               </div>
-            </div>
-          </div>
+              {/* Resource tiles: one row under QA Performance and Updates. */}
+              <div className="shrink-0 min-w-0 grid grid-cols-2 gap-[clamp(6px,1vh,10px)] [&>*:last-child:nth-child(odd)]:col-span-2 lg:col-start-2 lg:col-span-2 lg:row-start-3 lg:grid-cols-none lg:grid-flow-col lg:auto-cols-fr lg:[&>*:last-child:nth-child(odd)]:col-span-1">
+                {visibleQuality.map((mod) => renderTile(mod, true))}
+              </div>
 
           {/* RIGHT — 1/3: "Updates - Live feed" label (same level/row as
               "Workspace Tools" on the left — both are the first thing in
@@ -630,10 +680,9 @@ function LookupIntroPageContent({
               min-h-0`, so the card automatically absorbs "measured total
               minus the label and gap" with no separate calculation, and
               still lands its bottom edge exactly on the left column's. */}
-          <div
-            className="min-w-0 min-h-0 flex flex-col gap-[clamp(6px,calc(1vh/var(--app-zoom,1)),12px)]"
-            style={isDesktop && announcementHeightPx ? { height: announcementHeightPx } : undefined}
-          >
+          {/* Same CSS-only height as Did You Know: ends exactly where the left
+              column ends, with no JS measurement to go stale. */}
+          <div className="min-w-0 min-h-0 flex flex-col gap-[clamp(6px,1vh,12px)] lg:col-start-3 lg:row-start-1 lg:row-span-2 lg:h-0 lg:min-h-full">
             <div className="flex items-center justify-between gap-2 shrink-0">
               <div className="flex items-center gap-2 select-none min-w-0">
                 {/* Aqua blue (#0EA5E9), same hex SectionLabel uses for

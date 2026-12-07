@@ -24,7 +24,7 @@ import { MatchOutput, PlanConfig } from "../types.js";
 import { ReportingItem } from "../types/lookup";
 import { getPlanInsurerColor, hexToRgba, getContrastTextForPlanColor } from "../utils/planInsurerColors";
 import { getPlanDisplayLabel } from "../utils/planDisplayLabel";
-import { buildGroupedSuggestions } from "../constants/pedSynonymGroups";
+import { buildGroupedSuggestions, withTypedEntry } from "../constants/pedSynonymGroups";
 import { CustomSelect } from "../components/CustomSelect";
 
 interface LookupPageProps {
@@ -196,18 +196,16 @@ export function LookupPage({
                 and z-10, so the PED suggestion dropdown can float above the
                 guide cards below. */}
             <div
-              className={`min-w-0 min-h-0 relative z-10 rounded-2xl border p-5 short:p-4 flex items-center gap-5 ${
+              className={`min-w-0 min-h-0 relative z-10 rounded-2xl border p-5 flex items-center gap-5 ${
                 theme === "dark"
                   ? "bg-white/[0.02] border-white/[0.08]"
                   : "bg-surface-solid border-stone-300"
               }`}
             >
               <div className="flex-1 min-w-0 flex flex-col gap-2">
-              {/* Plan, then Search & Map, stacked. On short screens (under
-                  800px tall, e.g. a laptop with browser chrome) the two sit
-                  side by side instead, so the page still fits without
-                  scrolling — text sizes are never reduced. */}
-              <div className="shrink-0 flex flex-col gap-3 short:xl:grid short:xl:grid-cols-[2fr_3fr] short:xl:gap-4">
+              {/* Plan, then Search & Map, stacked (the owner's arrangement).
+                  Always stacked: the window height never changes this layout. */}
+              <div className="shrink-0 flex flex-col gap-3">
                 {/* BOX A: Health Insurance Plan */}
                 <div className="px-1 flex flex-col gap-2">
                   <label
@@ -291,12 +289,15 @@ export function LookupPage({
                               // joined label.
                               const itemsToDisplay =
                                 query.length > 0
-                                  ? buildGroupedSuggestions(
-                                      dynamicSuggestions,
+                                  ? withTypedEntry(
+                                      buildGroupedSuggestions(
+                                        dynamicSuggestions,
+                                        query,
+                                        lookupPeds,
+                                      ).slice(0, 6),
                                       query,
                                       lookupPeds,
                                     )
-                                      .slice(0, 6)
                                   : [];
 
                               if (e.key === "ArrowDown") {
@@ -424,12 +425,17 @@ export function LookupPage({
                         // synonym cluster shows as one joined row ("A Or B Or
                         // C"); isAdded/insertValue still track the specific
                         // real term so clicking behaves exactly as before.
-                        const itemsToDisplay = buildGroupedSuggestions(
-                          dynamicSuggestions,
+                        // The typed text itself is the last row, so a
+                        // condition outside the list is visibly addable.
+                        const itemsToDisplay = withTypedEntry(
+                          buildGroupedSuggestions(
+                            dynamicSuggestions,
+                            query,
+                            lookupPeds,
+                          ).slice(0, 6),
                           query,
                           lookupPeds,
-                        )
-                          .slice(0, 6);
+                        );
 
                         return (
                           <div
