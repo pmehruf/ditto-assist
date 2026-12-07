@@ -28,6 +28,12 @@ describe("WhatsApp porting explanation", () => {
     expect(t).toContain("*2. Specific illness waiting period – 2 years*");
     expect(t).toContain("*3. Pre-existing diseases*\nNo pre-existing diseases have been reported.");
     expect(t.trim().endsWith(UNDERWRITING_DISCLAIMER)).toBe(true);
+    // One blank line between paragraphs and between sections, none inside a section.
+    expect(t).toContain("₹15 lakh.\n\nUnder the recommended");
+    expect(t).toContain("will apply.\n\n*1. Initial waiting period");
+    expect(t).toContain("\n\n*2. Specific illness waiting period");
+    expect(t).toContain("\n\n" + UNDERWRITING_DISCLAIMER);
+    expect(t).not.toContain("\n\n\n");
     expect(t).not.toContain("**");
   });
 
