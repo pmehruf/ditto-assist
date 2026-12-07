@@ -553,7 +553,7 @@ function LookupIntroPageContent({
             Did You Know and Updates take no height of their own (h-0 +
             min-h-full), so they always end exactly where their neighbours end.
             Below lg everything stacks in source order. */}
-        <div className="grid grid-cols-1 lg:grid-cols-[320px_minmax(0,1.5fr)_minmax(0,1fr)] lg:grid-rows-[auto_minmax(min-content,1fr)_auto] gap-[clamp(10px,calc(3.5vh-16px),24px)] flex-1 min-h-0">
+        <div className="grid grid-cols-1 lg:grid-cols-[minmax(320px,0.8fr)_minmax(0,1.5fr)_minmax(0,1fr)] lg:content-start lg:items-start gap-[clamp(10px,calc(3.5vh-16px),24px)] flex-1 min-h-0">
             {/* WORKSPACE TOOLS — row 1 only: the primary Advisory Workspace
                 tools (Declaration Assist, Product Assist, Cover Projection
                 Assist, Specific Illness Assist) — the
@@ -619,18 +619,17 @@ function LookupIntroPageContent({
                   automatically equal QA Performance's own width, since both
                   share this same column — no separate width matching
                   needed. */}
-              {/* Spare window height (tall monitors) is shared by QA Performance and
-                  Announcements, whose contents spread top-to-bottom, so Home fills the
-                  screen with no empty band at the bottom (owner, 7 Dec 2026). */}
+              {/* Cards keep their natural height (owner, 7 Dec 2026: stretched cards
+                  looked awkward). Wide screens give the spare width to Did You Know. */}
               <div ref={qaColRef} className="min-w-0 flex flex-col gap-[clamp(10px,calc(3.5vh-16px),24px)] lg:col-start-2 lg:row-start-2">
-                <div className="shrink-0 lg:flex-[3_1_auto] lg:flex lg:flex-col lg:[&>*]:flex-1">
+                <div className="shrink-0">
                   <QaPerformancePeek
                     theme={theme}
                     userEmail={currentUser?.email || ""}
                     onOpenQaDashboard={() => setActiveTab("qa_dashboard")}
                   />
                 </div>
-                <div className="shrink-0 lg:flex-[1_1_auto] lg:flex lg:flex-col lg:[&>*]:flex-1">
+                <div className="shrink-0">
                   <AnnouncementCounterCard theme={theme} allAnnouncements={allAnnouncements} onOpenStat={(title, list) => setOpenStat({ title, list })} />
                 </div>
                 {/* An odd last tile spans both columns so the 2-column

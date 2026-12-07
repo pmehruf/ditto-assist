@@ -141,7 +141,7 @@ export function AnnouncementCounterCard({ theme, allAnnouncements, onOpenStat }:
           questions, reading as if the chips were just a breakdown of the
           Last 30d figure (they aren't — a 30-day total can't be reconciled
           against a 7-day one at a glance). */}
-      <span className={`text-[9px] font-bold uppercase tracking-wider shrink-0 -mb-1 lg:mt-auto ${theme === "dark" ? "text-stone-500" : "text-stone-400"}`}>
+      <span className={`text-[9px] font-bold uppercase tracking-wider shrink-0 -mb-1 ${theme === "dark" ? "text-stone-500" : "text-stone-400"}`}>
         This Week
       </span>
 
