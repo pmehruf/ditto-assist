@@ -145,6 +145,8 @@ const PRIORITY_TONE = {
   p1: { dark: "#8CC2BA", light: "#2F6F67" },
   p2: { dark: "#93B4D4", light: "#41698E" },
   other: { dark: "#D8B57A", light: "#8A5A12" },
+  /** Others Section banner (owner, 7 Dec 2026): soft red. */
+  othersBanner: { dark: "#E89A9A", light: "#A8423F" },
 } satisfies Record<string, Tone>;
 
 /** `#rrggbb` → rgba() at the given alpha. */
@@ -175,6 +177,9 @@ export function DeclarationGuideSection({ theme }: DeclarationGuideSectionProps)
   const divider = theme === "dark" ? "border-white/[0.08]" : "border-stone-200";
   const inset = theme === "dark" ? "bg-white/[0.04] border-white/[0.06]" : "bg-[#F4F7FA] border-stone-200";
   const other = PRIORITY_TONE.other[theme];
+  const red = PRIORITY_TONE.othersBanner[theme];
+  // Exception point: a clear green so it reads as "still required", not as a warning.
+  const keep = theme === "dark" ? "#6EE7B7" : "#047857";
 
   return (
     <div className="w-full mt-2 flex-1 min-h-0 flex flex-col gap-3">
@@ -283,27 +288,32 @@ export function DeclarationGuideSection({ theme }: DeclarationGuideSectionProps)
         })}
       </div>
 
-      {/* COMMON REMINDER — Other section (applies to all four categories). */}
+      {/* COMMON REMINDER — Others Section (applies to all four categories).
+          Owner, 7 Dec 2026: soft red, label "Others Section" sized to the
+          card, three points, the exception highlighted. */}
       <section
         aria-label="Others section reminder"
-        className="rounded-xl border-2 px-4 py-2.5 flex flex-col md:flex-row md:items-center gap-x-4 gap-y-1.5"
-        style={{ borderColor: withAlpha(other, theme === "dark" ? 0.55 : 0.6), backgroundColor: withAlpha(other, theme === "dark" ? 0.07 : 0.06) }}
+        className="rounded-xl border-2 px-4 py-3 flex flex-col md:flex-row md:items-stretch gap-x-5 gap-y-2"
+        style={{ borderColor: withAlpha(red, theme === "dark" ? 0.55 : 0.5), backgroundColor: withAlpha(red, theme === "dark" ? 0.08 : 0.06) }}
       >
-        <div className="flex items-center gap-2 shrink-0 md:pr-4 md:border-r" style={{ borderColor: withAlpha(other, 0.4) }}>
-          <AlertTriangle className="w-4 h-4 shrink-0" style={{ color: other }} />
-          <p className="text-xs font-black" style={{ color: other }}>Others section — use only when required</p>
-        </div>
-        <div className="min-w-0 space-y-1">
-          <p className="text-xs leading-snug" style={t.body}>
-            Use the “Others” section only when the main PED question or the umbrella question (surgery / hospitalisation / medication / investigative tests) doesn’t apply to the PED or can’t cover all the relevant details listed under “What to declare”.
+        <div className="flex items-center gap-2.5 shrink-0 md:pr-5 md:border-r" style={{ borderColor: withAlpha(red, 0.4) }}>
+          <AlertTriangle className="w-6 h-6 shrink-0" style={{ color: red }} />
+          <p className="text-[19px] leading-tight font-black whitespace-nowrap" style={{ color: red }}>
+            Others Section
           </p>
+        </div>
+        <ul className="min-w-0 flex-1 space-y-1.5 text-xs leading-snug list-disc pl-4" style={t.body}>
+          <li>
+            <b style={{ color: red }}>Use only when required:</b> only when the main PED question or the umbrella question (surgery / hospitalisation / medication / investigative tests) doesn’t apply to the PED or can’t cover all the relevant details listed under “What to declare”.
+          </li>
           {/* Owner's approved wording, 7 Dec 2026. */}
-          <p className="text-xs leading-snug" style={t.body}>
-            <b style={{ color: other }}>Avoid generic notes:</b> Don't write phrases like "Medical details available" or "Medical reports available" in the Others section. QA will mark these.
-            <br />
+          <li>
+            <b style={{ color: red }}>Avoid generic notes:</b> Don't write phrases like "Medical details available" or "Medical reports available" in the Others section. QA will mark these.
+          </li>
+          <li className="w-fit max-w-full rounded-md px-2 py-1 font-semibold marker:text-current" style={{ color: keep, backgroundColor: withAlpha(keep, theme === "dark" ? 0.13 : 0.1), border: `1px solid ${withAlpha(keep, 0.35)}` }}>
             <b>Exception:</b> "Medication ongoing for [PED name]" is still required.
-          </p>
-        </div>
+          </li>
+        </ul>
       </section>
     </div>
   );
