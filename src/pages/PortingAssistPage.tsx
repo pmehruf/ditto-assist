@@ -2051,8 +2051,8 @@ function PortingImage({
       <div className="overflow-x-auto">
         {/* Thin frame that continues the header colour down the sides and fades to dark teal at the bottom. */}
         {/* Square outer edge (no corners for any app to fill with white). The header runs to the edges; the white content sits inside a thin frame that fades from the header navy to dark teal, with rounded inner corners. */}
-        <div ref={ref} style={{ width: IMAGE_WIDTH, background: `linear-gradient(180deg, ${IMG.headerBg} 0%, ${IMG.headerBg} 25%, #0e4a55 75%, #0f5f5a 100%)`, fontFamily: "Manrope, sans-serif" }}>
-            <div style={{ backgroundColor: IMG.headerBg, borderBottom: `3px solid ${IMG.headerRule}`, padding: "20px 28px 18px", display: "flex", justifyContent: "space-between", alignItems: "flex-start", gap: 16 }}>
+        <div ref={ref} style={{ display: "flow-root", width: IMAGE_WIDTH, background: `linear-gradient(180deg, ${IMG.headerBg} 0%, ${IMG.headerBg} 25%, #0e4a55 75%, #0f5f5a 100%)`, fontFamily: "Manrope, sans-serif" }}>
+            <div style={{ backgroundColor: IMG.headerBg, padding: "20px 28px 16px", display: "flex", justifyContent: "space-between", alignItems: "flex-start", gap: 16 }}>
               <div>
                 <div style={{ fontSize: 13, fontWeight: 800, letterSpacing: 1.2, color: "rgba(255,255,255,0.85)" }}>PORTING SUMMARY</div>
                 <div style={{ fontSize: portingTitleSize, fontWeight: 800, color: "#ffffff", marginTop: 4, lineHeight: 1.22 }}>
@@ -2064,7 +2064,8 @@ function PortingImage({
               </div>
               <img src={DITTO_LOGO_DATA_URI} alt="ditto" style={{ height: 30, marginTop: 2 }} />
             </div>
-          <div style={{ background: "#ffffff", borderRadius: 14, overflow: "hidden", margin: 4 }}>
+          {/* Teal line runs round the white card, so it follows the rounded corners on all four sides. */}
+          <div style={{ background: "#ffffff", border: `2.5px solid ${IMG.headerRule}`, borderRadius: 14, overflow: "hidden", margin: 4 }}>
           {many ? (
             <>
               {memberSection(outcomes[0], { cover: true, waiting: false, header: false, years: outcomes.every((o) => o.result.completedYears === outcomes[0].result.completedYears) })}
