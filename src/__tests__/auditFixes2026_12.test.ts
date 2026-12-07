@@ -102,3 +102,10 @@ describe("phone layout", () => {
     expect(app).toMatch(/\.\.\.\(isMobileWindow \? \{ paddingTop: "56px" \} : \{\}\)/);
   });
 });
+
+describe("database connection pool", () => {
+  it("closes idle connections before the host drops them", () => {
+    const client = fs.readFileSync(path.join(root, "src/server/db/client.ts"), "utf8");
+    expect(client).toContain("postgres(connectionString, { max: 10, idle_timeout: 20 })");
+  });
+});
