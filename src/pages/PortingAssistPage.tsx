@@ -2064,8 +2064,8 @@ function PortingImage({
               </div>
               <img src={DITTO_LOGO_DATA_URI} alt="ditto" style={{ height: 30, marginTop: 2 }} />
             </div>
-          {/* Teal line runs round the white card, so it follows the rounded corners on all four sides. */}
-          <div style={{ background: "#ffffff", border: `2.5px solid ${IMG.headerRule}`, borderRadius: 14, overflow: "hidden", margin: 4 }}>
+          {/* Teal line on the white card's top edge only (it bends with the rounded top corners); the outer frame shows on the sides and bottom. */}
+          <div style={{ background: "#ffffff", borderTop: `3px solid ${IMG.headerRule}`, borderRadius: 14, overflow: "hidden", margin: 4 }}>
           {many ? (
             <>
               {memberSection(outcomes[0], { cover: true, waiting: false, header: false, years: outcomes.every((o) => o.result.completedYears === outcomes[0].result.completedYears) })}
