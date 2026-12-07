@@ -8,10 +8,10 @@
  * monitor model), so the same window size looks the same on any screen.
  *
  * Owner decision 6 Dec 2026: laptop and monitor must show the same layout,
- * like production did. Up to 1536px wide the app renders at 100%. Wider
- * windows enlarge the whole page in proportion (window / 1536), capped at
- * 135%, so a 2560px window on a 27" monitor lays out like a ~1900px one,
- * just bigger. Nothing ever shrinks below 100%.
+ * like production did. Owner update 7 Dec 2026 (things looked too big on a
+ * ~2080px window): up to 1920px wide the app renders at 100%. Wider windows
+ * enlarge the whole page in proportion (window / 1920), capped at 125%
+ * (reached from 2400px). Nothing ever shrinks below 100%.
  *
  * CSS `zoom` is set on <html>. Media queries ignore that zoom, so the
  * breakpoint variants (xs..3xl in index.css) read <html data-vp>, which
@@ -20,8 +20,8 @@
  * by getAppZoom(); vh lengths divide by var(--app-zoom).
  */
 
-const BASE_WIDTH = 1536;
-const ZOOM_CAP = 1.35;
+const BASE_WIDTH = 1920;
+const ZOOM_CAP = 1.25;
 
 export function computeZoom(viewportWidth: number): number {
   if (!viewportWidth || viewportWidth <= BASE_WIDTH) return 1;
