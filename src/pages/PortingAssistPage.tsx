@@ -1028,49 +1028,12 @@ export function PortingAssistPage({ theme, pedSuggestions = [] }: PortingAssistP
                   {amountInput(newSi, setNewSi, "e.g., 20")}
                 </Field>
               </div>
-              <div className={`${insetCls} px-4 py-3`}>
-                <div className="flex items-center gap-2 mb-3">
-                  <Settings2 className={`w-[18px] h-[18px] ${dark ? "text-[#5ee6fb]" : "text-[#2f5a8f]"}`} />
-                  <span className={`text-[13.5px] font-semibold ${textMain}`}>Waiting periods (new plan)</span>
-                  {!wpIsDefault && <span className={`text-[11.5px] ${textMuted}`}>· customised</span>}
-                  <div className="ml-auto flex items-center gap-3">
-                    {wpOpen && !wpIsDefault && (
-                      <button
-                        type="button"
-                        className={linkBtnCls}
-                        onClick={() => {
-                          setInitialDays(String(DEFAULT_INITIAL_WAITING_DAYS));
-                          setSpecificYears(String(DEFAULT_SPECIFIC_ILLNESS_WAITING_YEARS));
-                          setPedYears(String(DEFAULT_PED_WAITING_YEARS));
-                        }}
-                      >
-                        Reset
-                      </button>
-                    )}
-                    <button type="button" className={linkBtnCls} aria-expanded={wpOpen} onClick={() => setWpOpen((o) => !o)}>
-                      {wpOpen ? (
-                        <>
-                          <Check className="w-3.5 h-3.5" /> Done
-                        </>
-                      ) : (
-                        <>
-                          <Pencil className="w-3.5 h-3.5" /> Edit
-                        </>
-                      )}
-                    </button>
-                  </div>
-                </div>
-                <div className={`grid grid-cols-1 sm:grid-cols-3 gap-3 sm:gap-0 sm:divide-x ${dark ? "sm:divide-white/[0.08]" : "sm:divide-[var(--border)]"}`}>
-                  {wpStat(<CalendarDays className="w-5 h-5" />, "Initial", initialDays, "days", wpEditInput(initialDays, setInitialDays, 3, "Initial waiting period, days"))}
-                  <div className="sm:pl-3">{wpStat(<Layers className="w-5 h-5" />, "Specific illness", specificYears, "years", wpEditInput(specificYears, setSpecificYears, 2, "Specific illness waiting period, years"))}</div>
-                  <div className="sm:pl-3">{wpStat(<HeartPulse className="w-5 h-5" />, "PED", pedYears, "years", wpEditInput(pedYears, setPedYears, 2, "PED waiting period, years"))}</div>
-                </div>
-              </div>
             </div>,
           )}
         </div>
 
-        {/* Row 2: cover calculation */}
+        {/* Row 2: cover calculation (most of the width) | new plan's waiting periods */}
+        <div className="grid grid-cols-1 lg:grid-cols-[minmax(0,3fr)_minmax(250px,1fr)] gap-4 items-stretch">
         {card(
           <Calculator className="w-5 h-5" />,
           "3. Cover Calculation",
@@ -1111,6 +1074,46 @@ export function PortingAssistPage({ theme, pedSuggestions = [] }: PortingAssistP
             </div>
           </div>,
         )}
+              <section className={`${cardCls} p-4 sm:p-5 min-w-0 flex flex-col`} aria-label="Waiting periods (new plan)">
+                <div className="flex items-center gap-2 mb-3">
+                  <Settings2 className={`w-[18px] h-[18px] ${dark ? "text-[#5ee6fb]" : "text-[#2f5a8f]"}`} />
+                  <span className={`text-[13.5px] font-semibold ${textMain}`}>Waiting periods (new plan)</span>
+                  {!wpIsDefault && <span className={`text-[11.5px] ${textMuted}`}>· customised</span>}
+                  <div className="ml-auto flex items-center gap-3">
+                    {wpOpen && !wpIsDefault && (
+                      <button
+                        type="button"
+                        className={linkBtnCls}
+                        onClick={() => {
+                          setInitialDays(String(DEFAULT_INITIAL_WAITING_DAYS));
+                          setSpecificYears(String(DEFAULT_SPECIFIC_ILLNESS_WAITING_YEARS));
+                          setPedYears(String(DEFAULT_PED_WAITING_YEARS));
+                        }}
+                      >
+                        Reset
+                      </button>
+                    )}
+                    <button type="button" className={linkBtnCls} aria-expanded={wpOpen} onClick={() => setWpOpen((o) => !o)}>
+                      {wpOpen ? (
+                        <>
+                          <Check className="w-3.5 h-3.5" /> Done
+                        </>
+                      ) : (
+                        <>
+                          <Pencil className="w-3.5 h-3.5" /> Edit
+                        </>
+                      )}
+                    </button>
+                  </div>
+                </div>
+                {/* One waiting period type per row. */}
+                <div className={`flex flex-col divide-y ${dark ? "divide-white/[0.08]" : "divide-[var(--border)]"}`}>
+                  <div className="py-2.5 first:pt-0">{wpStat(<CalendarDays className="w-5 h-5" />, "Initial", initialDays, "days", wpEditInput(initialDays, setInitialDays, 3, "Initial waiting period, days"))}</div>
+                  <div className="py-2.5">{wpStat(<Layers className="w-5 h-5" />, "Specific illness", specificYears, "years", wpEditInput(specificYears, setSpecificYears, 2, "Specific illness waiting period, years"))}</div>
+                  <div className="py-2.5 last:pb-0">{wpStat(<HeartPulse className="w-5 h-5" />, "PED", pedYears, "years", wpEditInput(pedYears, setPedYears, 2, "PED waiting period, years"))}</div>
+                </div>
+              </section>
+        </div>
 
         {/* Row 3: members table */}
         {card(
