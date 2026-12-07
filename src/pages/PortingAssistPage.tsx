@@ -106,6 +106,14 @@ const NEW_MEMBER = "__new_member";
 let idCounter = 0;
 const newId = () => `r${Date.now().toString(36)}${(idCounter++).toString(36)}`;
 const digitsOnly = (v: string) => v.replace(/[^\d]/g, "");
+const LAKH = 1_00_000;
+/** Cover amounts are typed in lakhs (e.g. "10" or "2.5"); keeps digits, one point and two decimals. */
+const lakhsText = (v: string) => {
+  const [whole, ...rest] = v.replace(/[^\d.]/g, "").split(".");
+  return rest.length ? `${whole}.${rest.join("").slice(0, 2)}` : whole;
+};
+/** Typed lakhs -> rupees (NaN when blank). */
+const lakhsToRupees = (v: string): number => (v.trim() === "" || v.trim() === "." ? NaN : Math.round(Number(v) * LAKH));
 const toNum = (v: string): number => (v.trim() === "" ? NaN : Number(v));
 const newPed = (declared = ""): PedRow => ({ id: newId(), name: "", declared, overrideOn: false, overrideYears: "", overrideReason: "" });
 const newMember = (): MemberForm => ({
@@ -399,10 +407,10 @@ export function PortingAssistPage({ theme, pedSuggestions = [] }: PortingAssistP
   // A member added at porting joins in the porting year itself: nothing served, every waiting period starts fresh.
   const joinYearOf = (m: MemberForm) =>
     m.coveredSince === "inception" ? 1 : m.coveredSince === "new" ? (py ? engineYearAtPorting(py) : NaN) : toNum(m.coveredSinceYear);
-  const latestBase = toNum(baseSi);
-  const bonusNum = bonus.trim() === "" ? 0 : toNum(bonus);
+  const latestBase = lakhsToRupees(baseSi);
+  const bonusNum = bonus.trim() === "" ? 0 : lakhsToRupees(bonus);
   const eligiblePreview = Number.isFinite(latestBase) ? latestBase + bonusNum : NaN;
-  const newSiNum = toNum(newSi);
+  const newSiNum = lakhsToRupees(newSi);
   const enhancedPreview = Number.isFinite(eligiblePreview) && Number.isFinite(newSiNum) ? Math.max(0, newSiNum - eligiblePreview) : NaN;
 
   const buildInput = (m: MemberForm): PortingInput => {
@@ -410,7 +418,7 @@ export function PortingAssistPage({ theme, pedSuggestions = [] }: PortingAssistP
     return {
       currentPolicyYear: py ? engineYearAtPorting(py) : NaN,
       joinedInPolicyYear: joinYear,
-      baseSumInsured: toNum(baseSi),
+      baseSumInsured: lakhsToRupees(baseSi),
       accruedBonus: bonusNum,
       newSumInsured: newSiNum,
       newPlanWaiting: { initialDays: toNum(initialDays), specificIllnessYears: toNum(specificYears), pedYears: toNum(pedYears) },
@@ -435,7 +443,7 @@ export function PortingAssistPage({ theme, pedSuggestions = [] }: PortingAssistP
 
   /** Engine wording names internal fields ("base sum insured"); point at the field the user actually sees. */
   const friendlyCoverError = (e: string) => {
-    if (e.startsWith("Every base sum insured")) return !(toNum(baseSi) > 0) ? "Enter the current sum insured (more than ₹0)." : "Every sum insured change needs an amount more than ₹0.";
+    if (e.startsWith("Every base sum insured")) return !(lakhsToRupees(baseSi) > 0) ? "Enter the current sum insured (more than ₹0)." : "Every sum insured change needs an amount more than ₹0.";
     if (e.startsWith("New plan sum insured") && !newSi.trim()) return "Enter the new sum insured.";
     return e;
   };
@@ -536,24 +544,24 @@ export function PortingAssistPage({ theme, pedSuggestions = [] }: PortingAssistP
   // Amount field: digits only, with the amount in words shown inside the
   // field on the right, so every amount field stays one line tall and the
   // row lines up whether or not a value has been typed.
+  /** Typed in lakhs; the full rupee amount (₹10,00,000) shows on the right. */
   const amountInput = (value: string, set: (v: string) => void, placeholder: string, label?: string) => {
-    const n = toNum(value);
-    const words = Number.isFinite(n) && n > 0 ? formatInr(n) : "";
+    const n = lakhsToRupees(value);
+    const full = Number.isFinite(n) && n > 0 ? `₹${n.toLocaleString("en-IN")}` : "";
     return (
       <div className="relative">
         <input
           className={`${inputCls} tabular-nums`}
-          style={words ? { paddingRight: `${Math.min(14, words.length) * 0.62 + 1.5}em` } : undefined}
-          inputMode="numeric"
+          style={full ? { paddingRight: `${Math.min(16, full.length) * 0.62 + 1.5}em` } : undefined}
+          inputMode="decimal"
           aria-label={label}
-          // Shown with Indian digit grouping (10,00,000); stored as plain digits.
-          value={Number.isFinite(n) ? n.toLocaleString("en-IN") : value}
-          onChange={(e) => set(digitsOnly(e.target.value))}
+          value={value}
+          onChange={(e) => set(lakhsText(e.target.value))}
           placeholder={placeholder}
         />
-        {words && (
-          <span className={`pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 text-[12px] font-semibold whitespace-nowrap ${dark ? "text-[#7fe9fa]" : "text-[#2f5a8f]"}`}>
-            {words}
+        {full && (
+          <span className={`pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 text-[12px] font-semibold whitespace-nowrap tabular-nums ${dark ? "text-[#7fe9fa]" : "text-[#2f5a8f]"}`}>
+            {full}
           </span>
         )}
       </div>
@@ -975,11 +983,11 @@ export function PortingAssistPage({ theme, pedSuggestions = [] }: PortingAssistP
                     {py && <span className={`text-[11.5px] font-semibold whitespace-nowrap ${textMuted}`}>auto</span>}
                   </div>
                 </Field>
-                <Field dark={dark} label="Base sum insured (₹)">
-                  {amountInput(baseSi, setBaseSi, "e.g., 10,00,000")}
+                <Field dark={dark} label="Base sum insured (in lakhs)">
+                  {amountInput(baseSi, setBaseSi, "e.g., 10")}
                 </Field>
-                <Field dark={dark} label="Accrued bonus (₹)">
-                  {amountInput(bonus, setBonus, "e.g., 5,00,000")}
+                <Field dark={dark} label="Accrued bonus (in lakhs)">
+                  {amountInput(bonus, setBonus, "e.g., 5")}
                 </Field>
               </div>
               {py && (
@@ -1016,8 +1024,8 @@ export function PortingAssistPage({ theme, pedSuggestions = [] }: PortingAssistP
                   {portingOther && <input className={`${inputCls} mt-1.5`} value={portingPlanCustom} onChange={(e) => setPortingPlanCustom(e.target.value)} placeholder="Type the plan name" />}
                   {portingPlanNames.length > 1 && <p className={`text-[11.5px] mt-1.5 ${textMuted}`}>One combined result for {portingPlanNames.length} plans (same waiting periods).</p>}
                 </Field>
-                <Field dark={dark} label="New sum insured (₹)">
-                  {amountInput(newSi, setNewSi, "e.g., 20,00,000")}
+                <Field dark={dark} label="New sum insured (in lakhs)">
+                  {amountInput(newSi, setNewSi, "e.g., 20")}
                 </Field>
               </div>
               <div className={`${insetCls} px-4 py-3`}>
