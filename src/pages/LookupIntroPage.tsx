@@ -502,7 +502,7 @@ function LookupIntroPageContent({
         // explicit request, so the page's content never reads as pinned
         // edge-to-edge against the footer bar below it, regardless of how
         // tall the viewport is.
-        className={`w-full font-sans flex flex-col flex-1 min-h-0 gap-[clamp(10px,1.8vh,24px)] pb-6 ${
+        className={`w-full font-sans flex flex-col flex-1 min-h-0 gap-[clamp(10px,calc(3.5vh-16px),24px)] pb-[clamp(4px,calc(3vh-16px),24px)] ${
           theme === "dark" ? "text-[#FFFFFF]" : "text-stone-900"
         }`}
       >
@@ -512,7 +512,7 @@ function LookupIntroPageContent({
           <div className="flex items-baseline gap-2.5 min-w-0">
             <div className="w-6 h-0.5 flex-shrink-0 self-center" style={{ backgroundColor: "var(--accent)" }} />
             <h1
-              className={`font-black tracking-tight truncate ${theme === "dark" ? "text-white" : "text-stone-900"}`}
+              className={`font-black tracking-tight leading-[1.1] truncate ${theme === "dark" ? "text-white" : "text-stone-900"}`}
               style={{ fontSize: "clamp(20px, 2.4vw, 26px)" }}
             >
               {getGreeting()}{firstName ? `, ${firstName}` : ""}.
@@ -553,7 +553,7 @@ function LookupIntroPageContent({
             Did You Know and Updates take no height of their own (h-0 +
             min-h-full), so they always end exactly where their neighbours end.
             Below lg everything stacks in source order. */}
-        <div className="grid grid-cols-1 lg:grid-cols-[320px_minmax(0,1.5fr)_minmax(0,1fr)] lg:content-start lg:items-start gap-[clamp(10px,1.8vh,24px)] flex-1 min-h-0">
+        <div className="grid grid-cols-1 lg:grid-cols-[320px_minmax(0,1.5fr)_minmax(0,1fr)] lg:grid-rows-[auto_minmax(min-content,1fr)_auto] gap-[clamp(10px,calc(3.5vh-16px),24px)] flex-1 min-h-0">
             {/* WORKSPACE TOOLS — row 1 only: the primary Advisory Workspace
                 tools (Declaration Assist, Product Assist, Cover Projection
                 Assist, Specific Illness Assist) — the
@@ -619,15 +619,18 @@ function LookupIntroPageContent({
                   automatically equal QA Performance's own width, since both
                   share this same column — no separate width matching
                   needed. */}
-              <div ref={qaColRef} className="min-w-0 flex flex-col gap-[clamp(10px,1.8vh,24px)] lg:col-start-2 lg:row-start-2">
-                <div className="shrink-0">
+              {/* Spare window height (tall monitors) is shared by QA Performance and
+                  Announcements, whose contents spread top-to-bottom, so Home fills the
+                  screen with no empty band at the bottom (owner, 7 Dec 2026). */}
+              <div ref={qaColRef} className="min-w-0 flex flex-col gap-[clamp(10px,calc(3.5vh-16px),24px)] lg:col-start-2 lg:row-start-2">
+                <div className="shrink-0 lg:flex-[3_1_auto] lg:flex lg:flex-col lg:[&>*]:flex-1">
                   <QaPerformancePeek
                     theme={theme}
                     userEmail={currentUser?.email || ""}
                     onOpenQaDashboard={() => setActiveTab("qa_dashboard")}
                   />
                 </div>
-                <div className="shrink-0">
+                <div className="shrink-0 lg:flex-[1_1_auto] lg:flex lg:flex-col lg:[&>*]:flex-1">
                   <AnnouncementCounterCard theme={theme} allAnnouncements={allAnnouncements} onOpenStat={(title, list) => setOpenStat({ title, list })} />
                 </div>
                 {/* An odd last tile spans both columns so the 2-column

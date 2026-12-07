@@ -4718,7 +4718,7 @@ export default function App() {
           }}
           className={`flex-grow w-full p-3 sm:p-4 bg-transparent outline-none ${
             showIntro && activeTab === "lookup"
-              ? "lg:p-3 xl:p-4 pt-1 sm:pt-1.5 flex flex-col justify-start min-h-0"
+              ? "lg:p-3 xl:p-4 pt-1 sm:pt-1.5 pb-2 lg:pb-2 xl:pb-2 flex flex-col justify-start min-h-0"
               : (!showIntro && activeTab === "lookup") || activeTab === "product_assist"
               ? "lg:p-5 pt-1.5 sm:pt-2 lg:flex lg:flex-col lg:min-h-0"
               : "lg:p-6 pt-1.5 sm:pt-2"
@@ -4742,7 +4742,7 @@ export default function App() {
               exit={{ opacity: 0 }}
               transition={{ duration: 0.3 }}
               style={{ width: "100%", maxWidth: "100%", marginTop: "2px", marginBottom: "2px" }}
-              className="py-1 sm:py-2 space-y-2 flex-grow flex flex-col justify-start min-h-0"
+              className="pt-1 sm:pt-2 pb-0 space-y-2 flex-grow flex flex-col justify-start min-h-0"
             >
               <ErrorBoundary theme={theme} label="Declaration Assist">
                 <Suspense fallback={<TabLoadingFallback theme={theme} />}>

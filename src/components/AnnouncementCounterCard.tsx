@@ -75,7 +75,7 @@ export function AnnouncementCounterCard({ theme, allAnnouncements, onOpenStat }:
     return { newThisWeekList: newList, wentLiveThisWeekList: wentLiveList, liveTodayList, last30Total };
   }, [allAnnouncements]);
 
-  const cardClass = `relative rounded-2xl border px-4 sm:px-5 py-4 h-full flex flex-col justify-center gap-2.5 ${
+  const cardClass = `relative rounded-2xl border px-4 sm:px-5 py-[clamp(8px,1.4vh,16px)] h-full flex flex-col justify-center gap-2.5 ${
     theme === "dark" ? "bg-white/[0.03] border-white/[0.08]" : "bg-white/60 border-stone-300"
   }`;
 
@@ -141,7 +141,7 @@ export function AnnouncementCounterCard({ theme, allAnnouncements, onOpenStat }:
           questions, reading as if the chips were just a breakdown of the
           Last 30d figure (they aren't — a 30-day total can't be reconciled
           against a 7-day one at a glance). */}
-      <span className={`text-[9px] font-bold uppercase tracking-wider shrink-0 -mb-1 ${theme === "dark" ? "text-stone-500" : "text-stone-400"}`}>
+      <span className={`text-[9px] font-bold uppercase tracking-wider shrink-0 -mb-1 lg:mt-auto ${theme === "dark" ? "text-stone-500" : "text-stone-400"}`}>
         This Week
       </span>
 
