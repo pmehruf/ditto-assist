@@ -3,7 +3,7 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
-import { useRef, useState, type CSSProperties, type ReactNode } from "react";
+import { useEffect, useRef, useState, type CSSProperties, type ReactNode } from "react";
 import {
   Sparkles,
   ChartColumnIncreasing,
@@ -244,6 +244,34 @@ function LookupIntroPageContent({
   // with it — below `lg` the page is a simple stacked single column and
   // neither applies.
   const isDesktop = useAppViewport().width >= 1024;
+
+  // Balanced framing on big windows: the dashboard keeps its natural height
+  // and sits centred vertically; whatever height is left over is matched by
+  // an equal inset on the left and right, so the margins look even on all
+  // four sides. 0 on a laptop where the content already fills the height.
+  const homeRef = useRef<HTMLDivElement>(null);
+  const [sideInset, setSideInset] = useState(0);
+  useEffect(() => {
+    const el = homeRef.current;
+    if (!el || !isDesktop) {
+      setSideInset(0);
+      return;
+    }
+    const measure = () => {
+      const kids = Array.from(el.children) as HTMLElement[];
+      const gap = parseFloat(getComputedStyle(el).rowGap) || 0;
+      const content = kids.reduce((h, k) => h + k.offsetHeight, 0) + gap * Math.max(0, kids.length - 1);
+      const spare = el.clientHeight - content;
+      // Cap at 12% of the width per side so cards never get cramped.
+      const next = Math.round(Math.max(0, Math.min(spare / 2, el.clientWidth * 0.12)));
+      setSideInset((prev) => (Math.abs(prev - next) > 8 ? next : prev));
+    };
+    measure();
+    const ro = new ResizeObserver(measure);
+    ro.observe(el);
+    for (const k of Array.from(el.children)) ro.observe(k as Element);
+    return () => ro.disconnect();
+  }, [isDesktop]);
 
   // LEFT COLUMN height, measured live — Workspace Tools (the merged tools
   // + former References grid) + the supporting row (QA Performance / Did
@@ -502,7 +530,9 @@ function LookupIntroPageContent({
         // explicit request, so the page's content never reads as pinned
         // edge-to-edge against the footer bar below it, regardless of how
         // tall the viewport is.
-        className={`w-full font-sans flex flex-col flex-1 min-h-0 gap-[clamp(10px,calc(3.5vh-16px),24px)] pb-[clamp(4px,calc(3vh-16px),24px)] ${
+        ref={homeRef}
+        style={sideInset ? { paddingLeft: sideInset, paddingRight: sideInset } : undefined}
+        className={`w-full font-sans flex flex-col lg:justify-center-safe flex-1 min-h-0 gap-[clamp(10px,calc(3.5vh-16px),24px)] pb-[clamp(4px,calc(3vh-16px),24px)] ${
           theme === "dark" ? "text-[#FFFFFF]" : "text-stone-900"
         }`}
       >
@@ -553,7 +583,7 @@ function LookupIntroPageContent({
             Did You Know and Updates take no height of their own (h-0 +
             min-h-full), so they always end exactly where their neighbours end.
             Below lg everything stacks in source order. */}
-        <div className="grid grid-cols-1 lg:grid-cols-[minmax(320px,0.8fr)_minmax(0,1.5fr)_minmax(0,1fr)] lg:content-start lg:items-start gap-[clamp(10px,calc(3.5vh-16px),24px)] flex-1 min-h-0">
+        <div className="grid grid-cols-1 lg:grid-cols-[minmax(320px,0.8fr)_minmax(0,1.5fr)_minmax(0,1fr)] lg:content-start lg:items-start gap-[clamp(10px,calc(3.5vh-16px),24px)] flex-1 lg:flex-none min-h-0">
             {/* WORKSPACE TOOLS — row 1 only: the primary Advisory Workspace
                 tools (Declaration Assist, Product Assist, Cover Projection
                 Assist, Specific Illness Assist) — the
