@@ -1016,12 +1016,24 @@ export function PortingAssistPage({ theme, pedSuggestions = [] }: PortingAssistP
                         </button>
                       );
                     })}
-                    <button type="button" aria-pressed={portingOther} className={planChipCls(portingOther)} onClick={() => setPortingOther((v) => !v)}>
+                  </div>
+                  {/* "Other" sits on its own line under the listed plans; ticking it opens the name field beside it. */}
+                  <div className="flex items-center gap-2 mt-1.5 min-w-0">
+                    <button type="button" aria-pressed={portingOther} className={`${planChipCls(portingOther)} shrink-0`} onClick={() => setPortingOther((v) => !v)}>
                       <span className={planTickCls(portingOther)}>{portingOther && <Check className="w-3 h-3" strokeWidth={3} />}</span>
                       Other
                     </button>
+                    {portingOther && (
+                      <input
+                        className={`${inputCls} flex-1 min-w-0 !py-[7px]`}
+                        value={portingPlanCustom}
+                        onChange={(e) => setPortingPlanCustom(e.target.value)}
+                        placeholder="Type the plan name"
+                        aria-label="Other plan name"
+                        autoFocus
+                      />
+                    )}
                   </div>
-                  {portingOther && <input className={`${inputCls} mt-1.5`} value={portingPlanCustom} onChange={(e) => setPortingPlanCustom(e.target.value)} placeholder="Type the plan name" />}
                   {portingPlanNames.length > 1 && <p className={`text-[11.5px] mt-1.5 ${textMuted}`}>One combined result for {portingPlanNames.length} plans (same waiting periods).</p>}
                 </Field>
                 <Field dark={dark} label="New sum insured (in lakhs)">
