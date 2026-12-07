@@ -326,8 +326,9 @@ function LookupIntroPageContent({
       hex: "#D9A520",
       onOpen: () => setActiveTab("product_assist"),
     },
-    // Shown only where Porting Assist is switched on (staging for now),
-    // same switch as the sidebar entry.
+    // Shown wherever Porting Assist ships (staging and production), same
+    // switch as the sidebar entry. On production it starts hidden in Feature
+    // Visibility, so advisors see the masked "Coming Soon" tile below.
     ...(PORTING_ASSIST_ENABLED
       ? [
           {

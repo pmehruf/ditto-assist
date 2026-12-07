@@ -7,20 +7,28 @@
  */
 
 /**
- * Porting Assist — rebuilt for one individual (Dec 2026) and shown on the
- * STAGING deployment only. The decision is made by the server from the
- * Cloud Run service it runs as (src/server/deploymentFeatures.ts) and
- * handed over by /deployment-features.js before the app loads. Production,
- * local runs and tests all read `false` here unless the server says
- * otherwise.
+ * Porting Assist — ships on staging and production (7 Dec 2026). On
+ * production it starts HIDDEN in Feature Visibility until the owner makes it
+ * Visible there. The decision is made by the server from the Cloud Run
+ * service it runs as (src/server/deploymentFeatures.ts) and handed over by
+ * /deployment-features.js before the app loads. Local runs and tests read
+ * `false` here unless the server says otherwise.
  */
 declare global {
   interface Window {
-    __DITTO_DEPLOYMENT__?: { portingAssist?: boolean };
+    __DITTO_DEPLOYMENT__?: { portingAssist?: boolean; portingAssistHiddenByDefault?: boolean };
   }
 }
 export const PORTING_ASSIST_ENABLED: boolean =
   typeof window !== "undefined" && window.__DITTO_DEPLOYMENT__?.portingAssist === true;
+
+/**
+ * Production launch hold: until Feature Visibility has loaded (or if it
+ * fails to load), treat Porting Assist as hidden so it never flashes or
+ * leaks to advisors before the owner makes it Visible.
+ */
+export const PORTING_HELD_BY_DEFAULT: readonly string[] =
+  typeof window !== "undefined" && window.__DITTO_DEPLOYMENT__?.portingAssistHiddenByDefault === true ? ["porting_assist", "porting_plan_config"] : [];
 
 /** Feature ids currently switched off above. */
 const SWITCHED_OFF_FEATURE_IDS: ReadonlySet<string> = new Set(PORTING_ASSIST_ENABLED ? [] : ["porting_assist", "porting_plan_config"]);

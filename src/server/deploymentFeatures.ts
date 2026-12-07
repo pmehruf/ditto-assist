@@ -20,20 +20,46 @@
 // feature on in a Cloud Run deployment.
 
 export const STAGING_SERVICE_NAME = "ditto-assist-staging";
+export const PRODUCTION_SERVICE_NAME = "ditto-assist";
 
 export interface DeploymentFeatures {
-  /** Porting Assist (rebuilt, individual only) — staging only until the owner signs it off. */
+  /** Porting Assist is shipped (sidebar entry, page, Home tile, Feature Visibility row). */
   portingAssist: boolean;
+  /**
+   * Production launch hold (7 Dec 2026): Porting Assist ships to production
+   * but starts HIDDEN in Feature Visibility until the owner switches it to
+   * Visible there. Until then non-Developers see a "Coming Soon" Home tile.
+   * The hold only fills in a missing Feature Visibility entry, so the
+   * owner's own Visible/Hidden choice always wins once made.
+   */
+  portingAssistHiddenByDefault: boolean;
 }
 
 export function resolveDeploymentFeatures(env: Record<string, string | undefined>): DeploymentFeatures {
   const service = env.K_SERVICE?.trim();
   if (service) {
     const staging = service === STAGING_SERVICE_NAME;
-    return { portingAssist: staging };
+    const production = service === PRODUCTION_SERVICE_NAME;
+    return { portingAssist: staging || production, portingAssistHiddenByDefault: production };
   }
   const local = env.PORTING_ASSIST_LOCAL === "true";
-  return { portingAssist: local };
+  return { portingAssist: local, portingAssistHiddenByDefault: false };
+}
+
+/** Feature Visibility ids the production launch hold hides until the owner decides. */
+export const PORTING_HELD_FEATURE_IDS = ["porting_assist", "porting_plan_config"] as const;
+
+/**
+ * Adds a "hidden" entry for each held feature that has no Feature Visibility
+ * row yet. Existing rows (the owner's own choice) are left exactly as they are.
+ */
+export function withLaunchHold<T extends { featureId: string; hidden: boolean }>(
+  rows: T[],
+  features: DeploymentFeatures,
+): (T | { featureId: string; hidden: true })[] {
+  if (!features.portingAssistHiddenByDefault) return rows;
+  const present = new Set(rows.map((r) => r.featureId));
+  return [...rows, ...PORTING_HELD_FEATURE_IDS.filter((id) => !present.has(id)).map((featureId) => ({ featureId, hidden: true as const }))];
 }
 
 /**

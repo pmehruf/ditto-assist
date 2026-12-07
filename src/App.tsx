@@ -77,7 +77,7 @@ import {
 
 import { SCRIPT_DICTIONARY } from "./constants/scriptDictionary";
 import { DEFAULT_FEATURE_PERMISSIONS } from "./constants/featurePermissions";
-import { PORTING_ASSIST_ENABLED } from "./constants/featureFlags";
+import { PORTING_ASSIST_ENABLED, PORTING_HELD_BY_DEFAULT } from "./constants/featureFlags";
 import { resolveAccess, levelAllows } from "./accessRuleEvaluator";
 import { AuditLogEntry, ReportedIssue, QAAnnouncement, ExternalResource } from "./types/announcements";
 import { LoggedUser, UserProfile } from "./types/user";
@@ -336,7 +336,7 @@ export default function App() {
   // Developer-hidden pages (feature ids). Fetched for every signed-in user
   // because the nav needs it; only the Developer can change it. See hasAccess()
   // — the Developer short-circuit runs before this is consulted.
-  const [hiddenPages, setHiddenPages] = useState<string[]>([]);
+  const [hiddenPages, setHiddenPages] = useState<string[]>(() => [...PORTING_HELD_BY_DEFAULT]);
   // Access Control Center state — see hasAccess()'s featurePermissions
   // useMemo (overrides) and ProfileAccessManagement's Departments tab
   // (departments). Both fetched for every signed-in user because hasAccess()
@@ -2543,7 +2543,14 @@ export default function App() {
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify({ planName: plan, ped: trimmedPed })
         });
-        const data = await response.json();
+        const data = await response.json().catch(() => ({}));
+        // A refused lookup (rate limit, disabled plan, invalid input, server
+        // error) answers with { error } instead of a match. Send it to the
+        // same fallback as an unreachable server below, carrying the
+        // server's own message, instead of showing it as a result card.
+        if (!response.ok) {
+          throw new Error(typeof data?.error === "string" && data.error ? data.error : `HTTP ${response.status}`);
+        }
         tempResults.push({
           ped: trimmedPed,
           result: data,
@@ -4715,6 +4722,10 @@ export default function App() {
             // results view keeps the 20px above.
             marginTop: showIntro && activeTab === "lookup" ? "2px" : !showIntro && activeTab === "lookup" && !isResultsActive ? "8px" : (!showIntro && activeTab === "lookup") || activeTab === "product_assist" ? "20px" : "10px",
             marginBottom: showIntro && activeTab === "lookup" ? "2px" : !showIntro && activeTab === "lookup" && !isResultsActive ? "8px" : (!showIntro && activeTab === "lookup") || activeTab === "product_assist" ? "20px" : "18px",
+            // On a phone the fixed "Open navigation menu" button (top 12px,
+            // 40px tall, see above) sat on top of every page's title. Start
+            // the page below it instead.
+            ...(isMobileWindow ? { paddingTop: "56px" } : {}),
           }}
           className={`flex-grow w-full p-3 sm:p-4 bg-transparent outline-none ${
             showIntro && activeTab === "lookup"
