@@ -2543,7 +2543,14 @@ export default function App() {
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify({ planName: plan, ped: trimmedPed })
         });
-        const data = await response.json();
+        const data = await response.json().catch(() => ({}));
+        // A refused lookup (rate limit, disabled plan, invalid input, server
+        // error) answers with { error } instead of a match. Send it to the
+        // same fallback as an unreachable server below, carrying the
+        // server's own message, instead of showing it as a result card.
+        if (!response.ok) {
+          throw new Error(typeof data?.error === "string" && data.error ? data.error : `HTTP ${response.status}`);
+        }
         tempResults.push({
           ped: trimmedPed,
           result: data,
