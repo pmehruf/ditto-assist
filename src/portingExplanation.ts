@@ -190,7 +190,7 @@ function pedSection(members: ExplanationMember[]): string[] {
 export function buildWhatsAppExplanation(members: ExplanationMember[], opts: { planNames: string[] }): string {
   if (!members.length) return "";
   const blocks: string[][] = [];
-  blocks.push([coverParagraphs(members[0].result, opts.planNames).join("\n")]);
+  blocks.push([coverParagraphs(members[0].result, opts.planNames).join("\n\n")]);
 
   const sections = [initialSection(members), specificSection(members), pedSection(members)].filter((s) => s.length);
   // Number the waiting-period sections that are actually shown: "*1. Initial waiting period – 30 days*".
@@ -199,6 +199,6 @@ export function buildWhatsAppExplanation(members: ExplanationMember[], opts: { p
     blocks.push(s);
   });
   blocks.push([UNDERWRITING_DISCLAIMER]);
-  // No blank lines between sections: each bold heading starts its section.
-  return blocks.map((b) => b.join("\n")).join("\n");
+  // A blank line between sections (owner, 7 Dec 2026) so the message reads cleanly in WhatsApp.
+  return blocks.map((b) => b.join("\n")).join("\n\n");
 }
