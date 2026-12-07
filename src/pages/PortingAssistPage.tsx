@@ -17,7 +17,7 @@
 // change the calculation.
 
 import { useEffect, useRef, useState, type ReactNode } from "react";
-import { Plus, Trash2, Copy, Check, AlertTriangle, Settings2, Pencil, EyeOff, Eye, Download, X, User, ShieldCheck, FileText, ArrowLeftRight, Calculator, Users, TrendingUp, ChevronRight, CalendarDays, Layers, HeartPulse, Info, Stethoscope } from "lucide-react";
+import { Plus, Trash2, Copy, Check, AlertTriangle, Settings2, Pencil, EyeOff, Eye, Download, X, User, ShieldCheck, FileText, ArrowLeftRight, Calculator, Users, CalendarDays, Layers, HeartPulse, Info, Stethoscope } from "lucide-react";
 import { CustomSelect, type CustomSelectOption } from "../components/CustomSelect";
 import { DateInputDMY } from "../components/DateInputDMY";
 import { PrimaryCtaButton } from "../components/PrimaryCtaButton";
@@ -45,7 +45,6 @@ import {
   type CoverPortion,
 } from "../portingAssistEngine";
 import { buildWhatsAppExplanation, joinNames } from "../portingExplanation";
-import { PORTING_SI_HISTORY_ENABLED } from "../constants/featureFlags";
 import { getPolicyYearInfo, engineYearAtPorting, formatDate, todayLocal, toIso, type PolicyYearInfo } from "../portingPolicyYear";
 
 interface PortingAssistPageProps {
@@ -69,11 +68,6 @@ interface PlanOption {
   active: boolean;
 }
 
-interface SiChangeRow {
-  id: string;
-  year: string;
-  amount: string;
-}
 const RELATION_SUGGESTIONS = ["Self", "Spouse", "Son", "Daughter", "Father", "Mother"];
 
 interface PedRow {
@@ -162,7 +156,7 @@ const samePlan = (a: string, b: string) => !!a.trim() && a.trim().replace(/\s+/g
 const defaultPortingPlans = (opts: PlanOption[]) =>
   opts.filter((o) => o.listType === "porting" && o.active && DEFAULT_PORTING_PLANS.some((d) => samePlan(d, o.name))).map((o) => o.name);
 
-const COLOURS = { existing: "#2563eb", bonus: "#0d9488", earlier: "#7c9cc9", enhanced: "#e89d24" };
+const COLOURS = { existing: "#2563eb", bonus: "#0d9488", enhanced: "#e89d24" };
 /** Thin slate wash over the sum-insured bar so the colours read matte rather than glossy. */
 /**
  * Result image width (owner, 7 Dec 2026): portrait layout, wide enough for the
@@ -346,8 +340,6 @@ export function PortingAssistPage({ theme, pedSuggestions = [] }: PortingAssistP
   // Cover (one plan, shared by every member)
   const [baseSi, setBaseSi] = useState("");
   const [bonus, setBonus] = useState("");
-  const [siOpen, setSiOpen] = useState(false);
-  const [siChanges, setSiChanges] = useState<SiChangeRow[]>([]);
   const [newSi, setNewSi] = useState("");
 
   // Members
@@ -407,32 +399,18 @@ export function PortingAssistPage({ theme, pedSuggestions = [] }: PortingAssistP
   // A member added at porting joins in the porting year itself: nothing served, every waiting period starts fresh.
   const joinYearOf = (m: MemberForm) =>
     m.coveredSince === "inception" ? 1 : m.coveredSince === "new" ? (py ? engineYearAtPorting(py) : NaN) : toNum(m.coveredSinceYear);
-  // A blank change row (shown ready to fill when the section opens) is ignored until something is entered.
-  // On hold outside staging (PORTING_SI_HISTORY_ENABLED): no section, no history used.
-  const filledChanges = PORTING_SI_HISTORY_ENABLED ? siChanges.filter((c) => c.year || c.amount.trim()) : [];
-  const history = filledChanges.length > 0;
-  const latestBase = (() => {
-    if (!history) return toNum(baseSi);
-    const rows = [{ y: 1, a: toNum(baseSi) }, ...filledChanges.map((c) => ({ y: toNum(c.year), a: toNum(c.amount) }))].filter((r) => Number.isFinite(r.y) && Number.isFinite(r.a));
-    rows.sort((a, b) => a.y - b.y);
-    return rows.length ? rows[rows.length - 1].a : NaN;
-  })();
+  const latestBase = toNum(baseSi);
   const bonusNum = bonus.trim() === "" ? 0 : toNum(bonus);
   const eligiblePreview = Number.isFinite(latestBase) ? latestBase + bonusNum : NaN;
   const newSiNum = toNum(newSi);
   const enhancedPreview = Number.isFinite(eligiblePreview) && Number.isFinite(newSiNum) ? Math.max(0, newSiNum - eligiblePreview) : NaN;
-  // Cover given up by a reduction keeps the years it was held (engine: "earlier cover").
-  const peakBase = history ? Math.max(toNum(baseSi), ...filledChanges.map((c) => toNum(c.amount)).filter((a) => Number.isFinite(a))) : toNum(baseSi);
-  const earlierPreview = Number.isFinite(enhancedPreview) && Number.isFinite(peakBase) && Number.isFinite(latestBase) ? Math.min(enhancedPreview, Math.max(0, peakBase - latestBase)) : 0;
 
   const buildInput = (m: MemberForm): PortingInput => {
     const joinYear = joinYearOf(m);
     return {
       currentPolicyYear: py ? engineYearAtPorting(py) : NaN,
       joinedInPolicyYear: joinYear,
-      sumInsuredSteps: history
-        ? [{ fromPolicyYear: 1, baseSumInsured: toNum(baseSi) }, ...filledChanges.map((c) => ({ fromPolicyYear: toNum(c.year), baseSumInsured: toNum(c.amount) }))]
-        : [{ fromPolicyYear: 1, baseSumInsured: toNum(baseSi) }],
+      baseSumInsured: toNum(baseSi),
       accruedBonus: bonusNum,
       newSumInsured: newSiNum,
       newPlanWaiting: { initialDays: toNum(initialDays), specificIllnessYears: toNum(specificYears), pedYears: toNum(pedYears) },
@@ -513,8 +491,6 @@ export function PortingAssistPage({ theme, pedSuggestions = [] }: PortingAssistP
     setPedYears(String(DEFAULT_PED_WAITING_YEARS));
     setBaseSi("");
     setBonus("");
-    setSiOpen(false);
-    setSiChanges([]);
     setNewSi("");
     setMembers([fresh]);
     setEditingId(null);
@@ -583,11 +559,6 @@ export function PortingAssistPage({ theme, pedSuggestions = [] }: PortingAssistP
       </div>
     );
   };
-
-  const laterYearOptions = (placeholder: string): CustomSelectOption[] => [
-    { value: "", label: py ? placeholder : "Enter start date first" },
-    ...(py ? py.commencedYears.filter((y) => y.policyYear > 1).map((y) => ({ value: String(y.policyYear), label: `${y.label} (from ${formatDate(y.start)})` })) : []),
-  ];
 
   const wpIsDefault =
     initialDays === String(DEFAULT_INITIAL_WAITING_DAYS) && specificYears === String(DEFAULT_SPECIFIC_ILLNESS_WAITING_YEARS) && pedYears === String(DEFAULT_PED_WAITING_YEARS);
@@ -1004,7 +975,7 @@ export function PortingAssistPage({ theme, pedSuggestions = [] }: PortingAssistP
                     {py && <span className={`text-[11.5px] font-semibold whitespace-nowrap ${textMuted}`}>auto</span>}
                   </div>
                 </Field>
-                <Field dark={dark} label={history ? "Sum insured at start (₹)" : "Base sum insured (₹)"}>
+                <Field dark={dark} label="Base sum insured (₹)">
                   {amountInput(baseSi, setBaseSi, "e.g., 10,00,000")}
                 </Field>
                 <Field dark={dark} label="Accrued bonus (₹)">
@@ -1015,45 +986,6 @@ export function PortingAssistPage({ theme, pedSuggestions = [] }: PortingAssistP
                 <p className={`text-[12px] -mt-1 ${textMuted}`}>
                   Policy age at porting: <b className={textMain}>{yearsText(py.completedYearsAtPorting)}</b>
                 </p>
-              )}
-              {PORTING_SI_HISTORY_ENABLED && (
-              <div className={insetCls}>
-                <button type="button" className="w-full flex items-center gap-3 px-4 py-3 cursor-pointer text-left" aria-expanded={siOpen} onClick={() => {
-                    const open = !siOpen;
-                    setSiOpen(open);
-                    // Opening shows the first change ready to fill: no extra "Add change" click.
-                    if (open && siChanges.length === 0) setSiChanges([{ id: newId(), year: "", amount: "" }]);
-                  }}>
-                  <TrendingUp className={`w-5 h-5 shrink-0 ${dark ? "text-[#5ee6fb]" : "text-[#2f5a8f]"}`} />
-                  <span className={`text-[13.5px] font-semibold ${textMain}`}>Historical sum insured changes</span>
-                  <span className={`rounded-full px-2.5 py-0.5 text-[11.5px] font-semibold ${dark ? "bg-[#00D3F3]/10 text-[#7fe9fa]" : "bg-[#e8f0fa] text-[#2f5a8f]"}`}>
-                    {filledChanges.length ? `${filledChanges.length} change${filledChanges.length === 1 ? "" : "s"}` : "If applicable"}
-                  </span>
-                  <ChevronRight className={`w-4 h-4 ml-auto shrink-0 transition-transform ${siOpen ? "rotate-90" : ""} ${textMuted}`} />
-                </button>
-                {siOpen && (
-                  <div className={`px-4 pb-3.5 pt-3 space-y-2 border-t ${divider}`}>
-                    {siChanges.map((c) => (
-                      <div key={c.id} className="grid grid-cols-[minmax(0,1fr)_minmax(0,1fr)_auto] gap-x-3 gap-y-2 items-center">
-                        <CustomSelect value={c.year} onChange={(v) => setSiChanges((rows) => rows.map((r) => (r.id === c.id ? { ...r, year: v } : r)))} options={laterYearOptions("-- From year --")} theme={theme} />
-                        {amountInput(c.amount, (v) => setSiChanges((rows) => rows.map((r) => (r.id === c.id ? { ...r, amount: v } : r))), "New sum insured (₹)", "New sum insured")}
-                        <button type="button" className={iconBtnCls} title="Remove" onClick={() => setSiChanges((rows) => rows.filter((r) => r.id !== c.id))}>
-                          <Trash2 className="w-4 h-4" />
-                        </button>
-                      </div>
-                    ))}
-                    <div className="flex flex-wrap items-center gap-3">
-                      <button type="button" className={linkBtnCls} onClick={() => setSiChanges((rows) => [...rows, { id: newId(), year: "", amount: "" }])}>
-                        <Plus className="w-3.5 h-3.5" /> {siChanges.length ? "Add another change" : "Add change"}
-                      </button>
-                      <span className={`text-[11.5px] ${textMuted}`}>
-                        {history ? `Current sum insured: ${Number.isFinite(latestBase) ? formatInr(latestBase) : "—"}. ` : "Only if the sum insured changed during the policy. "}
-                        An increase counts only from the year it took effect; a reduction keeps the years the higher cover was held.
-                      </span>
-                    </div>
-                  </div>
-                )}
-              </div>
               )}
             </div>,
           )}
@@ -1147,11 +1079,9 @@ export function PortingAssistPage({ theme, pedSuggestions = [] }: PortingAssistP
               {coverBox(
                 "Enhanced cover",
                 Number.isFinite(enhancedPreview) ? (enhancedPreview > 0 ? inr(enhancedPreview) : "None") : "—",
-                earlierPreview > 0 ? `(${inr(earlierPreview)} held earlier + ${inr(enhancedPreview - earlierPreview)} new)` : "(Additional cover)",
+                "(Additional cover)",
                 "amber",
-                earlierPreview > 0
-                  ? "The part of the new sum insured above the eligible cover. Cover held before the sum insured was reduced keeps the years it was held; the rest starts fresh waiting periods."
-                  : "The part of the new sum insured above the eligible cover. It starts fresh waiting periods.",
+                "The part of the new sum insured above the eligible cover. It starts fresh waiting periods.",
               )}
               {coverBox("New sum insured", newSiOk ? inr(newSiNum) : "—", "", "blue")}
             </div>
@@ -1419,18 +1349,13 @@ function buildColumns(result: PortingResult, items: WaitingItemResult[], yearNam
       cols.push({ key: p.key, title: "", amount: p.amount, enhanced: p.kind === "enhanced", portionKeys: [p.key], sig, first: p });
     }
   }
-  const existingCount = cols.filter((c) => !c.enhanced && c.first.kind !== "earlier").length;
-  const hasEarlier = result.earlierCoverAmount > 0;
+  const existingCount = cols.filter((c) => !c.enhanced).length;
   for (const c of cols) {
-    // Cover held before a reduction: credited for the years it was held.
-    if (c.first.kind === "earlier") c.title = "Held earlier";
-    else if (c.enhanced) c.title = hasEarlier ? "New cover" : "Enhanced cover";
+    if (c.enhanced) c.title = "Enhanced cover";
     else if (existingCount > 1 && c.first.kind === "base" && c.first.effectiveFromPolicyYear && c.first.effectiveFromPolicyYear > result.joinedInPolicyYear)
       c.title = `Added ${yearName(c.first.effectiveFromPolicyYear)}`;
     else if (existingCount > 1 && c.first.kind === "bonus") c.title = "Accrued bonus";
     else c.title = existingCount > 1 ? "Base cover" : "Eligible cover";
-    // Eligible cover merged with the earlier cover because the outcome is the same.
-    if (!c.enhanced && c.first.kind !== "earlier" && c.portionKeys.some((k) => k.startsWith("earlier"))) c.title = existingCount > 1 ? `${c.title} + earlier` : "Eligible + earlier";
     // The accrued bonus rides with the newest cover (see the bonus note in the result); say so in the heading.
     if (!c.enhanced && c.first.kind === "base" && c.title.startsWith("Added ") && c.portionKeys.includes("bonus")) c.title += " + bonus";
   }
@@ -1838,7 +1763,7 @@ function PortingImage({
     const headCell = { padding: "9px 10px 9px 12px", fontSize: 12, fontWeight: 800, color: IMG.muted, letterSpacing: 0.2, whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" } as const;
     const renderTable = (rowsIn: (WaitingItemResult | null)[], peds: boolean) => {
       const gridCols = `minmax(0,1.15fr) ${peds ? "minmax(0,0.9fr) " : ""}${columns.map(() => "minmax(0,1fr)").join(" ")}`;
-      // Five or more columns (e.g. eligible, held earlier, new): slightly smaller headings so none is cut off.
+      // Five or more columns: slightly smaller headings so none is cut off.
       const tight = columns.length + (peds ? 2 : 1) >= 5;
       const head = tight ? { ...headCell, fontSize: 11, letterSpacing: 0, padding: "9px 6px 9px 12px" } : headCell;
       return (
@@ -1909,11 +1834,7 @@ function PortingImage({
             "Enhanced cover",
             result.enhancedAmount > 0 ? formatInr(result.enhancedAmount) : "None",
             COLOURS.enhanced,
-            result.earlierCoverAmount > 0
-              ? `${formatInr(result.earlierCoverAmount)} held earlier · ${formatInr(result.freshAmount)} new`
-              : result.enhancedAmount > 0
-                ? "Waiting periods start fresh"
-                : undefined,
+            result.enhancedAmount > 0 ? "Waiting periods start fresh" : undefined,
           )}
         </div>
 
@@ -1924,7 +1845,7 @@ function PortingImage({
                 key={p.key}
                 style={{
                   width: `${(p.amount / result.newSumInsured) * 100}%`,
-                  backgroundColor: p.kind === "base" ? COLOURS.existing : p.kind === "bonus" ? COLOURS.bonus : p.kind === "earlier" ? COLOURS.earlier : COLOURS.enhanced,
+                  backgroundColor: p.kind === "base" ? COLOURS.existing : p.kind === "bonus" ? COLOURS.bonus : COLOURS.enhanced,
                   backgroundImage: BAR_MATTE,
                   opacity: p.kind === "base" ? Math.max(0.6, 1 - i * 0.18) : 1,
                   borderRight: i < result.portions.length - 1 ? "2px solid #ffffff" : undefined,
@@ -1955,10 +1876,7 @@ function PortingImage({
                 )
               : legend(COLOURS.existing, "Base cover", baseTotal, show.years ? `(${yearsText(base[0]?.completedYears ?? result.completedYears)})` : undefined)}
             {bonus > 0 && legend(COLOURS.bonus, "Accrued bonus", bonus)}
-            {result.portions
-              .filter((p) => p.kind === "earlier")
-              .map((p) => legend(COLOURS.earlier, `Held earlier (${yearName(p.effectiveFromPolicyYear ?? 1)}${(p.heldUntilPolicyYear ?? 0) > (p.effectiveFromPolicyYear ?? 0) ? `–${yearName(p.heldUntilPolicyYear ?? 1)}` : ""})`, p.amount, show.years ? `(${yearsText(p.completedYears)})` : undefined))}
-            {result.freshAmount > 0 && legend(COLOURS.enhanced, result.earlierCoverAmount > 0 ? "New cover" : "Enhanced cover", result.freshAmount)}
+            {result.enhancedAmount > 0 && legend(COLOURS.enhanced, "Enhanced cover", result.enhancedAmount)}
           </div>
           {result.notCarriedAmount > 0 && (
             <div style={{ fontSize: 13, color: IMG.muted, marginTop: 6 }}>The new sum insured is lower than the eligible cover, so {formatInr(result.notCarriedAmount)} is not carried.</div>
@@ -2102,11 +2020,9 @@ function PortingImage({
             </div>
           )}
           <div style={{ background: IMG.soft, borderTop: `1px solid ${IMG.line}`, padding: "10px 26px", fontSize: 13, color: IMG.muted }}>
-            {/* Owner's wording (7 Dec 2026). The reduction variant only appears where sum insured history is on (staging). */}
-            {outcomes.some((o) => o.result.earlierCoverAmount > 0)
-              ? "Time already served on existing cover, including cover held before a reduction, is carried forward to the ported plan. Waiting periods on new cover, additional cover features like Secure benefit and Unlimited Restoration start fresh."
-              : "Time already served on existing cover is carried forward to the ported plan. Waiting periods on enhanced cover, additional cover features like Secure benefit and Unlimited Restoration start fresh."}{" "}
-            Final terms depend on the new insurer&apos;s underwriting.
+            {/* Owner's wording (7 Dec 2026). */}
+            Time already served on existing cover is carried forward to the ported plan. Waiting periods on enhanced cover, additional cover features like Secure benefit and
+            Unlimited Restoration start fresh. Final terms depend on the new insurer&apos;s underwriting.
           </div>
         </div>
         </div>
