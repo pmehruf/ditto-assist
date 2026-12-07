@@ -59,6 +59,7 @@ interface PortingAssistPageProps {
  * advisor can untick, change or add plans.
  */
 const DEFAULT_PORTING_PLANS = ["HDFC ERGO Optima Secure", "Care Supreme"];
+import { PORTING_CURRENT_PLAN_SUGGESTIONS } from "../constants/portingCurrentPlans";
 
 type ListType = "current" | "porting";
 interface PlanOption {
@@ -201,21 +202,32 @@ function PedNameInput({
   inputCls,
   dark,
   autoFocus,
+  placeholder = "Condition, e.g. Diabetes",
+  ariaLabel = "Condition",
+  icon = <Stethoscope className="w-3.5 h-3.5 shrink-0 opacity-60" />,
+  browseAll = false,
+  limit = 7,
 }: {
   value: string;
   onChange: (v: string) => void;
-  suggestions: string[];
+  suggestions: readonly string[];
   taken: string[];
   inputCls: string;
   dark: boolean;
   autoFocus?: boolean;
+  placeholder?: string;
+  ariaLabel?: string;
+  icon?: ReactNode;
+  /** List every suggestion when the field is empty (plan picker); PED names wait for typing. */
+  browseAll?: boolean;
+  limit?: number;
 }) {
   const [open, setOpen] = useState(false);
   const [active, setActive] = useState(-1);
   const q = value.trim().toLowerCase();
   const isTaken = (t: string) => taken.some((x) => x.trim().toLowerCase() === t.trim().toLowerCase());
   const matches = (() => {
-    if (!q) return [] as string[];
+    if (!q) return browseAll ? [...new Set(suggestions)].slice(0, limit) : ([] as string[]);
     const seen = new Set<string>();
     const starts: string[] = [];
     const contains: string[] = [];
@@ -228,7 +240,7 @@ function PedNameInput({
       seen.add(l);
     }
     const byLen = (a: string, b: string) => a.length - b.length || a.localeCompare(b);
-    return [...starts.sort(byLen), ...contains.sort(byLen)].slice(0, 7);
+    return [...starts.sort(byLen), ...contains.sort(byLen)].slice(0, limit);
   })();
   const exact = matches.some((t) => t.toLowerCase() === q);
   const rows: { value: string; label: string; typed: boolean; disabled: boolean }[] = [
@@ -247,8 +259,8 @@ function PedNameInput({
       <input
         className={inputCls}
         value={value}
-        placeholder="Condition, e.g. Diabetes"
-        aria-label="Condition"
+        placeholder={placeholder}
+        aria-label={ariaLabel}
         autoComplete="off"
         role="combobox"
         aria-expanded={show}
@@ -308,7 +320,7 @@ function PedNameInput({
                       : "text-stone-800 hover:bg-stone-50"
               }`}
             >
-              {r.typed ? <Plus className="w-3.5 h-3.5 shrink-0 opacity-70" /> : <Stethoscope className="w-3.5 h-3.5 shrink-0 opacity-60" />}
+              {r.typed ? <Plus className="w-3.5 h-3.5 shrink-0 opacity-70" /> : icon}
               <span className={`truncate ${r.typed ? "font-semibold" : ""}`}>{r.label}</span>
               {r.disabled && <span className="ml-auto text-[11px] shrink-0">already added</span>}
             </button>
@@ -333,7 +345,6 @@ export function PortingAssistPage({ theme, pedSuggestions = [] }: PortingAssistP
 
   // Policy (shared by every member)
   const [currentPlan, setCurrentPlan] = useState("");
-  const [currentPlanCustom, setCurrentPlanCustom] = useState("");
   const [startDate, setStartDate] = useState("");
   /** Ticked porting plans (names from the porting list). One result covers all of them. */
   const [portingPlans, setPortingPlans] = useState<string[]>([]);
@@ -386,14 +397,10 @@ export function PortingAssistPage({ theme, pedSuggestions = [] }: PortingAssistP
   const pyRaw = startDate ? getPolicyYearInfo(startDate, today) : null;
   const py: PolicyYearInfo | null = pyRaw && typeof pyRaw === "object" ? pyRaw : null;
 
-  const planChoices = (list: ListType, exclude = ""): CustomSelectOption[] => [
-    { value: "", label: "-- Select plan --" },
-    ...planOptions
-      .filter((o) => o.listType === list && o.active && !samePlan(o.name, exclude))
-      .map((o) => ({ value: o.name, label: o.name })),
-    { value: CUSTOM, label: "Other (type name)" },
-  ];
-  const currentPlanName = currentPlan === CUSTOM ? currentPlanCustom.trim() : currentPlan;
+  const currentPlanName = currentPlan.trim();
+  // Owner's built-in list plus any names added to the editable "current" list.
+  const currentPlanSuggestions = [...PORTING_CURRENT_PLAN_SUGGESTIONS];
+  for (const o of planOptions) if (o.listType === "current" && o.active && !currentPlanSuggestions.some((n) => samePlan(n, o.name))) currentPlanSuggestions.push(o.name);
   // The current plan can't be a porting target, so it is left out (and hidden in the list) even if ticked.
   const portingChoices = planOptions.filter((o) => o.listType === "porting" && o.active && !samePlan(o.name, currentPlanName));
   const portingPlanNames = [
@@ -488,7 +495,6 @@ export function PortingAssistPage({ theme, pedSuggestions = [] }: PortingAssistP
   const resetAll = () => {
     const fresh = newMember();
     setCurrentPlan("");
-    setCurrentPlanCustom("");
     setStartDate("");
     setPortingPlans(defaultPortingPlans(planOptions));
     setPortingOther(false);
@@ -965,8 +971,20 @@ export function PortingAssistPage({ theme, pedSuggestions = [] }: PortingAssistP
             <div className="space-y-4">
               <div className="grid grid-cols-1 sm:grid-cols-[minmax(0,3fr)_minmax(0,2fr)] gap-x-4 gap-y-4">
                 <Field dark={dark} label="Current insurer / plan">
-                  <CustomSelect value={currentPlan} onChange={setCurrentPlan} options={planChoices("current")} theme={theme} searchable />
-                  {currentPlan === CUSTOM && <input className={`${inputCls} mt-1.5`} value={currentPlanCustom} onChange={(e) => setCurrentPlanCustom(e.target.value)} placeholder="Type the plan name" />}
+                  {/* Search the list or keep the typed name ("Add “…” as typed"), like PED names. */}
+                  <PedNameInput
+                    value={currentPlan}
+                    onChange={setCurrentPlan}
+                    suggestions={currentPlanSuggestions}
+                    taken={[]}
+                    inputCls={inputCls}
+                    dark={dark}
+                    placeholder="Search or type the plan name"
+                    ariaLabel="Current insurer / plan"
+                    icon={<FileText className="w-3.5 h-3.5 shrink-0 opacity-60" />}
+                    browseAll
+                    limit={100}
+                  />
                 </Field>
                 <Field dark={dark} label="Policy inception date">
                   <DateInputDMY theme={theme} value={startDate} onChange={setStartDate} max={toIso(today)} displayClassName={`${inputCls} flex items-center justify-between gap-2 cursor-pointer`} wrapperClassName="relative w-full" />
