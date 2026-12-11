@@ -20,7 +20,10 @@ export interface ExplanationMember {
   result: PortingResult;
 }
 
-export const UNDERWRITING_DISCLAIMER = "The final continuity benefits and waiting periods are subject to the insurer's underwriting.";
+/** Owner's disclaimer wording (11 Dec 2026), shared by the image and the WhatsApp message. */
+export const PORTING_DISCLAIMER_TEXT =
+  "Porting benefits are subject to underwriting approval. Accumulated bonus will be considered only if mentioned in the current policy document or renewal notice.";
+export const UNDERWRITING_DISCLAIMER = `*Disclaimer:* ${PORTING_DISCLAIMER_TEXT}`;
 
 const NUMBER_WORDS = ["zero", "one", "two", "three", "four", "five", "six", "seven", "eight", "nine", "ten"];
 const numWord = (n: number) => (Number.isInteger(n) && n >= 0 && n <= 10 ? NUMBER_WORDS[n] : String(n));

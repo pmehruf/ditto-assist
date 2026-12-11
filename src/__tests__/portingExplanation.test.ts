@@ -39,7 +39,7 @@ describe("WhatsApp porting explanation", () => {
 
   it("no bonus, one plan, no additional cover", () => {
     const t = msg([{ label: "Self", input: base({ accruedBonus: 0, newSumInsured: 1000000 }) }], ["Care Supreme"]);
-    expect(t).not.toMatch(/bonus/i);
+    expect(t.replace(UNDERWRITING_DISCLAIMER, "")).not.toMatch(/bonus/i); // the fixed disclaimer mentions bonus
     expect(t).toContain("Under the recommended *Care Supreme* policy,");
     expect(t).toContain("the entire cover will be eligible");
     expect(t).not.toMatch(/additional cover/);

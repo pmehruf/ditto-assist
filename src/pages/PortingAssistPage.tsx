@@ -43,7 +43,7 @@ import {
   type WaitingItemResult,
   type CoverPortion,
 } from "../portingAssistEngine";
-import { buildWhatsAppExplanation, joinNames } from "../portingExplanation";
+import { PORTING_DISCLAIMER_TEXT, buildWhatsAppExplanation, joinNames } from "../portingExplanation";
 import { getPolicyYearInfo, engineYearAtPorting, formatDate, todayLocal, toIso, type PolicyYearInfo } from "../portingPolicyYear";
 
 interface PortingAssistPageProps {
@@ -58,6 +58,10 @@ interface PortingAssistPageProps {
  * advisor can untick, change or add plans.
  */
 const DEFAULT_PORTING_PLANS = ["HDFC ERGO Optima Secure", "Care Supreme"];
+/** Built-in porting plans, always offered even where the editable list lacks them (owner, 11 Dec 2026: added Optima Secure+). */
+const BUILTIN_PORTING_PLANS = ["HDFC ERGO Optima Secure", "HDFC ERGO Optima Secure+", "Care Supreme"];
+/** At most this many new plans (listed + Other) per result (owner, 11 Dec 2026). */
+const MAX_PORTING_PLANS = 2;
 import { PORTING_CURRENT_PLAN_SUGGESTIONS } from "../constants/portingCurrentPlans";
 
 type ListType = "current" | "porting";
@@ -401,14 +405,22 @@ export function PortingAssistPage({ theme, pedSuggestions = [] }: PortingAssistP
   const currentPlanSuggestions = [...PORTING_CURRENT_PLAN_SUGGESTIONS];
   for (const o of planOptions) if (o.listType === "current" && o.active && !currentPlanSuggestions.some((n) => samePlan(n, o.name))) currentPlanSuggestions.push(o.name);
   // The current plan can't be a porting target, so it is left out (and hidden in the list) even if ticked.
-  const portingChoices = planOptions.filter((o) => o.listType === "porting" && o.active && !samePlan(o.name, currentPlanName));
+  const listedPorting = planOptions.filter((o) => o.listType === "porting" && o.active);
+  const builtinPorting: PlanOption[] = BUILTIN_PORTING_PLANS.map(
+    (name, i) => listedPorting.find((o) => samePlan(o.name, name)) ?? { id: -100 - i, listType: "porting", name, active: true },
+  );
+  const portingChoices = [...builtinPorting, ...listedPorting.filter((o) => !BUILTIN_PORTING_PLANS.some((n) => samePlan(n, o.name)))].filter(
+    (o) => !samePlan(o.name, currentPlanName),
+  );
   const portingPlanNames = [
     ...portingChoices.filter((o) => portingPlans.some((n) => samePlan(n, o.name))).map((o) => o.name),
     ...(portingOther && portingPlanCustom.trim() ? [portingPlanCustom.trim()] : []),
   ];
   const portingPlanName = joinNames(portingPlanNames);
+  const pickedCount = portingChoices.filter((o) => portingPlans.some((n) => samePlan(n, o.name))).length + (portingOther ? 1 : 0);
+  const atPlanLimit = pickedCount >= MAX_PORTING_PLANS;
   const togglePortingPlan = (name: string) =>
-    setPortingPlans((cur) => (cur.some((n) => samePlan(n, name)) ? cur.filter((n) => !samePlan(n, name)) : [...cur, name]));
+    setPortingPlans((cur) => (cur.some((n) => samePlan(n, name)) ? cur.filter((n) => !samePlan(n, name)) : atPlanLimit ? cur : [...cur, name]));
 
   // A member added at porting joins in the porting year itself: nothing served, every waiting period starts fresh.
   const joinYearOf = (m: MemberForm) =>
@@ -1027,7 +1039,7 @@ export function PortingAssistPage({ theme, pedSuggestions = [] }: PortingAssistP
                     {portingChoices.map((o) => {
                       const on = portingPlans.some((n) => samePlan(n, o.name));
                       return (
-                        <button key={o.id} type="button" aria-pressed={on} className={planChipCls(on)} onClick={() => togglePortingPlan(o.name)}>
+                        <button key={o.id} type="button" aria-pressed={on} disabled={!on && atPlanLimit} className={`${planChipCls(on)} disabled:opacity-45 disabled:cursor-not-allowed`} onClick={() => togglePortingPlan(o.name)}>
                           <span className={planTickCls(on)}>{on && <Check className="w-3 h-3" strokeWidth={3} />}</span>
                           {o.name}
                         </button>
@@ -1036,7 +1048,7 @@ export function PortingAssistPage({ theme, pedSuggestions = [] }: PortingAssistP
                   </div>
                   {/* "Other" sits on its own line under the listed plans; ticking it opens the name field beside it. */}
                   <div className="flex items-center gap-2 mt-1.5 min-w-0">
-                    <button type="button" aria-pressed={portingOther} className={`${planChipCls(portingOther)} shrink-0`} onClick={() => setPortingOther((v) => !v)}>
+                    <button type="button" aria-pressed={portingOther} disabled={!portingOther && atPlanLimit} className={`${planChipCls(portingOther)} shrink-0 disabled:opacity-45 disabled:cursor-not-allowed`} onClick={() => setPortingOther((v) => !v)}>
                       <span className={planTickCls(portingOther)}>{portingOther && <Check className="w-3 h-3" strokeWidth={3} />}</span>
                       Other
                     </button>
@@ -1051,6 +1063,7 @@ export function PortingAssistPage({ theme, pedSuggestions = [] }: PortingAssistP
                       />
                     )}
                   </div>
+                  {atPlanLimit && <p className={`text-[11.5px] mt-1.5 ${textMuted}`}>Up to {MAX_PORTING_PLANS} plans. Untick one to choose another.</p>}
                   {portingPlanNames.length > 1 && <p className={`text-[11.5px] mt-1.5 ${textMuted}`}>One combined result for {portingPlanNames.length} plans (same waiting periods).</p>}
                 </Field>
                 <Field dark={dark} label="New sum insured (in lakhs)">
@@ -2059,9 +2072,12 @@ function PortingImage({
             </div>
           )}
           <div style={{ background: IMG.soft, borderTop: `1px solid ${IMG.line}`, padding: "10px 26px", fontSize: 13, color: IMG.muted }}>
-            {/* Owner's wording (7 Dec 2026). */}
+            {/* Owner's wording (7 Dec 2026); disclaimer replaced with the owner's 11 Dec 2026 wording. */}
             Time already served on existing cover is carried forward to the ported plan. Waiting periods on enhanced cover, additional cover features like Secure benefit and
-            Unlimited Restoration start fresh. Final terms depend on the new insurer&apos;s underwriting.
+            Unlimited Restoration start fresh.
+            <div style={{ marginTop: 4 }}>
+              <b style={{ color: IMG.ink }}>Disclaimer:</b> {PORTING_DISCLAIMER_TEXT}
+            </div>
           </div>
         </div>
         </div>

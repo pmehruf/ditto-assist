@@ -3202,7 +3202,7 @@ app.get("/api/ped-suggestions/categories", requireAuth, async (req, res) => {
 // writes the table, even before its migration (0091) has been applied.
 const PORTING_PLAN_FALLBACK: Record<PortingPlanListType, string[]> = {
   current: [],
-  porting: ["HDFC ERGO Optima Secure", "Care Supreme"],
+  porting: ["HDFC ERGO Optima Secure", "HDFC ERGO Optima Secure+", "Care Supreme"],
 };
 const portingAssistRoutesOn = (res: any): boolean => {
   if (DEPLOYMENT_FEATURES.portingAssist) return true;
