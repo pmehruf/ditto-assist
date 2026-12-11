@@ -5,8 +5,8 @@ describe("resolveDeploymentFeatures", () => {
   it("is on for the staging Cloud Run service", () => {
     expect(resolveDeploymentFeatures({ K_SERVICE: "ditto-assist-staging" }).portingAssist).toBe(true);
   });
-  it("ships to production but hidden by default there", () => {
-    expect(resolveDeploymentFeatures({ K_SERVICE: "ditto-assist" })).toEqual({ portingAssist: true, portingAssistHiddenByDefault: true });
+  it("ships to production, visible by default (launch hold lifted 11 Dec)", () => {
+    expect(resolveDeploymentFeatures({ K_SERVICE: "ditto-assist" })).toEqual({ portingAssist: true, portingAssistHiddenByDefault: false });
     expect(resolveDeploymentFeatures({ K_SERVICE: "ditto-assist-staging" }).portingAssistHiddenByDefault).toBe(false);
   });
   it("is off for any other service name", () => {
@@ -29,9 +29,10 @@ describe("resolveDeploymentFeatures", () => {
 
 describe("withLaunchHold", () => {
   const prod = resolveDeploymentFeatures({ K_SERVICE: "ditto-assist" });
+  const held = { portingAssist: true, portingAssistHiddenByDefault: true };
   const staging = resolveDeploymentFeatures({ K_SERVICE: "ditto-assist-staging" });
-  it("hides Porting on production when Feature Visibility has no entry yet", () => {
-    expect(withLaunchHold([{ featureId: "qa_dashboard", hidden: true }], prod)).toEqual([
+  it("hides Porting when a hold is on and Feature Visibility has no entry yet", () => {
+    expect(withLaunchHold([{ featureId: "qa_dashboard", hidden: true }], held)).toEqual([
       { featureId: "qa_dashboard", hidden: true },
       { featureId: "porting_assist", hidden: true },
       { featureId: "porting_plan_config", hidden: true },
@@ -39,7 +40,10 @@ describe("withLaunchHold", () => {
   });
   it("keeps the owner's own choice once made", () => {
     const rows = [{ featureId: "porting_assist", hidden: false }];
-    expect(withLaunchHold(rows, prod)).toEqual([...rows, { featureId: "porting_plan_config", hidden: true }]);
+    expect(withLaunchHold(rows, held)).toEqual([...rows, { featureId: "porting_plan_config", hidden: true }]);
+  });
+  it("adds nothing on production now the hold is lifted", () => {
+    expect(withLaunchHold([], prod)).toEqual([]);
   });
   it("adds nothing on staging", () => {
     expect(withLaunchHold([], staging)).toEqual([]);

@@ -40,7 +40,9 @@ export function resolveDeploymentFeatures(env: Record<string, string | undefined
   if (service) {
     const staging = service === STAGING_SERVICE_NAME;
     const production = service === PRODUCTION_SERVICE_NAME;
-    return { portingAssist: staging || production, portingAssistHiddenByDefault: production };
+    // Launch hold lifted 11 Dec 2026 (owner: "Make it live"): Porting Assist is
+    // visible on production by default. withLaunchHold stays for a future hold.
+    return { portingAssist: staging || production, portingAssistHiddenByDefault: false };
   }
   const local = env.PORTING_ASSIST_LOCAL === "true";
   return { portingAssist: local, portingAssistHiddenByDefault: false };
