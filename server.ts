@@ -154,6 +154,7 @@ import { evaluateAccess, getGroupFeatureLevels } from "./src/server/accessContro
 import { countCatalogDependencies, blocksDeletion, needsConfirmation, describeDependencies } from "./src/server/accessControl/catalogDependencies.js";
 import { describeUserAccessChanges } from "./src/server/accessControl/describeUserAccessChanges.js";
 import { resolveDeploymentFeatures, deploymentFeaturesScript, withLaunchHold } from "./src/server/deploymentFeatures.js";
+import { isMissingPortingPlanTable } from "./src/server/portingPlanErrors.js";
 import { PortingPlanNameTakenError, cleanPlanName, PORTING_PLAN_LIST_TYPES, type PortingPlanListType } from "./src/server/db/repositories/portingPlanOptionsRepository.js";
 
 dotenv.config();
@@ -3208,7 +3209,7 @@ const portingAssistRoutesOn = (res: any): boolean => {
   res.status(404).json({ error: "Not found." });
   return false;
 };
-const isMissingTableError = (err: any) => /porting_plan_options/.test(String(err?.message)) && /does not exist/.test(String(err?.message));
+const isMissingTableError = isMissingPortingPlanTable;
 
 app.get("/api/porting-assist/plan-options", requireAuth, async (req: any, res) => {
   if (!portingAssistRoutesOn(res)) return;
