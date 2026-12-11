@@ -22,7 +22,6 @@ import { CustomSelect, type CustomSelectOption } from "../components/CustomSelec
 import { DateInputDMY } from "../components/DateInputDMY";
 import { PrimaryCtaButton } from "../components/PrimaryCtaButton";
 import { ClippedButton } from "../components/ClippedButton";
-import { DITTO_LOGO_DATA_URI } from "../constants/dittoLogo";
 import {
   loadHtml2Canvas,
   ExportFontsNotReadyError,
@@ -1658,7 +1657,7 @@ function ResultView({
 const IMG = {
   navy: "#0f2a4a",
   // Cover Projection Assist's image-frame colours, teal on the left behind the
-  // title and navy on the right so the blue dot on the logo stays visible.
+  // title and navy on the right (no logo on the image since 11 Dec 2026).
   // Owner 7 Dec 2026: "Deep Slate Blue" title background.
   headerBg: "#142B45",
   headerRule: "#17a58c",
@@ -2021,7 +2020,6 @@ function PortingImage({
                   Holding since {holdingSince} · Renewal on {portingRenewal}
                 </div>
               </div>
-              <img src={DITTO_LOGO_DATA_URI} alt="ditto" style={{ height: 30, marginTop: 2 }} />
             </div>
           {/* Teal line on the white card's top edge only (it bends with the rounded top corners); the outer frame shows on the sides and bottom. */}
           <div style={{ background: "#ffffff", borderTop: `3px solid ${IMG.headerRule}`, borderRadius: 14, overflow: "hidden", margin: 4 }}>
