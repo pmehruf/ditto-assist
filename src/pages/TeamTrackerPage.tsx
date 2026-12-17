@@ -35,6 +35,7 @@ import {
 import { LineChart, Line, XAxis, YAxis, CartesianGrid, Tooltip, Legend, ResponsiveContainer, ReferenceLine } from "recharts";
 import { CustomSelect, type CustomSelectOption } from "../components/CustomSelect";
 import { DateInputDMY } from "../components/DateInputDMY";
+import { qaMonthOf } from "../utils/qaCycle";
 import {
   combineSessionNotes,
   filterFeedbackEntries,
@@ -351,7 +352,11 @@ function ymOf(d: Date): string {
  * page's shared default (see this file's header comment). Custom period
  * supplies its own pair directly instead of going through this. */
 function periodToRange(period: Exclude<Period, "custom">): { fromMonth: string; toMonth: string } {
-  const now = new Date();
+  // "Now" is the QA month today falls in (utils/qaCycle.ts), not the
+  // calendar month: from the 26th onwards (Dec 2026 cycle) the new QA month
+  // has already started, so it must be inside the range.
+  const qaNow = qaMonthOf();
+  const now = new Date(qaNow.year, qaNow.monthIndex0, 1);
   // ONGOING now loads the same trailing year as "Last Year" rather than
   // just the current month — its own Month Picker (preferredCurrentMonthKey)
   // needs real past months to offer, not just the one that's already

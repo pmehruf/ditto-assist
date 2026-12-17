@@ -50,6 +50,11 @@ interface CustomSelectProps {
   searchable?: boolean;
   /** Placeholder for the search box. Defaults to "Search…". */
   searchPlaceholder?: string;
+  /** When true (default), the open panel scrolls so the selected option is
+   * centred. Set false for lists ordered newest-first (e.g. month pickers),
+   * so the panel always opens at the top with the latest entries in view,
+   * even when an older entry is currently selected. */
+  scrollToSelectedOnOpen?: boolean;
 }
 
 /**
@@ -96,6 +101,7 @@ export function CustomSelect({
   checkColorClassName,
   searchable,
   searchPlaceholder,
+  scrollToSelectedOnOpen = true,
 }: CustomSelectProps) {
   const [open, setOpen] = useState(false);
   const [searchQuery, setSearchQuery] = useState("");
@@ -182,7 +188,7 @@ export function CustomSelect({
   // is what the user's about to type into, so jumping the list on open
   // would just be a distracting, unrequested scroll.
   useEffect(() => {
-    if (!open || searchable) return;
+    if (!open || searchable || !scrollToSelectedOnOpen) return;
     const id = window.requestAnimationFrame(() => {
       const container = optionsListRef.current;
       const selectedEl = container?.querySelector<HTMLElement>('[aria-selected="true"]');
@@ -195,7 +201,7 @@ export function CustomSelect({
       container.scrollTop = offsetWithinContainer - container.clientHeight / 2 + selectedRect.height / zoom / 2;
     });
     return () => window.cancelAnimationFrame(id);
-  }, [open, searchable]);
+  }, [open, searchable, scrollToSelectedOnOpen]);
 
   useEffect(() => {
     if (!open) return;
