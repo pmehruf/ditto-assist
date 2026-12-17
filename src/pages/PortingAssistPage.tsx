@@ -1932,7 +1932,7 @@ function PortingImage({
             {result.enhancedAmount > 0 && legend(COLOURS.enhanced, "Enhanced cover", result.enhancedAmount)}
           </div>
           {result.notCarriedAmount > 0 && (
-            <div style={{ fontSize: 13, color: IMG.muted, marginTop: 6 }}>The new sum insured is lower than the eligible cover, so {formatInr(result.notCarriedAmount)} is not carried.</div>
+            <div style={{ fontSize: 13, color: IMG.muted, marginTop: 6 }}>As the new cover is less than the eligible cover, the waiting periods for the remaining {formatInr(result.notCarriedAmount)} will not carry over.</div>
           )}
         </div>
         </>

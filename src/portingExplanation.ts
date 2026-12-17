@@ -115,7 +115,7 @@ function coverParagraphs(r: PortingResult, planNames: string[]): string[] {
     );
   } else if (r.notCarriedAmount > 0) {
     out.push(
-      `${under}, with a sum insured of ${formatInr(r.newSumInsured)}, the entire ${formatInr(r.newSumInsured)} will be ${continuity}. As this is lower than your eligible cover, the remaining ${formatInr(r.notCarriedAmount)} of eligible cover is not carried over.`,
+      `${under}, with a sum insured of ${formatInr(r.newSumInsured)}, the entire ${formatInr(r.newSumInsured)} will be ${continuity}. As you opted for a cover less than your eligible cover, the waiting periods for the remaining ${formatInr(r.notCarriedAmount)} will not carry over.`,
     );
   } else {
     out.push(`${under}, with a sum insured of ${formatInr(r.newSumInsured)}, the entire cover will be ${continuity}.`);

@@ -64,4 +64,9 @@ describe("WhatsApp porting explanation", () => {
     expect(joinNames(["A", "B"])).toBe("A and B");
     expect(joinNames(["A", "B", "C"])).toBe("A, B and C");
   });
+  it("lower new cover: waiting periods for the remaining amount don't carry over (trainer wording, 17 Dec 2026)", () => {
+    const t = msg([{ label: "Self", input: base({ accruedBonus: 0, newSumInsured: 500000 }) }]);
+    expect(t).toContain("As you opted for a cover less than your eligible cover, the waiting periods for the remaining ₹5 lakh will not carry over.");
+    expect(t).not.toContain("is not carried over");
+  });
 });
