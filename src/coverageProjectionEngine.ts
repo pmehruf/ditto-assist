@@ -40,12 +40,14 @@
 //     'cumulativeCarryForward' (default): a STATEFUL, per-track balance for
 //     bonuses added every renewal irrespective of claims (Plus/Infinite
 //     Benefit, Cumulative Bonus/Super/Booster, Super Credit, Yuva Credit,
-//     Loyalty/Infinity Bonus). A claim never forfeits the bonus -- it only
-//     uses what it draws. At each renewal:
-//       new balance = min(cap, UNUTILISED balance + growthPct% x SI)
+//     Loyalty/Infinity Bonus). Claims draw the bonus within the year, but any
+//     bonus used is REINSTATED at renewal (insurers confirmed in writing,
+//     Dec 2026). At each renewal:
+//       new balance = min(cap, OPENING (pre-claim) balance + growthPct% x SI)
 //     Each track keeps its own balance and cap; claims still draw tracks in
-//     bonusTracks order (the claim-settlement hierarchy). With no claims this
-//     equals min(cap, growthPct% x SI x (year-1)).
+//     bonusTracks order (the claim-settlement hierarchy). Without a cover
+//     change this always equals min(cap, growthPct% x SI x (year-1)), claims
+//     or not; the balance is kept only so a cover change can scale it.
 //     'formula': legacy pure elapsed-year value min(cap, growthPct% x SI x
 //     (year-1)), which ignores claim draw-downs (the bonus "heals" fully each
 //     renewal). No PLANS entry uses it any more; kept for explicit opt-in.
@@ -510,9 +512,9 @@ export const PLANS: PlanDef[] = [
     // first-claim state machine:
     //  - Yuva Credit: +100% of Base SI on every continuous renewal
     //    (irrespective of claims in the prior year), up to a 1000%/10X cap.
-    //    A 'cumulativeCarryForward' track (the default mode): a claim only
-    //    uses what it draws, and each renewal adds the fresh +100% to the
-    //    unutilised balance, up to the cap.
+    //    A 'cumulativeCarryForward' track (the default mode): credit a claim
+    //    uses is reinstated at renewal, and each renewal adds the fresh +100%
+    //    to the full balance, up to the cap.
     //  - Yuva Reload: restores 100% of Base SI, pre-triggered from policy
     //    Year 1 (so even the FIRST admissible claim can draw on it, giving
     //    up to 2X Base SI for that claim -- Base + Reload, since Credit is
@@ -725,7 +727,7 @@ export interface CoverChangeTrackNote {
   index: number;
   label: string;
   mode: BonusMode;
-  /** Unutilised balance carried in from the year just completed (after that year's claims). */
+  /** Balance carried in from the year just completed. Cumulative bonuses: the year's opening balance (bonus used by claims is reinstated at renewal). Other modes: the balance after that year's claims. */
   carried: number;
   /** Bonus credited at this renewal, calculated on the EXPIRING cover (the last completed policy year's Sum Insured). */
   credit: number;
@@ -1025,17 +1027,21 @@ function simulateGeneric(
       let accrued: number;
       let final: number;
       if (mode === "cumulativeCarryForward") {
-        // Renewal: carry forward only what this year's claims left in the
-        // track (bt[i], already drawn down), then add the fresh annual bonus on
-        // the expiring cover, clipped at this track's own cap. Claims never
-        // forfeit the rest. (The wordings for HDFC Optima Secure and Activ
+        // Renewal: the full accumulated balance (any amount a claim used this
+        // year is reinstated), plus the fresh annual bonus on the expiring
+        // cover, clipped at this track's own cap. (The wordings for HDFC Optima Secure and Activ
         // One/Yuva don't say which cover the cap is measured on at a change
         // renewal; Care Supreme/Ultimate say "whichever is lower" -- the
         // expiring cover on an increase. The expiring cover is used for all.)
+        //
+        // REINSTATEMENT (insurer-confirmed, Dec 2026): bonus a claim used this
+        // year is reinstated at renewal, so the carried amount is the year's
+        // OPENING (pre-claim) balance, not what the claims left (bt[i]).
+        const carried = bonusValues[i];
         const credit = (SI * track.growthPct) / 100;
-        accrued = Math.min(bonusCap(track, SI), bt[i] + credit);
+        accrued = Math.min(bonusCap(track, SI), carried + credit);
         final = accrued * scale;
-        if (coverChanging) trackNotes[i] = { label: track.label, mode, carried: bt[i], credit, accrued, adjusted: final, clawback: 0, opening: final };
+        if (coverChanging) trackNotes[i] = { label: track.label, mode, carried, credit, accrued, adjusted: final, clawback: 0, opening: final };
       } else if (mode === "unusedBaseCarryforward") {
         // Unused Base SI this year is credited at year end, on top of
         // whatever this year's claims already drew the balance down to
