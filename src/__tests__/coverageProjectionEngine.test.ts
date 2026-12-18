@@ -120,61 +120,63 @@ describe("coverageProjectionEngine", () => {
     close(r[8].closing.bonusTracks[1], 80 * L, "Care Supreme (CBB) Y9 CBB uncapped: 100% x 8 years = 800%");
   });
 
-  it("Aditya Birla Activ One MAX: a claim only uses the bonus it draws; the unutilised balance carries forward + fresh annual bonus", () => {
-    // (5L): Year7 claim(17.5L) draws bonus 25L->12.5L. Year8 opening =
-    // unutilised 12.5L + fresh 100% (5L) = 17.5L, NOT a full reset to 25L.
+  it("Aditya Birla Activ One MAX: bonus used by a claim is reinstated at the next renewal", () => {
+    // (5L): Year7 claim(17.5L) draws bonus 25L->12.5L within the year. At
+    // renewal the used bonus is reinstated (insurer-confirmed): Y8 opening is
+    // back at the 25L cap.
     const p = resolvePlan("ab_max")!;
     const r = simulate(p, 5 * L, 9, { 7: [17.5 * L] });
     close(r[6].opening.bonusTracks[0], 25 * L, "AOM Y7 bonus at cap before claim");
     const c1 = r[6].claims[0];
     close(c1.bonusTracks[0], 12.5 * L, "AOM Y7 claim(17.5L): bonus drawn down to 12.5L for this claim");
     close(r[6].closing.bonusTracks[0], 12.5 * L, "AOM Y7 closing bonus = post-claim balance (renewal credit not yet added)");
-    close(r[7].opening.bonusTracks[0], 17.5 * L, "AOM Y8 opening = 12.5L unutilised + 5L fresh annual bonus");
-    close(r[8].opening.bonusTracks[0], 22.5 * L, "AOM Y9 opening = 17.5L + 5L (no claim in Y8)");
+    close(r[7].opening.bonusTracks[0], 25 * L, "AOM Y8 opening = full 25L reinstated (at cap)");
+    close(r[8].opening.bonusTracks[0], 25 * L, "AOM Y9 opening = 25L (cap)");
     close(r[7].opening.restoration, 5 * L, "AOM Y8 restoration persists (lifetime type, triggered in Y7)");
   });
 
-  it("HDFC Ergo Optima Secure+: Infinite Benefit carries forward only the unutilised balance after a Year4 claim", () => {
+  it("HDFC Ergo Optima Secure+: Infinite Benefit used in Year 4 is reinstated at the Year 5 renewal", () => {
     // Y4 opening bonus 30L. Claims 17L + 16L use base 10L, secure 10L, then
-    // 13L of bonus -> 17L left. Y5 opening = 17L + fresh 10L = 27L (not 40L).
+    // 13L of bonus -> 17L left. Y5 opening = 30L reinstated + fresh 10L = 40L.
     const p = resolvePlan("hdfc_secure_plus")!;
     const r = simulate(p, 10 * L, 5, { 4: [17 * L, 16 * L] });
     close(r[3].opening.bonusTracks[0], 30 * L, "OS+ Y4 opening bonus = 30L");
     close(r[3].closing.bonusTracks[0], 17 * L, "OS+ Y4 closing bonus = 17L after drawing 13L");
-    close(r[4].opening.bonusTracks[0], 27 * L, "OS+ Y5 opening bonus = 17L unutilised + 10L fresh");
+    close(r[4].opening.bonusTracks[0], 40 * L, "OS+ Y5 opening bonus = 30L reinstated + 10L fresh");
   });
 
-  it("Cumulative bonus carry-forward: fresh bonus is clipped at the cap after a partial draw", () => {
+  it("Cumulative bonus: stays at the cap after a partial draw", () => {
     // Care Supreme (no add-on), 10L: Cumulative Bonus 50%/yr, cap 100%.
     // Y3 opening is at the 10L cap. A 12L claim uses base 10L + 2L bonus -> 8L
-    // left. Y4 opening = min(10L cap, 8L + 5L) = 10L.
+    // left in the year. Y4 opening = min(10L cap, 10L reinstated + 5L) = 10L.
     const p = resolvePlan("care_supreme", { addon: "none" })!;
     const r = simulate(p, 10 * L, 5, { 3: [12 * L] });
     close(r[2].opening.bonusTracks[0], 10 * L, "Y3 opening at cap");
     close(r[2].closing.bonusTracks[0], 8 * L, "Y3 closing = 8L after a 2L draw");
-    close(r[3].opening.bonusTracks[0], 10 * L, "Y4 opening = min(cap, 8L + 5L) = 10L");
+    close(r[3].opening.bonusTracks[0], 10 * L, "Y4 opening = min(cap, 10L + 5L) = 10L");
   });
 
-  it("Cumulative bonus carry-forward: claim larger than the bonus empties it, fresh bonus restarts next renewal", () => {
+  it("Cumulative bonus: a claim that empties the bonus doesn't reset it -- it is reinstated at renewal", () => {
     // Care Supreme (no add-on), 10L, claim 25L in Y3: base 10L + bonus 10L, then
-    // restoration/shortfall. Bonus balance = 0; Y4 opening = 0 + 5L.
+    // restoration/shortfall. Bonus balance = 0 for the rest of Y3; Y4 opening
+    // is the full 10L again (reinstated, at cap).
     const p = resolvePlan("care_supreme", { addon: "none" })!;
     const r = simulate(p, 10 * L, 5, { 3: [25 * L] });
     close(r[2].closing.bonusTracks[0], 0, "Y3 closing bonus fully utilised");
-    close(r[3].opening.bonusTracks[0], 5 * L, "Y4 opening = 0 unutilised + 5L fresh");
-    close(r[4].opening.bonusTracks[0], 10 * L, "Y5 opening = 5L + 5L, back to the 100% cap");
+    close(r[3].opening.bonusTracks[0], 10 * L, "Y4 opening = 10L reinstated (cap)");
+    close(r[4].opening.bonusTracks[0], 10 * L, "Y5 opening = 10L (cap)");
   });
 
-  it("Cumulative bonus carry-forward: Care Supreme CB and CBS keep separate balances, caps and draw order", () => {
+  it("Cumulative bonus: Care Supreme CB and CBS keep separate caps and draw order, and both are reinstated", () => {
     // 10L, default CBS add-on. Y7: CB 10L (cap 100%), CBS 50L (cap 500%).
     // Claim 30L: base 10L, CB 10L, CBS 10L -> CB 0, CBS 40L.
-    // Y8 opening: CB = min(10L, 0 + 5L) = 5L; CBS = min(50L, 40L + 10L) = 50L.
+    // Y8 opening: both reinstated -> CB 10L, CBS 50L (each at its cap).
     const p = resolvePlan("care_supreme", { addon: "cbs" })!;
     const r = simulate(p, 10 * L, 8, { 7: [30 * L] });
     close(r[6].closing.bonusTracks[0], 0, "Y7 closing CB fully used (first in hierarchy)");
     close(r[6].closing.bonusTracks[1], 40 * L, "Y7 closing CBS = 40L");
-    close(r[7].opening.bonusTracks[0], 5 * L, "Y8 opening CB = 0 + fresh 5L, its own 50% rule");
-    close(r[7].opening.bonusTracks[1], 50 * L, "Y8 opening CBS = min(500% cap, 40L + fresh 10L), its own 100% rule");
+    close(r[7].opening.bonusTracks[0], 10 * L, "Y8 opening CB reinstated at its 100% cap");
+    close(r[7].opening.bonusTracks[1], 50 * L, "Y8 opening CBS reinstated at its 500% cap");
   });
 
   it("Cumulative bonus carry-forward: no-claim projections are unchanged for these plans", () => {
@@ -934,21 +936,22 @@ describe("coverageProjectionEngine - cover change at renewal", () => {
     close(r[3].opening.bonusTracks[1], 40 * L, "Y4 CBS = 20L + 100% of the new 20L");
   });
 
-  it("DECREASE (advisor's worked example): 8L existing + 10L renewal bonus = 18L, halved to 9L on a 20L -> 10L cut", () => {
+  it("DECREASE after a claim: 10L reinstated + 10L renewal bonus = 20L, halved to 10L on a 20L -> 10L cut", () => {
     // Optima Secure 20L: Y2 opening bonus 10L; a 42L claim in Y2 uses base 20L,
-    // Secure 20L and 2L of bonus, leaving 8L. Renewal into Y3 with the cover cut
-    // to 10L: 8L + 10L (50% of the OLD 20L) = 18L, x 10/20 = 9L. Total 10L + 9L.
+    // Secure 20L and 2L of bonus. At renewal the used 2L is reinstated, so with
+    // the cover cut to 10L: 10L + 10L (50% of the OLD 20L) = 20L, x 10/20 = 10L.
+    // Total 10L + 10L.
     const p = resolvePlan("hdfc_secure")!;
     const r = simulate(p, 20 * L, 3, { 2: [42 * L] }, { coverChanges: { 3: 10 * L } });
     close(r[1].claims[0].bonusTracks[0], 8 * L, "existing accumulated bonus after the claim");
     const t = r[2].coverChange!.tracks[0];
-    close(t.carried, 8 * L, "existing bonus");
+    close(t.carried, 10 * L, "existing bonus, reinstated");
     close(t.credit, 10 * L, "bonus due at renewal: 50% of the old base");
-    close(t.accrued, 18 * L, "balance before reduction");
-    close(t.adjusted, 9 * L, "after the proportional reduction");
+    close(t.accrued, 20 * L, "balance before reduction");
+    close(t.adjusted, 10 * L, "after the proportional reduction");
     close(r[2].opening.base, 10 * L, "new base");
-    close(r[2].opening.bonusTracks[0], 9 * L, "bonus");
-    close(r[2].opening.base + r[2].opening.bonusTracks[0], 19 * L, "total cover (base + bonus)");
+    close(r[2].opening.bonusTracks[0], 10 * L, "bonus");
+    close(r[2].opening.base + r[2].opening.bonusTracks[0], 20 * L, "total cover (base + bonus)");
   });
 
   it("DECREASE keeps each bonus component separate (Care Supreme CB + CBS, 10L -> 5L)", () => {
@@ -974,13 +977,14 @@ describe("coverageProjectionEngine - cover change at renewal", () => {
     close(r[10].opening.bonusTracks[0], 50 * L, "Y11 capped at 500% of 10L");
   });
 
-  it("DECREASE scales only what the claim left unutilised (plus the renewal's credit)", () => {
-    // Optima Secure 20L: Y3 bonus 20L. A 56L claim uses base 20L, Secure 20L and
-    // 16L of bonus -> 4L left. Y4 cut to 10L: (4L + 10L credit) x 10/20 = 7L.
+  it("DECREASE scales the full reinstated bonus (a claim's draw-down doesn't carry over)", () => {
+    // Optima Secure 20L: Y3 bonus 20L (cap). A 56L claim uses base 20L, Secure
+    // 20L and 16L of bonus -> 4L left in Y3. Y4 cut to 10L: min(20L cap, 20L
+    // reinstated + 10L credit) x 10/20 = 10L.
     const p = resolvePlan("hdfc_secure")!;
     const r = simulate(p, 20 * L, 4, { 3: [56 * L] }, { coverChanges: { 4: 10 * L } });
     close(r[2].claims[0].bonusTracks[0], 4 * L, "Y3 bonus left after the claim");
-    close(r[3].opening.bonusTracks[0], 7 * L, "Y4 bonus");
+    close(r[3].opening.bonusTracks[0], 10 * L, "Y4 bonus");
   });
 
   it("the new cover persists until changed again, and drives base, Secure Benefit and restoration", () => {
