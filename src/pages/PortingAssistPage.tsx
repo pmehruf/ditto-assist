@@ -372,6 +372,9 @@ export function PortingAssistPage({ theme, pedSuggestions = [] }: PortingAssistP
   const [outcomes, setOutcomes] = useState<MemberOutcome[] | null>(null);
   const [resultKey, setResultKey] = useState("");
   const [errors, setErrors] = useState<string[]>([]);
+  /** Bumped on every successful Generate so the page scrolls to the result (even when the result itself is unchanged). */
+  const [scrollToResult, setScrollToResult] = useState(0);
+  const resultRef = useRef<HTMLDivElement>(null);
 
   const loadPlans = async (all: boolean) => {
     try {
@@ -501,7 +504,14 @@ export function PortingAssistPage({ theme, pedSuggestions = [] }: PortingAssistP
       })),
     );
     setResultKey(currentKey);
+    setScrollToResult((n) => n + 1);
   };
+
+  // After Generate the result renders below the form, often out of view.
+  // Scroll it into view once React has committed it to the page.
+  useEffect(() => {
+    if (scrollToResult > 0) resultRef.current?.scrollIntoView({ behavior: "smooth", block: "start" });
+  }, [scrollToResult]);
 
   const resetAll = () => {
     const fresh = newMember();
@@ -1221,20 +1231,22 @@ export function PortingAssistPage({ theme, pedSuggestions = [] }: PortingAssistP
         )}
 
         {outcomes && py && (
-          <ResultView
-            outcomes={outcomes}
-            stale={stale}
-            dark={dark}
-            cardCls={cardCls}
-            textMain={textMain}
-            textMuted={textMuted}
-            currentPlanName={currentPlanName}
-            portingPlanName={portingPlanName}
-            portingPlanNames={portingPlanNames}
-            yearName={yearName}
-            portingRenewal={formatDate(py.portingRenewal)}
-            holdingSince={formatDate(py.commencedYears[0].start)}
-          />
+          <div ref={resultRef} style={{ scrollMarginTop: 24 }}>
+            <ResultView
+              outcomes={outcomes}
+              stale={stale}
+              dark={dark}
+              cardCls={cardCls}
+              textMain={textMain}
+              textMuted={textMuted}
+              currentPlanName={currentPlanName}
+              portingPlanName={portingPlanName}
+              portingPlanNames={portingPlanNames}
+              yearName={yearName}
+              portingRenewal={formatDate(py.portingRenewal)}
+              holdingSince={formatDate(py.commencedYears[0].start)}
+            />
+          </div>
         )}
       </div>
     </>
