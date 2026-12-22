@@ -178,6 +178,14 @@ const COLOURS = { existing: "#2563eb", bonus: "#0d9488", enhanced: "#e89d24" };
  * (A landscape trial was tried and dropped.)
  */
 const IMAGE_WIDTH = 960;
+/** Image cover bar (owner's reference, 22 Dec 2026): deep cerulean, turquoise, soft peach. */
+const BAR = {
+  base: { solid: "#0889b0", fill: "linear-gradient(170deg, #0a95bf 0%, #067090 100%)", text: "#ffffff" },
+  bonus: { solid: "#2cc2c2", fill: "linear-gradient(170deg, #38d0cf 0%, #23afae 100%)", text: "#ffffff" },
+  enhanced: { solid: "#f8ae68", fill: "linear-gradient(170deg, #ffbe7e 0%, #f3a55c 100%)", text: "#6b3a06" },
+} as const;
+/** The carry-forward line under the bar. */
+const CARRY_LINE = "linear-gradient(90deg, #ff4a00 0%, #ff8400 45%, #ffc100 85%, rgba(255,193,0,0.25) 100%)";
 const BAR_MATTE = "linear-gradient(rgba(30,41,59,0.05), rgba(30,41,59,0.05))";
 
 // ─── Small layout helpers (outside the page so inputs keep focus) ───────────
@@ -1081,7 +1089,7 @@ export function PortingAssistPage({ theme, pedSuggestions = [] }: PortingAssistP
         {card(
           <Calculator className="w-5 h-5" />,
           "3. Cover Calculation",
-          "Split of the new cover into eligible cover and fresh cover",
+          "Split of the porting cover into eligible cover and additional cover",
           <div>
             <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
               {coverBox(
@@ -1092,13 +1100,13 @@ export function PortingAssistPage({ theme, pedSuggestions = [] }: PortingAssistP
                 "Total cover upto which porting benefits are applicable",
               )}
               {coverBox(
-                "Fresh cover",
+                "Additional cover",
                 Number.isFinite(enhancedPreview) ? (enhancedPreview > 0 ? inr(enhancedPreview) : "None") : "—",
                 "Above the eligible cover",
                 "amber",
-                "The part of the new cover above the eligible cover. All waiting periods start fresh on it.",
+                "The part of the porting cover above the eligible cover. All waiting periods start fresh on it.",
               )}
-              {coverBox("New cover", newSiOk ? inr(newSiNum) : "—", "", "blue")}
+              {coverBox("Porting cover", newSiOk ? inr(newSiNum) : "—", "", "blue")}
             </div>
             <div className="mt-4">
               <div className={`h-3 rounded-full overflow-hidden flex ${dark ? "bg-white/[0.08]" : "bg-[#e5eaf1]"}`}>
@@ -1112,7 +1120,7 @@ export function PortingAssistPage({ theme, pedSuggestions = [] }: PortingAssistP
                 </span>
                 <span>
                   <b className={`rounded px-1.5 py-0.5 mr-1.5 tabular-nums ${dark ? "bg-white/[0.08] text-white" : "bg-[#eef1f6] text-stone-800"}`}>{eligibleOk && newSiOk ? `${enhancedPct}%` : "–"}</b>
-                  Fresh cover
+                  Additional cover
                 </span>
               </div>
             </div>
@@ -1406,7 +1414,7 @@ function buildColumns(result: PortingResult, items: WaitingItemResult[], yearNam
   }
   const existingCount = cols.filter((c) => !c.enhanced).length;
   for (const c of cols) {
-    if (c.enhanced) c.title = "Fresh cover";
+    if (c.enhanced) c.title = "Additional cover";
     else if (existingCount > 1 && c.first.kind === "base" && c.first.effectiveFromPolicyYear && c.first.effectiveFromPolicyYear > result.joinedInPolicyYear)
       c.title = `Added ${yearName(c.first.effectiveFromPolicyYear)}`;
     else if (existingCount > 1 && c.first.kind === "bonus") c.title = "Accumulated bonus";
@@ -2066,27 +2074,27 @@ export function PortingImage({
         {figure(
           "Eligible cover",
           formatInr(r0.eligibleAmount),
-          COLOURS.existing,
+          BAR.base.solid,
           <span style={{ fontWeight: 500 }}>
             Base {formatInr(baseTotal)}
             {bonus > 0 || r0.accruedBonus > 0 ? ` + Accumulated bonus ${formatInr(r0.accruedBonus)}` : ""}
           </span>,
         )}
-        {figure("Fresh cover", r0.enhancedAmount > 0 ? formatInr(r0.enhancedAmount) : "None", COLOURS.enhanced, r0.enhancedAmount > 0 ? "Waiting periods start fresh" : undefined)}
-        {figure("New cover", formatInr(r0.newSumInsured), IMG.navy)}
+        {figure("Additional cover", r0.enhancedAmount > 0 ? formatInr(r0.enhancedAmount) : "None", BAR.enhanced.solid, r0.enhancedAmount > 0 ? "Waiting periods start fresh" : undefined)}
+        {figure("Porting cover", formatInr(r0.newSumInsured), IMG.navy)}
       </div>
       <div style={{ marginTop: 16 }}>
-        <div style={{ display: "flex", height: 32, borderRadius: 8, overflow: "hidden", background: "#eef1f6" }}>
+        <div style={{ display: "flex", height: 38, borderRadius: 12, overflow: "hidden", background: "#eef1f6" }}>
           {r0.portions.map((p, i) => (
             <div
               key={p.key}
               style={{
                 width: `${(p.amount / r0.newSumInsured) * 100}%`,
-                backgroundColor: p.kind === "base" ? COLOURS.existing : p.kind === "bonus" ? COLOURS.bonus : COLOURS.enhanced,
-                backgroundImage: BAR_MATTE,
+                backgroundColor: BAR[p.kind].solid,
+                backgroundImage: BAR[p.kind].fill,
                 opacity: p.kind === "base" ? Math.max(0.6, 1 - i * 0.18) : 1,
-                borderRight: i < r0.portions.length - 1 ? "2px solid #ffffff" : undefined,
-                color: p.kind === "enhanced" ? "#3b2300" : "#ffffff",
+                borderRight: i < r0.portions.length - 1 ? "3px solid #ffffff" : undefined,
+                color: BAR[p.kind].text,
                 fontSize: 13,
                 fontWeight: 800,
                 display: "flex",
@@ -2100,17 +2108,29 @@ export function PortingImage({
             </div>
           ))}
         </div>
+        {/* Owner (22 Dec 2026): a line showing how much of the porting cover keeps the waiting time already served. */}
+        <div style={{ marginTop: 7, height: 12, borderRadius: 999, border: "2px solid #c9cde0", background: "#ffffff", boxSizing: "border-box", padding: 1 }}>
+          {r0.carriedAmount > 0 && (
+            <div style={{ width: `${Math.min(100, (r0.carriedAmount / r0.newSumInsured) * 100)}%`, height: "100%", borderRadius: 999, backgroundImage: CARRY_LINE, backgroundColor: "#ff8400" }} />
+          )}
+        </div>
         <div style={{ display: "flex", flexWrap: "wrap", gap: "6px 20px", marginTop: 9 }}>
-          {carriedBase > 0 && pctChip(COLOURS.existing, carriedBase, "Base cover")}
-          {carriedBonus > 0 && pctChip(COLOURS.bonus, carriedBonus, "Accumulated bonus")}
-          {r0.enhancedAmount > 0 && pctChip(COLOURS.enhanced, r0.enhancedAmount, "Fresh cover")}
+          {carriedBase > 0 && pctChip(BAR.base.solid, carriedBase, "Base cover")}
+          {carriedBonus > 0 && pctChip(BAR.bonus.solid, carriedBonus, "Accumulated bonus")}
+          {r0.enhancedAmount > 0 && pctChip(BAR.enhanced.solid, r0.enhancedAmount, "Additional cover")}
+          {r0.carriedAmount > 0 && (
+            <div style={{ display: "flex", alignItems: "center", gap: 7, fontSize: 13.5, color: IMG.muted }}>
+              <span style={{ width: 18, height: 5, borderRadius: 999, backgroundImage: CARRY_LINE, backgroundColor: "#ff8400", display: "inline-block", flexShrink: 0 }} data-h2c-lift="-6" />
+              <span>Waiting periods carried forward up to <b style={{ color: IMG.ink }}>{formatInr(r0.carriedAmount)}</b></span>
+            </div>
+          )}
         </div>
         {r0.notCarriedAmount > 0 && (
-          <div style={{ fontSize: 13, color: IMG.muted, marginTop: 6 }}>As the new cover is less than the eligible cover, the waiting periods for the remaining {formatInr(r0.notCarriedAmount)} will not carry over.</div>
+          <div style={{ fontSize: 13, color: IMG.muted, marginTop: 6 }}>As the porting cover is less than the eligible cover, the waiting periods for the remaining {formatInr(r0.notCarriedAmount)} will not carry over.</div>
         )}
         {/* A3: owner's line (7 Dec 2026), moved up as the bar's tagline (22 Dec 2026). */}
         <div style={{ fontSize: 13.5, color: IMG.muted, marginTop: 12, paddingLeft: 10, borderLeft: `3px solid ${IMG.headerRule}`, lineHeight: 1.45 }}>
-          Time already served on existing cover is carried forward to the ported plan. Waiting periods on fresh cover, additional cover features like Secure benefit and Unlimited Restoration start fresh.
+          Time already served on existing cover is carried forward to the ported plan. Waiting periods on additional cover, and features like Secure benefit and Unlimited Restoration, start fresh.
         </div>
       </div>
     </div>
