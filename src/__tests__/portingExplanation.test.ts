@@ -21,7 +21,7 @@ describe("WhatsApp porting explanation", () => {
     const t = msg([{ label: "Self", input: base() }]);
     expect(t.startsWith("Your current policy has a base cover")).toBe(true);
     expect(t).not.toContain("Portability Summary");
-    expect(t).toContain("base cover of ₹10 lakh and an accrued bonus of ₹5 lakh, giving you a total eligible cover of ₹15 lakh");
+    expect(t).toContain("base cover of ₹10 lakh and an accumulated bonus of ₹5 lakh, giving you a total eligible cover of ₹15 lakh");
     expect(t).toContain("Under the recommended *HDFC ERGO Optima Secure* and *Care Supreme* policies, with a sum insured of ₹25 lakh, ₹15 lakh will be eligible");
     expect(t).toContain("The remaining ₹10 lakh is additional cover");
     expect(t).toContain("*1. Initial waiting period – 30 days*");
