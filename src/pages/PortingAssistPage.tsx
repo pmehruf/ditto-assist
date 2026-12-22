@@ -1015,7 +1015,7 @@ export function PortingAssistPage({ theme, pedSuggestions = [] }: PortingAssistP
                 <Field dark={dark} label="Base sum insured (in lakhs)">
                   {amountInput(baseSi, setBaseSi, "e.g., 10")}
                 </Field>
-                <Field dark={dark} label="Accrued bonus (in lakhs)">
+                <Field dark={dark} label="Accumulated bonus (in lakhs)">
                   {amountInput(bonus, setBonus, "e.g., 5")}
                 </Field>
               </div>
@@ -1085,9 +1085,9 @@ export function PortingAssistPage({ theme, pedSuggestions = [] }: PortingAssistP
               {coverBox(
                 "Eligible cover",
                 eligibleOk ? inr(eligiblePreview) : "—",
-                eligibleOk ? `Base ${inr(latestBase)} + Bonus ${inr(bonusNum)}` : "Base sum insured + accrued bonus",
+                eligibleOk ? `Base ${inr(latestBase)} + Bonus ${inr(bonusNum)}` : "Base sum insured + accumulated bonus",
                 "green",
-                "Current base sum insured plus accrued bonus. This part keeps the waiting-period service already earned.",
+                "Current base sum insured plus accumulated bonus. This part keeps the waiting-period service already earned.",
               )}
               {coverBox(
                 "Enhanced cover",
@@ -1407,9 +1407,9 @@ function buildColumns(result: PortingResult, items: WaitingItemResult[], yearNam
     if (c.enhanced) c.title = "Enhanced cover";
     else if (existingCount > 1 && c.first.kind === "base" && c.first.effectiveFromPolicyYear && c.first.effectiveFromPolicyYear > result.joinedInPolicyYear)
       c.title = `Added ${yearName(c.first.effectiveFromPolicyYear)}`;
-    else if (existingCount > 1 && c.first.kind === "bonus") c.title = "Accrued bonus";
+    else if (existingCount > 1 && c.first.kind === "bonus") c.title = "Accumulated bonus";
     else c.title = existingCount > 1 ? "Base cover" : "Eligible cover";
-    // The accrued bonus rides with the newest cover (see the bonus note in the result); say so in the heading.
+    // The accumulated bonus rides with the newest cover (see the bonus note in the result); say so in the heading.
     if (!c.enhanced && c.first.kind === "base" && c.title.startsWith("Added ") && c.portionKeys.includes("bonus")) c.title += " + bonus";
   }
   return cols;
@@ -1881,7 +1881,7 @@ function PortingImage({
         {show.cover && (
         <>
         <div style={{ display: "flex", gap: 10 }}>
-          {figure("Eligible cover", formatInr(result.eligibleAmount), COLOURS.existing, bonus > 0 ? "Sum insured + accrued bonus" : "Current sum insured")}
+          {figure("Eligible cover", formatInr(result.eligibleAmount), COLOURS.existing, bonus > 0 ? "Sum insured + accumulated bonus" : "Current sum insured")}
           {figure(
             "Enhanced cover",
             result.enhancedAmount > 0 ? formatInr(result.enhancedAmount) : "None",
@@ -1928,7 +1928,7 @@ function PortingImage({
                   ),
                 )
               : legend(COLOURS.existing, "Base cover", baseTotal, show.years ? `(${yearsText(base[0]?.completedYears ?? result.completedYears)})` : undefined)}
-            {bonus > 0 && legend(COLOURS.bonus, "Accrued bonus", bonus)}
+            {bonus > 0 && legend(COLOURS.bonus, "Accumulated bonus", bonus)}
             {result.enhancedAmount > 0 && legend(COLOURS.enhanced, "Enhanced cover", result.enhancedAmount)}
           </div>
           {result.notCarriedAmount > 0 && (

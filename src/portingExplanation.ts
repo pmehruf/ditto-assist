@@ -99,7 +99,7 @@ function coverParagraphs(r: PortingResult, planNames: string[]): string[] {
   const out: string[] = [];
   if (r.accruedBonus > 0) {
     out.push(
-      `Your current policy has a base cover of ${formatInr(r.currentBaseSumInsured)} and an accrued bonus of ${formatInr(r.accruedBonus)}, giving you a total eligible cover of ${formatInr(r.eligibleAmount)}.`,
+      `Your current policy has a base cover of ${formatInr(r.currentBaseSumInsured)} and an accumulated bonus of ${formatInr(r.accruedBonus)}, giving you a total eligible cover of ${formatInr(r.eligibleAmount)}.`,
     );
   } else {
     out.push(`Your current policy has a base cover of ${formatInr(r.currentBaseSumInsured)}, which is your eligible cover for porting.`);
