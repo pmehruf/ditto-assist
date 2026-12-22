@@ -2056,25 +2056,6 @@ export function PortingImage({
       <span>{label}</span>
     </div>
   );
-  /**
-   * Owner (22 Dec 2026): show what share of the porting cover gets the
-   * carry-forward benefit, as a bracket over the bar, instead of each part's %.
-   */
-  const carriedShare = Math.min(1, r0.carriedAmount / r0.newSumInsured);
-  const bracket = (share: number, colour: string, title: string, detail: string, align: "left" | "right") => (
-    <div style={{ width: `${share * 100}%`, minWidth: 0, padding: align === "left" ? "0 3px 0 0" : "0 0 0 3px", boxSizing: "border-box" }}>
-      <div style={{ fontSize: 13.5, color: IMG.ink, textAlign: share < 0.3 ? align : "center", whiteSpace: "nowrap", marginBottom: 4 }}>
-        <span style={{ fontWeight: 800, color: colour }}>{title}</span> <span style={{ color: IMG.muted }}>{detail}</span>
-      </div>
-      <div style={{ height: 7, borderTop: `2px solid ${colour}`, borderLeft: `2px solid ${colour}`, borderRight: `2px solid ${colour}`, borderRadius: "4px 4px 0 0" }} />
-    </div>
-  );
-  const benefitBracket = (
-    <div style={{ display: "flex", alignItems: "flex-end", marginBottom: 5 }}>
-      {r0.carriedAmount > 0 && bracket(carriedShare, IMG.tone.done.fg, `${Math.round(carriedShare * 100)}% of porting cover`, `· ${formatInr(r0.carriedAmount)} keeps time served`, "left")}
-      {carriedShare < 1 && bracket(1 - carriedShare, IMG.tone.fresh.fg, `${100 - Math.round(carriedShare * 100)}%`, `· ${formatInr(r0.newSumInsured - r0.carriedAmount)} starts fresh`, "right")}
-    </div>
-  );
   const carriedBase = r0.portions.filter((p) => p.kind === "base").reduce((s, p) => s + p.amount, 0);
   const carriedBonus = r0.portions.find((p) => p.kind === "bonus")?.amount ?? 0;
   const coverSection = (
@@ -2093,7 +2074,6 @@ export function PortingImage({
         {figure("Porting cover", formatInr(r0.newSumInsured), IMG.navy)}
       </div>
       <div style={{ marginTop: 16 }}>
-        {benefitBracket}
         <div style={{ display: "flex", height: 32, borderRadius: 8, overflow: "hidden", background: "#eef1f6" }}>
           {r0.portions.map((p, i) => (
             <div
