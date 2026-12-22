@@ -43,7 +43,7 @@ import {
   type WaitingItemResult,
   type CoverPortion,
 } from "../portingAssistEngine";
-import { PORTING_DISCLAIMER_TEXT, buildWhatsAppExplanation, joinNames } from "../portingExplanation";
+import { PORTING_BONUS_NOTE_TEXT, PORTING_DISCLAIMER_TEXT, buildWhatsAppExplanation, joinNames } from "../portingExplanation";
 import { getPolicyYearInfo, engineYearAtPorting, formatDate, todayLocal, toIso, type PolicyYearInfo } from "../portingPolicyYear";
 
 interface PortingAssistPageProps {
@@ -1079,24 +1079,24 @@ export function PortingAssistPage({ theme, pedSuggestions = [] }: PortingAssistP
         {card(
           <Calculator className="w-5 h-5" />,
           "3. Cover Calculation",
-          "Split of the new sum insured into eligible (ported) cover and enhanced cover",
+          "Split of the new cover into eligible cover and enhanced cover",
           <div>
             <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
               {coverBox(
-                "Eligible (ported) cover",
+                "Eligible cover",
                 eligibleOk ? inr(eligiblePreview) : "—",
-                eligibleOk ? `(Base ${inr(latestBase)} + Bonus ${inr(bonusNum)})` : "Base sum insured + accrued bonus",
+                eligibleOk ? `Base ${inr(latestBase)} + Bonus ${inr(bonusNum)}` : "Base sum insured + accrued bonus",
                 "green",
                 "Current base sum insured plus accrued bonus. This part keeps the waiting-period service already earned.",
               )}
               {coverBox(
                 "Enhanced cover",
                 Number.isFinite(enhancedPreview) ? (enhancedPreview > 0 ? inr(enhancedPreview) : "None") : "—",
-                "(Additional cover)",
+                "Above the eligible cover",
                 "amber",
                 "The part of the new sum insured above the eligible cover. It starts fresh waiting periods.",
               )}
-              {coverBox("New sum insured", newSiOk ? inr(newSiNum) : "—", "", "blue")}
+              {coverBox("New cover", newSiOk ? inr(newSiNum) : "—", "", "blue")}
             </div>
             <div className="mt-4">
               <div className={`h-3 rounded-full overflow-hidden flex ${dark ? "bg-white/[0.08]" : "bg-[#e5eaf1]"}`}>
@@ -1882,13 +1882,13 @@ function PortingImage({
         <>
         <div style={{ display: "flex", gap: 10 }}>
           {figure("Eligible cover", formatInr(result.eligibleAmount), COLOURS.existing, bonus > 0 ? "Sum insured + accrued bonus" : "Current sum insured")}
-          {figure("New sum insured", formatInr(result.newSumInsured), IMG.navy)}
           {figure(
             "Enhanced cover",
             result.enhancedAmount > 0 ? formatInr(result.enhancedAmount) : "None",
             COLOURS.enhanced,
             result.enhancedAmount > 0 ? "Waiting periods start fresh" : undefined,
           )}
+          {figure("New cover", formatInr(result.newSumInsured), IMG.navy)}
         </div>
 
         <div style={{ marginTop: 16 }}>
@@ -2072,11 +2072,14 @@ function PortingImage({
             </div>
           )}
           <div style={{ background: IMG.soft, borderTop: `1px solid ${IMG.line}`, padding: "10px 26px", fontSize: 13, color: IMG.muted }}>
-            {/* Owner's wording (7 Dec 2026); disclaimer replaced with the owner's 11 Dec 2026 wording. */}
+            {/* Owner's wording (7 Dec 2026); disclaimer + note replaced with the owner's 22 Dec 2026 wording. */}
             Time already served on existing cover is carried forward to the ported plan. Waiting periods on enhanced cover, additional cover features like Secure benefit and
             Unlimited Restoration start fresh.
             <div style={{ marginTop: 4 }}>
               <b style={{ color: IMG.ink }}>Disclaimer:</b> {PORTING_DISCLAIMER_TEXT}
+            </div>
+            <div style={{ marginTop: 2 }}>
+              <b style={{ color: IMG.ink }}>Note:</b> {PORTING_BONUS_NOTE_TEXT}
             </div>
           </div>
         </div>
