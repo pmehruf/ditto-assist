@@ -1690,7 +1690,7 @@ const IMG = {
   } as Record<Tone, { bg: string; fg: string }>,
 };
 
-export type TenureLayout = "chips" | "table" | "side";
+export type TenureLayout = "chips" | "table";
 export function PortingImage({
   tenureLayout = "chips",
   outcomes,
@@ -2029,20 +2029,6 @@ export function PortingImage({
         </div>
       </>,
     );
-  const tenureCard = () => (
-    <div style={{ border: `1px solid ${IMG.line}`, borderRadius: 10, overflow: "hidden", alignSelf: "start" }}>
-      <div style={{ ...headCell, background: IMG.soft, borderBottom: `1px solid ${IMG.line}` }}>MEMBER TENURE</div>
-      {outcomes.map((o, idx) => {
-        const t = tenureOf(o);
-        return (
-          <div key={o.id} style={{ padding: "6px 12px 10px", borderTop: idx ? `1px solid ${IMG.line}` : undefined }}>
-            {leadText(o.label, `${t.since} · ${t.served}`)}
-          </div>
-        );
-      })}
-    </div>
-  );
-
   const generalSections = combined
     ? [combinedSection(), ...generalKeys.slice(2).map(generalSection)]
     : generalKeys.map(generalSection);
@@ -2190,22 +2176,9 @@ export function PortingImage({
           <div style={{ background: "#ffffff", borderTop: `3px solid ${IMG.headerRule}`, borderRadius: 14, overflow: "hidden", boxShadow: "0 14px 34px rgba(0,0,0,0.28)" }}>
             {coverSection}
             {tenureLayout === "chips" && tenureChips()}
-            {tenureLayout === "side" ? (
-              <div style={{ borderTop: `1px solid ${IMG.line}`, padding: "16px 26px 18px", display: "grid", gridTemplateColumns: "minmax(0,1fr) 250px", gap: 16, alignItems: "start" }}>
-                <div style={{ minWidth: 0 }}>
-                  {generalSections.map((s, i) => (
-                    <div key={s.key} style={{ marginTop: i ? 16 : 0 }}>
-                      {s.body}
-                    </div>
-                  ))}
-                </div>
-                {tenureCard()}
-              </div>
-            ) : (
-              generalSections.map((s) => section(s.key, s.body))
-            )}
-            {pedSection()}
             {tenureLayout === "table" && tenureTable()}
+            {generalSections.map((s) => section(s.key, s.body))}
+            {pedSection()}
             {imageNotes.length > 0 && (
               <div style={{ padding: "14px 26px 16px", borderTop: `1px solid ${IMG.line}` }}>
                 <div style={{ fontSize: 15.5, fontWeight: 800, color: IMG.ink, marginBottom: 6 }}>Good to know</div>
