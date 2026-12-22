@@ -178,14 +178,6 @@ const COLOURS = { existing: "#2563eb", bonus: "#0d9488", enhanced: "#e89d24" };
  * (A landscape trial was tried and dropped.)
  */
 const IMAGE_WIDTH = 960;
-/** Image cover bar (owner's reference, 22 Dec 2026): deep cerulean, turquoise, soft peach. */
-const BAR = {
-  base: { solid: "#0889b0", fill: "linear-gradient(170deg, #0a95bf 0%, #067090 100%)", text: "#ffffff" },
-  bonus: { solid: "#2cc2c2", fill: "linear-gradient(170deg, #38d0cf 0%, #23afae 100%)", text: "#ffffff" },
-  enhanced: { solid: "#f8ae68", fill: "linear-gradient(170deg, #ffbe7e 0%, #f3a55c 100%)", text: "#6b3a06" },
-} as const;
-/** The carry-forward line under the bar. */
-const CARRY_LINE = "linear-gradient(90deg, #ff4a00 0%, #ff8400 45%, #ffc100 85%, rgba(255,193,0,0.25) 100%)";
 const BAR_MATTE = "linear-gradient(rgba(30,41,59,0.05), rgba(30,41,59,0.05))";
 
 // ─── Small layout helpers (outside the page so inputs keep focus) ───────────
@@ -2058,12 +2050,29 @@ export function PortingImage({
     </div>
   );
   const pct = (amount: number) => `${Math.round((amount / r0.newSumInsured) * 100)}%`;
-  /** The input form's "% covered" chips under the bar. */
-  const pctChip = (colour: string, amount: number, label: string) => (
+  const legendItem = (colour: string, label: string) => (
     <div key={label} style={{ display: "flex", alignItems: "center", gap: 7, fontSize: 13.5, color: IMG.muted }}>
-      <span style={{ width: 9, height: 9, borderRadius: 3, background: colour, display: "inline-block", flexShrink: 0 }} data-h2c-lift="-6" />
-      <span style={{ background: "#eef1f6", color: IMG.ink, fontWeight: 800, borderRadius: 4, padding: "1px 6px 4px", fontVariantNumeric: "tabular-nums" }}>{pct(amount)}</span>
+      <span style={{ width: 9, height: 9, borderRadius: 3, background: colour, display: "inline-block", flexShrink: 0 }} data-h2c-lift="-2" />
       <span>{label}</span>
+    </div>
+  );
+  /**
+   * Owner (22 Dec 2026): show what share of the porting cover gets the
+   * carry-forward benefit, as a bracket over the bar, instead of each part's %.
+   */
+  const carriedShare = Math.min(1, r0.carriedAmount / r0.newSumInsured);
+  const bracket = (share: number, colour: string, title: string, detail: string, align: "left" | "right") => (
+    <div style={{ width: `${share * 100}%`, minWidth: 0, padding: align === "left" ? "0 3px 0 0" : "0 0 0 3px", boxSizing: "border-box" }}>
+      <div style={{ fontSize: 13.5, color: IMG.ink, textAlign: share < 0.3 ? align : "center", whiteSpace: "nowrap", marginBottom: 4 }}>
+        <span style={{ fontWeight: 800, color: colour }}>{title}</span> <span style={{ color: IMG.muted }}>{detail}</span>
+      </div>
+      <div style={{ height: 7, borderTop: `2px solid ${colour}`, borderLeft: `2px solid ${colour}`, borderRight: `2px solid ${colour}`, borderRadius: "4px 4px 0 0" }} />
+    </div>
+  );
+  const benefitBracket = (
+    <div style={{ display: "flex", alignItems: "flex-end", marginBottom: 5 }}>
+      {r0.carriedAmount > 0 && bracket(carriedShare, IMG.tone.done.fg, `${Math.round(carriedShare * 100)}% of porting cover`, `· ${formatInr(r0.carriedAmount)} keeps time served`, "left")}
+      {carriedShare < 1 && bracket(1 - carriedShare, IMG.tone.fresh.fg, `${100 - Math.round(carriedShare * 100)}%`, `· ${formatInr(r0.newSumInsured - r0.carriedAmount)} starts fresh`, "right")}
     </div>
   );
   const carriedBase = r0.portions.filter((p) => p.kind === "base").reduce((s, p) => s + p.amount, 0);
@@ -2074,27 +2083,28 @@ export function PortingImage({
         {figure(
           "Eligible cover",
           formatInr(r0.eligibleAmount),
-          BAR.base.solid,
+          COLOURS.existing,
           <span style={{ fontWeight: 500 }}>
             Base {formatInr(baseTotal)}
             {bonus > 0 || r0.accruedBonus > 0 ? ` + Accumulated bonus ${formatInr(r0.accruedBonus)}` : ""}
           </span>,
         )}
-        {figure("Additional cover", r0.enhancedAmount > 0 ? formatInr(r0.enhancedAmount) : "None", BAR.enhanced.solid, r0.enhancedAmount > 0 ? "Waiting periods start fresh" : undefined)}
+        {figure("Additional cover", r0.enhancedAmount > 0 ? formatInr(r0.enhancedAmount) : "None", COLOURS.enhanced, r0.enhancedAmount > 0 ? "Waiting periods start fresh" : undefined)}
         {figure("Porting cover", formatInr(r0.newSumInsured), IMG.navy)}
       </div>
       <div style={{ marginTop: 16 }}>
-        <div style={{ display: "flex", height: 38, borderRadius: 12, overflow: "hidden", background: "#eef1f6" }}>
+        {benefitBracket}
+        <div style={{ display: "flex", height: 32, borderRadius: 8, overflow: "hidden", background: "#eef1f6" }}>
           {r0.portions.map((p, i) => (
             <div
               key={p.key}
               style={{
                 width: `${(p.amount / r0.newSumInsured) * 100}%`,
-                backgroundColor: BAR[p.kind].solid,
-                backgroundImage: BAR[p.kind].fill,
+                backgroundColor: p.kind === "base" ? COLOURS.existing : p.kind === "bonus" ? COLOURS.bonus : COLOURS.enhanced,
+                backgroundImage: BAR_MATTE,
                 opacity: p.kind === "base" ? Math.max(0.6, 1 - i * 0.18) : 1,
-                borderRight: i < r0.portions.length - 1 ? "3px solid #ffffff" : undefined,
-                color: BAR[p.kind].text,
+                borderRight: i < r0.portions.length - 1 ? "2px solid #ffffff" : undefined,
+                color: p.kind === "enhanced" ? "#3b2300" : "#ffffff",
                 fontSize: 13,
                 fontWeight: 800,
                 display: "flex",
@@ -2108,22 +2118,10 @@ export function PortingImage({
             </div>
           ))}
         </div>
-        {/* Owner (22 Dec 2026): a line showing how much of the porting cover keeps the waiting time already served. */}
-        <div style={{ marginTop: 7, height: 12, borderRadius: 999, border: "2px solid #c9cde0", background: "#ffffff", boxSizing: "border-box", padding: 1 }}>
-          {r0.carriedAmount > 0 && (
-            <div style={{ width: `${Math.min(100, (r0.carriedAmount / r0.newSumInsured) * 100)}%`, height: "100%", borderRadius: 999, backgroundImage: CARRY_LINE, backgroundColor: "#ff8400" }} />
-          )}
-        </div>
         <div style={{ display: "flex", flexWrap: "wrap", gap: "6px 20px", marginTop: 9 }}>
-          {carriedBase > 0 && pctChip(BAR.base.solid, carriedBase, "Base cover")}
-          {carriedBonus > 0 && pctChip(BAR.bonus.solid, carriedBonus, "Accumulated bonus")}
-          {r0.enhancedAmount > 0 && pctChip(BAR.enhanced.solid, r0.enhancedAmount, "Additional cover")}
-          {r0.carriedAmount > 0 && (
-            <div style={{ display: "flex", alignItems: "center", gap: 7, fontSize: 13.5, color: IMG.muted }}>
-              <span style={{ width: 18, height: 5, borderRadius: 999, backgroundImage: CARRY_LINE, backgroundColor: "#ff8400", display: "inline-block", flexShrink: 0 }} data-h2c-lift="-6" />
-              <span>Waiting periods carried forward up to <b style={{ color: IMG.ink }}>{formatInr(r0.carriedAmount)}</b></span>
-            </div>
-          )}
+          {carriedBase > 0 && legendItem(COLOURS.existing, "Base cover")}
+          {carriedBonus > 0 && legendItem(COLOURS.bonus, "Accumulated bonus")}
+          {r0.enhancedAmount > 0 && legendItem(COLOURS.enhanced, "Additional cover")}
         </div>
         {r0.notCarriedAmount > 0 && (
           <div style={{ fontSize: 13, color: IMG.muted, marginTop: 6 }}>As the porting cover is less than the eligible cover, the waiting periods for the remaining {formatInr(r0.notCarriedAmount)} will not carry over.</div>
