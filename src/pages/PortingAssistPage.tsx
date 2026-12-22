@@ -1719,8 +1719,12 @@ export function PortingImage({
   const [status, setStatus] = useState<{ text: string; error: boolean }>({ text: "", error: false });
   const many = outcomes.length > 1;
   /** Main title size: steps down for long or multiple plan names so they fit on one line where possible. */
-  const portingTitleLength = `${currentPlanName || "Current policy"} → ${portingPlanNames.length ? joinNames(portingPlanNames) : "New plan"}`.length;
-  const portingTitleSize = portingTitleLength > 60 ? 19 : portingTitleLength > 46 ? 21 : 23;
+  // Owner (22 Dec 2026): no insurer brand on the new plan names in the image title.
+  const titlePlans = portingPlanNames.length ? joinNames(portingPlanNames.map((n) => n.replace(/^\s*HDFC\s+ERGO\s+/i, ""))) : "New plan";
+  const titleCurrent = currentPlanName || "Current policy";
+  const portingTitleLength = `${titleCurrent} → ${titlePlans}`.length;
+  // Long titles step down in size and wrap onto a second line; the header grows with them.
+  const portingTitleSize = portingTitleLength > 70 ? 20 : portingTitleLength > 52 ? 22 : 24;
   const common = commonRowKeys(outcomes, yearName);
   const finest = many ? finestOutcome(outcomes).result : outcomes[0].result;
 
@@ -1743,8 +1747,9 @@ export function PortingImage({
       const fontSpecs = collectFontSpecs(target);
       if (!(await ensureMainFontsReady(fontSpecs))) throw new ExportFontsNotReadyError();
       const canvas = await html2canvas(target, {
-        // The image is square-edged and fully painted, so nothing shows through.
-        backgroundColor: ILLUSTRATION_FRAME_SOLID,
+        // Rounded outer corners (owner, 22 Dec 2026): leave the canvas
+        // transparent so the corners outside the curve stay see-through.
+        backgroundColor: null,
         scale: 3,
         onclone: async (cloneDoc: Document) => {
           // html2canvas ignores CSS `zoom` (src/utils/autoZoom.ts): it would
@@ -2139,7 +2144,7 @@ export function PortingImage({
         {status.text && <span className={`text-[12px] ${status.error ? "text-red-500" : textMuted}`}>{status.text}</span>}
       </div>
       <div className="overflow-x-auto">
-        {/* A1: the same branded frame as Cover Projection Assist (navy fading to teal), thick enough to read as a frame. Square outer edge. */}
+        {/* A1: the same branded frame as Cover Projection Assist (navy fading to teal), thick enough to read as a frame. Rounded outer corners. */}
         <div
           ref={ref}
           style={{
@@ -2152,18 +2157,20 @@ export function PortingImage({
             backgroundPosition: "center",
             padding: "0 18px 18px",
             boxSizing: "border-box",
+            borderRadius: 22,
+            overflow: "hidden",
             fontFamily: "Manrope, sans-serif",
           }}
         >
           {/* A9: title on the left, policy dates in the top-right corner. */}
-          <div style={{ padding: "22px 8px 18px", display: "flex", justifyContent: "space-between", alignItems: "flex-start", gap: 24 }}>
+          <div style={{ padding: "34px 10px 30px", display: "flex", justifyContent: "space-between", alignItems: "flex-start", gap: 32 }}>
             <div style={{ minWidth: 0 }}>
-              <div style={{ fontSize: 12.5, fontWeight: 800, letterSpacing: 1.4, color: "rgba(255,255,255,0.78)" }}>PORTING SUMMARY</div>
-              <div style={{ fontSize: portingTitleSize, fontWeight: 800, color: "#ffffff", marginTop: 6, lineHeight: 1.25 }}>
-                {currentPlanName || "Current policy"} <span style={{ color: "#38bdf8" }}>→</span> {portingPlanNames.length ? joinNames(portingPlanNames) : "New plan"}
+              <div style={{ fontSize: 13, fontWeight: 800, letterSpacing: 1.5, color: "rgba(255,255,255,0.78)" }}>PORTING SUMMARY</div>
+              <div style={{ fontSize: portingTitleSize, fontWeight: 800, color: "#ffffff", marginTop: 10, lineHeight: 1.35 }}>
+                {titleCurrent} <span style={{ color: "#38bdf8" }}>→</span> {titlePlans}
               </div>
             </div>
-            <div style={{ flexShrink: 0, textAlign: "right", fontSize: 13.5, lineHeight: 1.6, color: "rgba(255,255,255,0.72)", paddingTop: 1 }}>
+            <div style={{ flexShrink: 0, textAlign: "right", fontSize: 14, lineHeight: 1.75, color: "rgba(255,255,255,0.72)", paddingTop: 2 }}>
               <div>
                 Holding since <span style={{ color: "#ffffff", fontWeight: 700 }}>{holdingSince}</span>
               </div>
