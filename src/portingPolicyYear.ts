@@ -73,8 +73,15 @@ export interface PolicyYearInfo {
   runningPolicyYear: number;
   runningYearStart: CalendarDate;
   runningYearEnd: CalendarDate;
-  /** Next renewal = the date porting takes effect. */
+  /** Next anniversary: the first day of the ported policy (porting takes effect). */
   portingRenewal: CalendarDate;
+  /**
+   * Renewal date shown to people: the last day of the running policy year,
+   * start date + N years − 1 day (owner, 22 Dec 2026). Cover starts at
+   * 12:00 AM on the start date and ends at 11:59 PM on this day, e.g.
+   * holding since 11 Dec 2024 → renewal on 10 Dec 2027.
+   */
+  renewalDate: CalendarDate;
   /** Completed policy years at the porting renewal. */
   completedYearsAtPorting: number;
   /** Policy years that have commenced by today: year number, its start date and calendar-year label. */
@@ -104,6 +111,7 @@ export function getPolicyYearInfo(startIso: string, today: CalendarDate): Policy
     runningYearStart: anniversary(start, n),
     runningYearEnd: dayBefore(portingRenewal),
     portingRenewal,
+    renewalDate: dayBefore(portingRenewal),
     completedYearsAtPorting: runningPolicyYear,
     commencedYears,
   };

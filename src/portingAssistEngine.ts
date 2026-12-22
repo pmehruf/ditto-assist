@@ -15,9 +15,9 @@
 //  1. One cover amount: the current base sum insured, held since the person
 //     joined. Sum insured changes during the policy are NOT modelled (owner,
 //     7 Dec 2026: too policy-specific to track; keep a single-cover view).
-//  2. Accrued bonus (cumulative, no-claim or any other bonus) also counts towards the amount eligible for
+//  2. Accumulated bonus (cumulative, no-claim or any other bonus) also counts towards the amount eligible for
 //     continuity credit, with the same years held as the base cover.
-//  3. Eligible amount = existing base sum insured + accrued bonus. Anything
+//  3. Eligible amount = existing base sum insured + accumulated bonus. Anything
 //     the new plan adds beyond that is ENHANCED cover: no prior history, so
 //     every waiting period starts fresh on it.
 //  4. If the new sum insured is lower than the eligible amount, the base
@@ -149,7 +149,7 @@ export interface PortingResult {
   completedYears: number;
   currentBaseSumInsured: number;
   accruedBonus: number;
-  /** Existing base sum insured + accrued bonus. */
+  /** Existing base sum insured + accumulated bonus. */
   eligibleAmount: number;
   /** Part of the new sum insured that carries continuity credit. */
   carriedAmount: number;
@@ -189,7 +189,7 @@ export function validatePortingInput(input: PortingInput): string[] {
 
   if (!isAmount(input.baseSumInsured) || input.baseSumInsured <= 0) errors.push("Enter the current base sum insured (more than ₹0).");
 
-  if (!isAmount(input.accruedBonus)) errors.push("Accrued bonus must be ₹0 or more.");
+  if (!isAmount(input.accruedBonus)) errors.push("Accumulated bonus must be ₹0 or more.");
   if (!isAmount(input.newSumInsured) || input.newSumInsured <= 0) errors.push("New plan sum insured must be more than ₹0.");
 
   const w = input.newPlanWaiting;
@@ -295,7 +295,7 @@ export function calculatePorting(input: PortingInput): PortingResult {
     existing.push({
       key: "bonus",
       kind: "bonus",
-      label: "Accrued bonus",
+      label: "Accumulated bonus",
       amount: input.accruedBonus,
       effectiveFromPolicyYear: null,
       completedYears,
@@ -319,7 +319,7 @@ export function calculatePorting(input: PortingInput): PortingResult {
     portions.push({
       key: "enhanced",
       kind: "enhanced",
-      label: "Enhanced cover (new at porting)",
+      label: "Fresh cover (new at porting)",
       amount: enhancedAmount,
       effectiveFromPolicyYear: null,
       completedYears: 0,
@@ -446,11 +446,11 @@ export function buildCustomerExplanation(result: PortingResult, opts: { newPlanN
   lines.push(
     `By the porting renewal you will have served ${yearsText(result.completedYears)}${result.joinedInPolicyYear > 1 ? " under your current policy" : ""}, and this time counts towards your waiting periods.`,
   );
-  const bonusPart = result.accruedBonus > 0 ? ` (${formatInr(result.currentBaseSumInsured)} sum insured + ${formatInr(result.accruedBonus)} accrued bonus)` : "";
+  const bonusPart = result.accruedBonus > 0 ? ` (${formatInr(result.currentBaseSumInsured)} sum insured + ${formatInr(result.accruedBonus)} accumulated bonus)` : "";
   lines.push(`Cover that keeps the waiting time already served: up to ${formatInr(result.eligibleAmount)}${bonusPart}.`);
   if (result.enhancedAmount > 0) {
     lines.push(
-      `Your new sum insured is ${formatInr(result.newSumInsured)}. Of this, ${formatInr(result.carriedAmount)} keeps the waiting time already served and the extra ${formatInr(result.enhancedAmount)} is new (enhanced) cover, where all waiting periods start fresh.`,
+      `Your new sum insured is ${formatInr(result.newSumInsured)}. Of this, ${formatInr(result.carriedAmount)} keeps the waiting time already served and the extra ${formatInr(result.enhancedAmount)} is fresh cover, where all waiting periods start fresh.`,
     );
   } else if (result.notCarriedAmount > 0) {
     lines.push(

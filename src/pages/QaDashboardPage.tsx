@@ -254,11 +254,23 @@ function recentMonthOptions(count: number): { value: string; label: string }[] {
   }
   return out;
 }
+// The last-picked month is remembered per browser, but only within the QA
+// month it was picked in. Once a new QA month starts (the 26th from Dec
+// 2026, see qaMonthOf), the dashboard opens on the new current month again
+// instead of staying stuck on an older month picked weeks ago. Stored as
+// "<selection>|<QA month it was saved in>"; an older plain value (no "|")
+// counts as saved in an earlier month.
 const MONTH_SELECTION_STORAGE_KEY = "qa_dashboard_month_selection";
+function encodeStoredMonthSelection(selection: string): string {
+  return `${selection}|${currentMonthKey()}`;
+}
 function loadStoredMonthSelection(): string {
   try {
     const raw = window.localStorage.getItem(MONTH_SELECTION_STORAGE_KEY);
-    if (raw) return raw;
+    if (raw) {
+      const [selection, savedInMonth] = raw.split("|");
+      if (selection && savedInMonth === currentMonthKey()) return selection;
+    }
   } catch {
     /* ignore */
   }
@@ -1122,7 +1134,7 @@ export function QaDashboardPage({ theme }: QaDashboardPageProps) {
   }, [dates]);
   useEffect(() => {
     try {
-      window.localStorage.setItem(MONTH_SELECTION_STORAGE_KEY, monthSelection);
+      window.localStorage.setItem(MONTH_SELECTION_STORAGE_KEY, encodeStoredMonthSelection(monthSelection));
     } catch {
       /* ignore quota errors */
     }
@@ -1457,7 +1469,7 @@ export function QaDashboardPage({ theme }: QaDashboardPageProps) {
         <span className="flex items-center gap-1">
           <Calendar className="w-3 h-3" /> Month
         </span>
-        <CustomSelect value={monthSelection} onChange={handleMonthSelectionChange} theme={theme} triggerClassName={selectTriggerClass} options={monthOptions} />
+        <CustomSelect value={monthSelection} onChange={handleMonthSelectionChange} theme={theme} triggerClassName={selectTriggerClass} options={monthOptions} scrollToSelectedOnOpen={false} />
       </label>
       {(["checkedFrom", "checkedTo", "tillDate"] as const).map((field) => (
         <label key={field} className="flex-1 min-w-[130px] flex flex-col gap-1 text-[11px] font-bold text-content-muted">
@@ -1567,7 +1579,7 @@ export function QaDashboardPage({ theme }: QaDashboardPageProps) {
             <span className="flex items-center gap-1">
               <Calendar className="w-3 h-3" /> Month
             </span>
-            <CustomSelect value={monthSelection} onChange={handleMonthSelectionChange} theme={theme} triggerClassName={selectTriggerClass} options={monthOptions} />
+            <CustomSelect value={monthSelection} onChange={handleMonthSelectionChange} theme={theme} triggerClassName={selectTriggerClass} options={monthOptions} scrollToSelectedOnOpen={false} />
           </label>
           {(["checkedFrom", "checkedTo", "tillDate"] as const).map((field) => (
             <label key={field} className="flex-1 min-w-[130px] flex flex-col gap-1 text-[11px] font-bold text-content-muted">
@@ -1809,7 +1821,7 @@ export function QaDashboardPage({ theme }: QaDashboardPageProps) {
               <span className="flex items-center gap-1">
                 <Calendar className="w-3 h-3" /> Month
               </span>
-              <CustomSelect value={monthSelection} onChange={handleMonthSelectionChange} theme={theme} triggerClassName={selectTriggerClass} options={monthOptions} />
+              <CustomSelect value={monthSelection} onChange={handleMonthSelectionChange} theme={theme} triggerClassName={selectTriggerClass} options={monthOptions} scrollToSelectedOnOpen={false} />
             </label>
             {(["checkedFrom", "checkedTo", "tillDate"] as const).map((field) => (
               <label key={field} className="flex-1 min-w-[130px] flex flex-col gap-1 text-[11px] font-bold text-content-muted">

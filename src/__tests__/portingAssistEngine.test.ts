@@ -169,8 +169,8 @@ describe("Porting Assist – validation and text", () => {
   it("explains the worked example in plain words", () => {
     const r = calculatePorting(base({ accruedBonus: 5 * L, newSumInsured: 20 * L, peds: [{ id: "a", name: "Asthma", declaredInPolicyYear: 1 }] }));
     const text = buildCustomerExplanation(r, { newPlanName: "Optima Secure" });
-    expect(text).toContain("up to ₹15 lakh (₹10 lakh sum insured + ₹5 lakh accrued bonus)");
-    expect(text).toContain("the extra ₹5 lakh is new (enhanced) cover");
+    expect(text).toContain("up to ₹15 lakh (₹10 lakh sum insured + ₹5 lakh accumulated bonus)");
+    expect(text).toContain("the extra ₹5 lakh is fresh cover");
     expect(text).toContain("Asthma – pre-existing condition (3 years): already served on ₹15 lakh; 3 years to serve on ₹5 lakh.");
   });
 });
