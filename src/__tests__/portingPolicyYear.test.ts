@@ -59,4 +59,26 @@ describe("policy year from start date", () => {
     expect(getPolicyYearInfo("2026-02-30", day("2026-12-04"))).toBe("invalid");
     expect(getPolicyYearInfo("2027-01-01", day("2026-12-04"))).toBe("future");
   });
+
+  it("renewal date = start + N years − 1 day (owner's example: since 11 Dec 2024 → 10 Dec 2027)", () => {
+    const i = info("2024-12-11", "2026-12-22");
+    expect(toIso(i.renewalDate)).toBe("2027-12-10");
+    // The ported policy itself still starts on the anniversary.
+    expect(toIso(i.portingRenewal)).toBe("2027-12-11");
+    // On the anniversary day a new year has begun, so the renewal moves a year on.
+    expect(toIso(info("2024-12-11", "2026-12-11").renewalDate)).toBe("2027-12-10");
+    expect(toIso(info("2024-12-11", "2026-12-10").renewalDate)).toBe("2026-12-10");
+  });
+
+  it("renewal date across month and year ends", () => {
+    expect(toIso(info("2024-01-01", "2026-06-01").renewalDate)).toBe("2026-12-31");
+    expect(toIso(info("2024-03-01", "2026-06-01").renewalDate)).toBe("2027-02-28");
+    expect(toIso(info("2023-03-01", "2027-06-01").renewalDate)).toBe("2028-02-29");
+  });
+
+  it("29 Feb start: renewal is the day before the anniversary (28 Feb in non-leap years, so 27 Feb)", () => {
+    expect(toIso(info("2024-02-29", "2024-06-01").renewalDate)).toBe("2025-02-27");
+    expect(toIso(info("2024-02-29", "2027-06-01").renewalDate)).toBe("2028-02-28");
+    expect(toIso(info("2024-02-29", "2028-02-29").renewalDate)).toBe("2029-02-27");
+  });
 });

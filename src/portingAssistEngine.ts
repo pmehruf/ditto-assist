@@ -319,7 +319,7 @@ export function calculatePorting(input: PortingInput): PortingResult {
     portions.push({
       key: "enhanced",
       kind: "enhanced",
-      label: "Enhanced cover (new at porting)",
+      label: "Fresh cover (new at porting)",
       amount: enhancedAmount,
       effectiveFromPolicyYear: null,
       completedYears: 0,
@@ -450,7 +450,7 @@ export function buildCustomerExplanation(result: PortingResult, opts: { newPlanN
   lines.push(`Cover that keeps the waiting time already served: up to ${formatInr(result.eligibleAmount)}${bonusPart}.`);
   if (result.enhancedAmount > 0) {
     lines.push(
-      `Your new sum insured is ${formatInr(result.newSumInsured)}. Of this, ${formatInr(result.carriedAmount)} keeps the waiting time already served and the extra ${formatInr(result.enhancedAmount)} is new (enhanced) cover, where all waiting periods start fresh.`,
+      `Your new sum insured is ${formatInr(result.newSumInsured)}. Of this, ${formatInr(result.carriedAmount)} keeps the waiting time already served and the extra ${formatInr(result.enhancedAmount)} is fresh cover, where all waiting periods start fresh.`,
     );
   } else if (result.notCarriedAmount > 0) {
     lines.push(

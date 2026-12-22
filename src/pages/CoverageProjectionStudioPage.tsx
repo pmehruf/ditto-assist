@@ -19,6 +19,8 @@ import {
   waitForCloneFontsToMatch,
   svgDataUriToPngDataUri,
   downloadImageBlob,
+  ILLUSTRATION_FRAME_SOLID,
+  ILLUSTRATION_FRAME_GRADIENT,
 } from "../utils/imageExport";
 import { isCoverAmountEligible, PLAN_COVER_ELIGIBILITY_LAKHS } from "../constants/planCoverEligibility";
 import {
@@ -275,12 +277,12 @@ const BRAND = {
   red: "#c0392b",
   green: "#1a8f5c",
   border: "#e1e5eb",
-  frame: "#0d1c3f",
+  frame: ILLUSTRATION_FRAME_SOLID,
   // Branded illustration frame: deep navy at the top right fading to Ditto
   // teal at the bottom left (same look as the HealthReturns explainer
   // graphics). `frame` above stays the solid fallback colour (used as the
   // image export's canvas background behind the rounded corners).
-  frameGradient: "linear-gradient(200deg, #0b1b3a 0%, #0d2747 38%, #0f4a5c 68%, #13897f 88%, #17a58c 100%)",
+  frameGradient: ILLUSTRATION_FRAME_GRADIENT,
   yearRowBg: "#f8f9fb",
   claimRowBg: "#fffdf5",
   theadBg: "#f0f2f6",

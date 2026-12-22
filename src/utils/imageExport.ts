@@ -16,6 +16,14 @@ declare global {
   }
 }
 
+/**
+ * Branded illustration frame shared by the exported images (Cover Projection
+ * Assist, Porting Assist): deep navy at the top fading to Ditto teal at the
+ * bottom. FRAME_SOLID is the fallback colour / canvas background.
+ */
+export const ILLUSTRATION_FRAME_SOLID = "#0d1c3f";
+export const ILLUSTRATION_FRAME_GRADIENT = "linear-gradient(200deg, #0b1b3a 0%, #0d2747 38%, #0f4a5c 68%, #13897f 88%, #17a58c 100%)";
+
 const HTML2CANVAS_SRC = "https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js";
 let html2canvasLoadPromise: Promise<void> | null = null;
 
