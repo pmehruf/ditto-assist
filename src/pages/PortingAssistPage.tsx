@@ -1985,8 +1985,8 @@ export function PortingImage({
   // ── Member tenure (B5) ─────────────────────────────────────────────────
   const tenureOf = (o: MemberOutcome) =>
     o.result.completedYears === 0
-      ? { since: "New at porting", served: "All waiting periods start fresh" }
-      : { since: titleCase(o.coveredNote), served: `${yearsText(o.result.completedYears)} served by renewal` };
+      ? { since: "New at porting", served: "" }
+      : { since: titleCase(o.coveredNote.replace(/^covered /, "")), served: `${yearsText(o.result.completedYears)} served` };
   const tenureChips = () => (
     <div style={{ padding: "14px 26px 16px", borderTop: `1px solid ${IMG.line}` }}>
       {sectionTitle([], "Member tenure", undefined, <Users size={18} color={IMG.navy} strokeWidth={2.2} style={{ display: "block" }} />)}
@@ -1997,7 +1997,7 @@ export function PortingImage({
             <div key={o.id} style={{ display: "flex", alignItems: "center", gap: 8, border: `1px solid ${IMG.line}`, background: IMG.soft, borderRadius: 8, padding: "5px 10px 8px", maxWidth: "100%" }}>
               <span style={{ fontSize: 14.5, fontWeight: 800, color: IMG.ink }}>{o.label}</span>
               <span style={{ fontSize: 13.5, color: IMG.muted }}>
-                {t.since} · {t.served}
+                {t.served ? `${t.since} · ${t.served}` : t.since}
               </span>
             </div>
           );
