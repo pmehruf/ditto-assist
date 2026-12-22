@@ -1091,7 +1091,7 @@ export function PortingAssistPage({ theme, pedSuggestions = [] }: PortingAssistP
         {card(
           <Calculator className="w-5 h-5" />,
           "3. Cover Calculation",
-          "Split of the new cover into eligible cover and fresh cover",
+          "Split of the porting cover into eligible cover and additional cover",
           <div>
             <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
               {coverBox(
@@ -1102,13 +1102,13 @@ export function PortingAssistPage({ theme, pedSuggestions = [] }: PortingAssistP
                 "Total cover upto which porting benefits are applicable",
               )}
               {coverBox(
-                "Fresh cover",
+                "Additional cover",
                 Number.isFinite(enhancedPreview) ? (enhancedPreview > 0 ? inr(enhancedPreview) : "None") : "—",
                 "Above the eligible cover",
                 "amber",
-                "The part of the new cover above the eligible cover. All waiting periods start fresh on it.",
+                "The part of the porting cover above the eligible cover. All waiting periods start fresh on it.",
               )}
-              {coverBox("New cover", newSiOk ? inr(newSiNum) : "—", "", "blue")}
+              {coverBox("Porting cover", newSiOk ? inr(newSiNum) : "—", "", "blue")}
             </div>
             <div className="mt-4">
               <div className={`h-3 rounded-full overflow-hidden flex ${dark ? "bg-white/[0.08]" : "bg-[#e5eaf1]"}`}>
@@ -1122,7 +1122,7 @@ export function PortingAssistPage({ theme, pedSuggestions = [] }: PortingAssistP
                 </span>
                 <span>
                   <b className={`rounded px-1.5 py-0.5 mr-1.5 tabular-nums ${dark ? "bg-white/[0.08] text-white" : "bg-[#eef1f6] text-stone-800"}`}>{eligibleOk && newSiOk ? `${enhancedPct}%` : "–"}</b>
-                  Fresh cover
+                  Additional cover
                 </span>
               </div>
             </div>
@@ -1418,7 +1418,7 @@ function buildColumns(result: PortingResult, items: WaitingItemResult[], yearNam
   }
   const existingCount = cols.filter((c) => !c.enhanced).length;
   for (const c of cols) {
-    if (c.enhanced) c.title = "Fresh cover";
+    if (c.enhanced) c.title = "Additional cover";
     else if (existingCount > 1 && c.first.kind === "base" && c.first.effectiveFromPolicyYear && c.first.effectiveFromPolicyYear > result.joinedInPolicyYear)
       c.title = `Added ${yearName(c.first.effectiveFromPolicyYear)}`;
     else if (existingCount > 1 && c.first.kind === "bonus") c.title = "Accumulated bonus";
@@ -2062,11 +2062,9 @@ export function PortingImage({
     </div>
   );
   const pct = (amount: number) => `${Math.round((amount / r0.newSumInsured) * 100)}%`;
-  /** The input form's "% covered" chips under the bar. */
-  const pctChip = (colour: string, amount: number, label: string) => (
+  const legendItem = (colour: string, label: string) => (
     <div key={label} style={{ display: "flex", alignItems: "center", gap: 7, fontSize: 13.5, color: IMG.muted }}>
-      <span style={{ width: 9, height: 9, borderRadius: 3, background: colour, display: "inline-block", flexShrink: 0 }} data-h2c-lift="-6" />
-      <span style={{ background: "#eef1f6", color: IMG.ink, fontWeight: 800, borderRadius: 4, padding: "1px 6px 4px", fontVariantNumeric: "tabular-nums" }}>{pct(amount)}</span>
+      <span style={{ width: 9, height: 9, borderRadius: 3, background: colour, display: "inline-block", flexShrink: 0 }} data-h2c-lift="-2" />
       <span>{label}</span>
     </div>
   );
@@ -2084,8 +2082,8 @@ export function PortingImage({
             {bonus > 0 || r0.accruedBonus > 0 ? ` + Accumulated bonus ${formatInr(r0.accruedBonus)}` : ""}
           </span>,
         )}
-        {figure("Fresh cover", r0.enhancedAmount > 0 ? formatInr(r0.enhancedAmount) : "None", COLOURS.enhanced, r0.enhancedAmount > 0 ? "Waiting periods start fresh" : undefined)}
-        {figure("New cover", formatInr(r0.newSumInsured), IMG.navy)}
+        {figure("Additional cover", r0.enhancedAmount > 0 ? formatInr(r0.enhancedAmount) : "None", COLOURS.enhanced, r0.enhancedAmount > 0 ? "Waiting periods start fresh" : undefined)}
+        {figure("Porting cover", formatInr(r0.newSumInsured), IMG.navy)}
       </div>
       <div style={{ marginTop: 16 }}>
         <div style={{ display: "flex", height: 32, borderRadius: 8, overflow: "hidden", background: "#eef1f6" }}>
@@ -2113,16 +2111,16 @@ export function PortingImage({
           ))}
         </div>
         <div style={{ display: "flex", flexWrap: "wrap", gap: "6px 20px", marginTop: 9 }}>
-          {carriedBase > 0 && pctChip(COLOURS.existing, carriedBase, "Base cover")}
-          {carriedBonus > 0 && pctChip(COLOURS.bonus, carriedBonus, "Accumulated bonus")}
-          {r0.enhancedAmount > 0 && pctChip(COLOURS.enhanced, r0.enhancedAmount, "Fresh cover")}
+          {carriedBase > 0 && legendItem(COLOURS.existing, "Base cover")}
+          {carriedBonus > 0 && legendItem(COLOURS.bonus, "Accumulated bonus")}
+          {r0.enhancedAmount > 0 && legendItem(COLOURS.enhanced, "Additional cover")}
         </div>
         {r0.notCarriedAmount > 0 && (
-          <div style={{ fontSize: 13, color: IMG.muted, marginTop: 6 }}>As the new cover is less than the eligible cover, the waiting periods for the remaining {formatInr(r0.notCarriedAmount)} will not carry over.</div>
+          <div style={{ fontSize: 13, color: IMG.muted, marginTop: 6 }}>As the porting cover is less than the eligible cover, the waiting periods for the remaining {formatInr(r0.notCarriedAmount)} will not carry over.</div>
         )}
         {/* A3: owner's line (7 Dec 2026), moved up as the bar's tagline (22 Dec 2026). */}
         <div style={{ fontSize: 13.5, color: IMG.muted, marginTop: 12, paddingLeft: 10, borderLeft: `3px solid ${IMG.headerRule}`, lineHeight: 1.45 }}>
-          Time already served on existing cover is carried forward to the ported plan. Waiting periods on fresh cover, additional cover features like Secure benefit and Unlimited Restoration start fresh.
+          Time already served on existing cover is carried forward to the ported plan. Waiting periods on additional cover, and features like Secure benefit and Unlimited Restoration, start fresh.
         </div>
       </div>
     </div>

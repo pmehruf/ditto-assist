@@ -45,7 +45,7 @@ const moreYears = (years: number) => (years === 1 ? "one more year of waiting pe
 
 /**
  * What one waiting period means for one member, as one or two sentences.
- * The eligible (existing) cover is described first, then the fresh cover.
+ * The eligible (existing) cover is described first, then the additional cover.
  */
 export function itemOutcome(item: WaitingItemResult): string {
   const w = item.waitingYears;
@@ -79,7 +79,7 @@ export function itemOutcome(item: WaitingItemResult): string {
     }
   }
   if (extra.length > 0 && extra.some((r) => r.remainingYears > 0)) {
-    parts.push(`A new ${w}-year waiting period will apply to the fresh cover.`);
+    parts.push(`A new ${w}-year waiting period will apply to the additional cover.`);
   }
   return parts.join(" ");
 }
@@ -111,7 +111,7 @@ function coverParagraphs(r: PortingResult, planNames: string[]): string[] {
   const continuity = "eligible for continuity benefits based on the waiting periods already served under your existing policy";
   if (r.enhancedAmount > 0) {
     out.push(
-      `${under}, with a sum insured of ${formatInr(r.newSumInsured)}, ${formatInr(r.carriedAmount)} will be ${continuity}. The remaining ${formatInr(r.enhancedAmount)} is fresh cover, on which all waiting periods start again.`,
+      `${under}, with a sum insured of ${formatInr(r.newSumInsured)}, ${formatInr(r.carriedAmount)} will be ${continuity}. The remaining ${formatInr(r.enhancedAmount)} is additional cover, on which all waiting periods start again.`,
     );
   } else if (r.notCarriedAmount > 0) {
     out.push(
@@ -132,12 +132,12 @@ function initialSection(members: ExplanationMember[]): string[] {
     const carried = r.initialRows.filter((x) => x.portionKind !== "enhanced");
     if (carried.length && carried.every((x) => x.status === "prior_cover")) {
       return extra > 0
-        ? `It has already been served under your existing policy, so it will not apply again to the eligible cover. It will apply to the fresh cover of ${formatInr(extra)}.`
+        ? `It has already been served under your existing policy, so it will not apply again to the eligible cover. It will apply to the additional cover of ${formatInr(extra)}.`
         : "It has already been served under your existing policy, so it will not apply again.";
     }
     if (carried.some((x) => x.status === "fresh")) return "It will apply to the full cover.";
     return extra > 0
-      ? `Cover started less than a year ago, so the insurer will confirm whether it applies to the eligible cover. It will apply to the fresh cover of ${formatInr(extra)}.`
+      ? `Cover started less than a year ago, so the insurer will confirm whether it applies to the eligible cover. It will apply to the additional cover of ${formatInr(extra)}.`
       : "Cover started less than a year ago, so the insurer will confirm whether it applies.";
   };
   const groups = groupSame(members.map((m) => ({ label: m.label, text: textFor(m.result) })));
