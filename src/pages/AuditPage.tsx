@@ -11,6 +11,7 @@ import { ChangeLogEntry } from "../types/changeLog";
 import { UserProfile } from "../types/user";
 import { formatDisplayTimestamp } from "../utils/timestamps";
 import { translateSourceToLayman } from "../utils/labelTranslation";
+import { countAxisTicks } from "../utils/chartScale";
 import { getMatchTierInfo } from "../utils/matchTier";
 import { getPlanShownName } from "../utils/planDisplayLabel";
 import { CustomSelect } from "../components/CustomSelect";
@@ -226,6 +227,28 @@ export function AuditPage({
     { name: "Needs Clarification", count: tierCounts.needsClarification, color: "#EF4444" },
     { name: "Not a Medical Ailment", count: tierCounts.notMedicalAilment, color: "#10B981" },
   ]), [tierCounts]);
+
+  const auditAxisTicks = countAxisTicks(Math.max(...auditChartData.map((entry) => entry.count)));
+
+  // Bar label: the count, with that category's share of all charted lookups
+  // on a muted line above it (one decimal below 10% so small categories
+  // don't all collapse to "0%" or "1%").
+  const auditChartTotal = auditChartData.reduce((sum, entry) => sum + entry.count, 0);
+  const renderAuditBarLabel = (props: { x?: number | string; y?: number | string; width?: number | string; value?: unknown }) => {
+    const count = Number(props.value ?? 0);
+    const centerX = Number(props.x ?? 0) + Number(props.width ?? 0) / 2;
+    const topY = Number(props.y ?? 0);
+    const share = auditChartTotal > 0 ? (count / auditChartTotal) * 100 : 0;
+    const shareText = `${share > 0 && share < 10 ? share.toFixed(1) : Math.round(share)}%`;
+    return (
+      <text textAnchor="middle" fontFamily="var(--font-sans)" fontWeight="bold">
+        {auditChartTotal > 0 && (
+          <tspan x={centerX} y={topY - 18} fontSize={10} fill={theme === 'dark' ? '#9CA3AF' : '#4B5563'}>{shareText}</tspan>
+        )}
+        <tspan x={centerX} y={topY - 6} fontSize={10} fill={theme === 'dark' ? '#E4E4E7' : '#3F3F46'}>{count}</tspan>
+      </text>
+    );
+  };
 
   const exportAuditCsv = async () => {
     setAuditExporting(true);
@@ -609,10 +632,14 @@ export function AuditPage({
               </div>
             </div>
 
-            {/* Recharts BarChart Container */}
-            <div className="w-full h-56 pt-4 font-sans text-[11px] font-bold">
+            {/* Recharts BarChart Container — grows to fill the card, whose
+                height follows the Filters Card beside it. The absolute inner
+                box keeps the chart's own height from feeding back into the
+                card's height. */}
+            <div className="relative w-full flex-1 min-h-56 font-sans text-[11px] font-bold">
+              <div className="absolute inset-x-0 bottom-0 top-4">
               <ResponsiveContainer width="100%" height="100%">
-                <BarChart data={auditChartData} margin={{ top: 20, right: 10, left: -25, bottom: 5 }}>
+                <BarChart data={auditChartData} margin={{ top: 12, right: 10, left: 0, bottom: 5 }}>
                   <CartesianGrid strokeDasharray="3 3" stroke={theme === 'dark' ? '#1F2937' : '#E5E7EB'} />
                   <XAxis
                     dataKey="name"
@@ -621,6 +648,10 @@ export function AuditPage({
                     tickLine={false}
                   />
                   <YAxis
+                    width="auto"
+                    ticks={auditAxisTicks}
+                    domain={[0, auditAxisTicks[auditAxisTicks.length - 1]]}
+                    interval={0}
                     stroke={theme === 'dark' ? '#9CA3AF' : '#4B5563'}
                     fontSize={10}
                     allowDecimals={false}
@@ -649,13 +680,7 @@ export function AuditPage({
                   <Bar
                     dataKey="count"
                     radius={[4, 4, 0, 0]}
-                    label={{
-                      position: 'top',
-                      fill: theme === 'dark' ? '#E4E4E7' : '#3F3F46',
-                      fontSize: 10,
-                      fontWeight: 'bold',
-                      fontFamily: 'var(--font-sans)'
-                    }}
+                    label={renderAuditBarLabel}
                   >
                     {auditChartData.map((entry, index) => (
                       <Cell key={`cell-${index}`} fill={entry.color} />
@@ -663,6 +688,7 @@ export function AuditPage({
                   </Bar>
                 </BarChart>
               </ResponsiveContainer>
+              </div>
             </div>
           </div>
         </div>
