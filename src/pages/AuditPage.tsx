@@ -11,6 +11,7 @@ import { ChangeLogEntry } from "../types/changeLog";
 import { UserProfile } from "../types/user";
 import { formatDisplayTimestamp } from "../utils/timestamps";
 import { translateSourceToLayman } from "../utils/labelTranslation";
+import { countAxisTicks } from "../utils/chartScale";
 import { getMatchTierInfo } from "../utils/matchTier";
 import { getPlanShownName } from "../utils/planDisplayLabel";
 import { CustomSelect } from "../components/CustomSelect";
@@ -226,6 +227,8 @@ export function AuditPage({
     { name: "Needs Clarification", count: tierCounts.needsClarification, color: "#EF4444" },
     { name: "Not a Medical Ailment", count: tierCounts.notMedicalAilment, color: "#10B981" },
   ]), [tierCounts]);
+
+  const auditAxisTicks = countAxisTicks(Math.max(...auditChartData.map((entry) => entry.count)));
 
   // Bar label: the count, with that category's share of all charted lookups
   // on a muted line above it (one decimal below 10% so small categories
@@ -636,7 +639,7 @@ export function AuditPage({
             <div className="relative w-full flex-1 min-h-56 font-sans text-[11px] font-bold">
               <div className="absolute inset-x-0 bottom-0 top-4">
               <ResponsiveContainer width="100%" height="100%">
-                <BarChart data={auditChartData} margin={{ top: 32, right: 10, left: 0, bottom: 5 }}>
+                <BarChart data={auditChartData} margin={{ top: 12, right: 10, left: 0, bottom: 5 }}>
                   <CartesianGrid strokeDasharray="3 3" stroke={theme === 'dark' ? '#1F2937' : '#E5E7EB'} />
                   <XAxis
                     dataKey="name"
@@ -646,6 +649,9 @@ export function AuditPage({
                   />
                   <YAxis
                     width="auto"
+                    ticks={auditAxisTicks}
+                    domain={[0, auditAxisTicks[auditAxisTicks.length - 1]]}
+                    interval={0}
                     stroke={theme === 'dark' ? '#9CA3AF' : '#4B5563'}
                     fontSize={10}
                     allowDecimals={false}
