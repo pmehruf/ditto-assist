@@ -612,7 +612,7 @@ export function AuditPage({
             {/* Recharts BarChart Container */}
             <div className="w-full h-56 pt-4 font-sans text-[11px] font-bold">
               <ResponsiveContainer width="100%" height="100%">
-                <BarChart data={auditChartData} margin={{ top: 20, right: 10, left: -25, bottom: 5 }}>
+                <BarChart data={auditChartData} margin={{ top: 20, right: 10, left: 0, bottom: 5 }}>
                   <CartesianGrid strokeDasharray="3 3" stroke={theme === 'dark' ? '#1F2937' : '#E5E7EB'} />
                   <XAxis
                     dataKey="name"
@@ -621,6 +621,7 @@ export function AuditPage({
                     tickLine={false}
                   />
                   <YAxis
+                    width="auto"
                     stroke={theme === 'dark' ? '#9CA3AF' : '#4B5563'}
                     fontSize={10}
                     allowDecimals={false}
