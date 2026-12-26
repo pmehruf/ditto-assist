@@ -5,6 +5,7 @@
 
 import { RESULT_LABEL, RESULT_MEANING, RESULT_ROLE, classifyResult, type ResultKind } from "./resultKind";
 import { getSourceInfo } from "./labelTranslation";
+import { LOOKUP_FAILED_MATCH_TYPE } from "./lookupFailure";
 
 /**
  * Single source of truth for how a raw `match_type` (the deterministic
@@ -51,12 +52,16 @@ import { getSourceInfo } from "./labelTranslation";
  *                              INVALID).
  *   Not a Medical Ailment     — the input isn't a diagnosable condition
  *                              (NON_AILMENT).
+ * One more outcome is not a result at all:
+ *   Lookup Failed             — the lookup did not run to an answer because of
+ *                              a system problem (LOOKUP_FAILED, saved from
+ *                              Dec 2026; older failures were saved as FALLBACK).
  */
 
 export type MatchTierLevel = 1 | 2 | 3 | null;
 
 export interface MatchTierInfo {
-  /** Numbered confidence tier, or null for the two non-tiered outcomes. */
+  /** Numbered confidence tier, or null for the outcomes outside the ladder. */
   level: MatchTierLevel;
   /** Short label, identical across every surface — "Direct Match", etc. */
   label: string;
@@ -122,6 +127,16 @@ const TIERS = {
     bgDark: "rgba(148,163,184,0.14)",
     bgLight: "rgba(71,85,105,0.08)",
   },
+  lookupFailed: {
+    level: null as MatchTierLevel,
+    label: "Lookup Failed",
+    levelLabel: "Lookup Failed",
+    icon: "⛔",
+    colorDark: "#94A3B8",
+    colorLight: "#475569",
+    bgDark: "rgba(148,163,184,0.14)",
+    bgLight: "rgba(71,85,105,0.08)",
+  },
 } as const satisfies Record<string, MatchTierInfo>;
 
 export function getMatchTierInfo(matchType: string | null | undefined): MatchTierInfo {
@@ -146,6 +161,8 @@ export function getMatchTierInfo(matchType: string | null | undefined): MatchTie
       return TIERS.needsClarification;
     case "NON_AILMENT":
       return TIERS.notMedicalAilment;
+    case LOOKUP_FAILED_MATCH_TYPE:
+      return TIERS.lookupFailed;
     default:
       // Unrecognized/malformed value — treat conservatively as the lowest
       // confidence tier rather than crashing or showing a raw code.

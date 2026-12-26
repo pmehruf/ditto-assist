@@ -3,6 +3,8 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
+import { LOOKUP_FAILED_SOURCE } from "./lookupFailure";
+
 export function translateMatchTypeToLayman(matchType: string): string {
   if (!matchType) return "Suggested Match";
   const upper = matchType.toUpperCase();
@@ -70,6 +72,9 @@ export interface SourceInfo {
 }
 
 export function getSourceInfo(source: string | null | undefined): SourceInfo {
+  // No answer was produced, so neither the rules nor the AI decided anything.
+  // Still not AI-generated, so the "System Rule" source filter keeps listing it.
+  if (source === LOOKUP_FAILED_SOURCE) return { isSystemRule: true, label: "Lookup Failed" };
   const lower = (source || "").toLowerCase();
   const isAiGenerated = /gemini/.test(lower) || /\bai\b/.test(lower);
   return isAiGenerated
