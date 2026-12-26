@@ -5,6 +5,7 @@
 
 import { and, asc, count, desc, eq, gte, ilike, lte, or, sql } from "drizzle-orm";
 import type { AnyDb } from "../client.js";
+import { LOOKUP_FAILED_MATCH_TYPE } from "../../../utils/lookupFailure.js";
 import { searchHistory, type NewSearchHistoryRow, type SearchHistoryRow } from "../schema.js";
 import { containsPattern, type PaginatedResult, buildPaginatedResult, clampPage } from "../../pagination.js";
 
@@ -28,7 +29,7 @@ export interface SearchHistoryListOptions {
   to?: string;
   /** Matches against userEmail, pedInput, or matchedQuestion (case-insensitive substring) — mirrors AuditPage.tsx's old client-side search. */
   search?: string;
-  /** One of the levelLabel values from src/utils/matchTier.ts's getMatchTierInfo — "Level 1: Direct Match", "Level 2: Category Match", "Level 3: Fallback", "Needs Clarification", "Not a Medical Ailment", or "All"/undefined for no filter. */
+  /** One of the levelLabel values from src/utils/matchTier.ts's getMatchTierInfo — "Level 1: Direct Match", "Level 2: Category Match", "Level 3: Fallback", "Needs Clarification", "Not a Medical Ailment", "Lookup Failed", or "All"/undefined for no filter. */
   statusTier?: string;
   /** "System Rule" | "AI Generated" | "All" — mirrors src/utils/labelTranslation.ts's getSourceInfo. */
   sourceType?: string;
@@ -51,6 +52,7 @@ const TIER_MATCH_TYPES = {
   "Level 2: Category Match": ["P1", "P2", "LIVE_MATCH", "LIVE MATCH"],
   "Needs Clarification": ["ESCALATE", "INVALID"],
   "Not a Medical Ailment": ["NON_AILMENT"],
+  "Lookup Failed": [LOOKUP_FAILED_MATCH_TYPE],
 } as const;
 const ALL_KNOWN_MATCH_TYPES = Object.values(TIER_MATCH_TYPES).flat();
 
@@ -198,7 +200,7 @@ export class SearchHistoryRepository {
   }
 
   /**
-   * One GROUP BY-style aggregate query (five conditional COUNT(*)s) scoped
+   * One GROUP BY-style aggregate query (six conditional COUNT(*)s) scoped
    * by the SAME filters as `listPaginated` (minus paging) — powers the
    * Activity Log's "Match Category Distribution" chart without loading the
    * full filtered result set into Node just to tally it client-side.
@@ -209,6 +211,7 @@ export class SearchHistoryRepository {
     level3: number;
     needsClarification: number;
     notMedicalAilment: number;
+    lookupFailed: number;
   }> {
     const conditions = this.buildConditions(options);
     const where = conditions.length ? and(...conditions) : undefined;
@@ -220,11 +223,12 @@ export class SearchHistoryRepository {
         level3: count(sql`CASE WHEN ${matchTierCondition("Level 3: Fallback")} THEN 1 END`),
         needsClarification: count(sql`CASE WHEN ${matchTierCondition("Needs Clarification")} THEN 1 END`),
         notMedicalAilment: count(sql`CASE WHEN ${matchTierCondition("Not a Medical Ailment")} THEN 1 END`),
+        lookupFailed: count(sql`CASE WHEN ${matchTierCondition("Lookup Failed")} THEN 1 END`),
       })
       .from(searchHistory)
       .where(where);
 
-    return row ?? { level1: 0, level2: 0, level3: 0, needsClarification: 0, notMedicalAilment: 0 };
+    return row ?? { level1: 0, level2: 0, level3: 0, needsClarification: 0, notMedicalAilment: 0, lookupFailed: 0 };
   }
 
   /**

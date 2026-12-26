@@ -14,7 +14,8 @@ import {
 } from "lucide-react";
 import { SpecificIllnessLedgerCard } from "./SpecificIllnessLedgerCard";
 import { MatchOutput, PlanConfig } from "../types.js";
-import { ReportingItem } from "../types/lookup";
+import { LookupResultItem, ReportingItem } from "../types/lookup";
+import { LookupFailureCard } from "./LookupFailureCard";
 import { getLookupResultInfo } from "../utils/matchTier";
 import { PED_BORDER_COLOR, PLAN_INSURER_BORDER_COLOR } from "../utils/planInsurerColors";
 import { getPlanShownName } from "../utils/planDisplayLabel";
@@ -23,20 +24,16 @@ import { DecisionTracePanel } from "./DecisionTracePanel";
 // ─────────────────────────────────────────────
 // Types
 // ─────────────────────────────────────────────
-interface ResultItem {
-  ped: string;
-  result: MatchOutput;
-  source: string;
-}
-
 interface DeclarationAssistantResultsProps {
   theme: string;
   selectedPlan: string;
   lookupPeds: string[];
   isLookupLoading: boolean;
-  lookupResults: ResultItem[];
+  lookupResults: LookupResultItem[];
   onReset: () => void;
   onMapAnotherPed: () => void;
+  onRetry: (item: LookupResultItem) => Promise<void>;
+  onSignIn: () => void;
   setReportingItem: (item: ReportingItem | null) => void;
   setReportingNotes: (notes: string) => void;
   illnessSearchQuery: string;
@@ -181,6 +178,8 @@ export const DeclarationAssistantResults: React.FC<DeclarationAssistantResultsPr
   lookupResults,
   onReset,
   onMapAnotherPed,
+  onRetry,
+  onSignIn,
   setReportingItem,
   setReportingNotes,
   illnessSearchQuery,
@@ -339,7 +338,21 @@ export const DeclarationAssistantResults: React.FC<DeclarationAssistantResultsPr
               </div>
             ) : lookupResults.length > 0 ? (
               <div className="animate-fadeIn flex flex-col gap-2.5">
-                {lookupResults.map(({ ped, result, source }, idx) => {
+                {lookupResults.map((item, idx) => {
+                  if (item.failure) {
+                    return (
+                      <LookupFailureCard
+                        key={idx}
+                        dark={dark}
+                        ped={item.ped}
+                        failure={item.failure}
+                        onRetry={() => onRetry(item)}
+                        onSignIn={onSignIn}
+                        onEdit={onMapAnotherPed}
+                      />
+                    );
+                  }
+                  const { ped, result, source } = item;
                   const siMatch = checkIllnessInPlanSpecificList(ped, selectedPlan);
                   const hasLinkedNarrative = pedHasLinkedNarrative(ped);
                   const isNarrativeExpanded = expandedNarratives[idx] || false;

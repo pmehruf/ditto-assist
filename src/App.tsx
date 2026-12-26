@@ -62,7 +62,6 @@ import {
   PLANS,
   getPlanConfig,
   TOP_PED_DICTIONARY,
-  MatchOutput,
   PlanRestriction,
   PlanPedOverride,
   guessCategoryMap
@@ -100,6 +99,8 @@ import { usePersistentState } from "./hooks/usePersistentState";
 import { useDialog } from "./hooks/useDialog";
 import { downloadCSV } from "./utils/csvExport";
 import { formatCompactTimestamp } from "./utils/timestamps";
+import type { LookupResultItem } from "./types/lookup";
+import { LOOKUP_FAILED_MATCH_TYPE, LOOKUP_FAILED_QUESTION, LOOKUP_FAILED_SOURCE, lookupFailureMessage, readLookupFailure, type LookupFailure } from "./utils/lookupFailure";
 import { ErrorBoundary, TabLoadingFallback } from "./components/ErrorBoundary";
 import { MappingChangeDialogHost } from "./components/MappingChangeDialog";
 import { APP_VIEWPORT_EVENT, getAppViewport, getAppZoom } from "./utils/autoZoom";
@@ -2266,11 +2267,7 @@ export default function App() {
   const [resultsFocusMode, setResultsFocusMode] = useState<boolean>(false);
 
   const [lookupPeds, setLookupPeds] = useState<string[]>([]);
-  const [lookupResults, setLookupResults] = useState<Array<{
-    ped: string;
-    result: MatchOutput;
-    source: string;
-  }>>([]);
+  const [lookupResults, setLookupResults] = useState<LookupResultItem[]>([]);
   const [isLookupLoading, setIsLookupLoading] = useState<boolean>(false);
   const isResultsActive = (resultsFocusMode && lookupResults.length > 0) || isLookupLoading;
 
@@ -2332,7 +2329,12 @@ export default function App() {
     explanation: row.explanation,
   });
 
-  const saveAuditLog = (ped: string, plan: string, result: MatchOutput, source: string) => {
+  const saveAuditLog = (
+    ped: string,
+    plan: string,
+    result: { matched_question: string; match_type: string; explanation: string },
+    source: string
+  ) => {
     // Fire-and-forget: this is telemetry, not something that should block
     // the advisor from seeing their match result if the write fails. The
     // local list is reconciled with the server's canonical row on success;
@@ -2519,6 +2521,36 @@ export default function App() {
   // ==========================================
   // DECLARATION ASSISTANT: MULTI-PED EVALUATION
   // ==========================================
+  // Looks up one condition. Every lookup is decided by the server's
+  // database-backed engine (POST /api/match). A lookup that fails for any
+  // reason comes back as a failure with no declaration question — never as the
+  // plan's "Others" question (see utils/lookupFailure.ts).
+  const lookupOne = async (ped: string, plan: string): Promise<LookupResultItem> => {
+    let failure: LookupFailure | null;
+    try {
+      const response = await fetch("/api/match", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ planName: plan, ped })
+      });
+      const data = await response.json().catch(() => null);
+      failure = readLookupFailure(response, data, plan);
+      if (!failure) {
+        const source = data.source || "Clinical Guidance System AI";
+        saveAuditLog(ped, plan, data, source);
+        return { ped, result: data, source };
+      }
+    } catch {
+      failure = { kind: "offline", planName: plan };
+    }
+    saveAuditLog(ped, plan, {
+      matched_question: LOOKUP_FAILED_QUESTION,
+      match_type: LOOKUP_FAILED_MATCH_TYPE,
+      explanation: lookupFailureMessage(failure),
+    }, LOOKUP_FAILED_SOURCE);
+    return { ped, result: null, source: LOOKUP_FAILED_SOURCE, failure };
+  };
+
   const executeLookupAll = async (peds: string[], plan: string) => {
     if (peds.length === 0) {
       setLookupResults([]);
@@ -2527,56 +2559,26 @@ export default function App() {
     
     // Set loading
     setIsLookupLoading(true);
-    const tempResults: Array<{ ped: string; result: MatchOutput; source: string }> = [];
-    // Every lookup is decided by the server's database-backed engine (POST /api/match); this is only the plan's catch-all
-    // wording for the offline fallback below.
-    const config = planConfigs[plan];
+    const tempResults: LookupResultItem[] = [];
 
     for (const ped of peds) {
       const trimmedPed = ped.trim();
       if (!trimmedPed) continue;
-
-      // Fetch from API
-      try {
-        const response = await fetch("/api/match", {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ planName: plan, ped: trimmedPed })
-        });
-        const data = await response.json().catch(() => ({}));
-        // A refused lookup (rate limit, disabled plan, invalid input, server
-        // error) answers with { error } instead of a match. Send it to the
-        // same fallback as an unreachable server below, carrying the
-        // server's own message, instead of showing it as a result card.
-        if (!response.ok) {
-          throw new Error(typeof data?.error === "string" && data.error ? data.error : `HTTP ${response.status}`);
-        }
-        tempResults.push({
-          ped: trimmedPed,
-          result: data,
-          source: data.source || "Clinical Guidance System AI"
-        });
-        saveAuditLog(trimmedPed, plan, data, data.source || "Clinical Guidance System AI");
-      } catch (e: unknown) {
-        const message = e instanceof Error ? e.message : String(e);
-        const fallbackResult: MatchOutput = {
-          ped_input: trimmedPed,
-          match_type: "FALLBACK" as const,
-          matched_question: config.anyOther,
-          explanation: `Underwriting API offline. System safely routed entry as other conditions: ${message}`
-        };
-        tempResults.push({
-          ped: trimmedPed,
-          result: fallbackResult,
-          source: "Disaster Recovery Local Rules"
-        });
-        saveAuditLog(trimmedPed, plan, fallbackResult, "Disaster Recovery Local Rules");
-      }
+      tempResults.push(await lookupOne(trimmedPed, plan));
     }
 
     setLookupResults(tempResults);
     setIsLookupLoading(false);
     setResultsFocusMode(true);
+  };
+
+  // "Try again" on one failed card: repeats that lookup only and leaves every
+  // other result as it is. Replaces the exact failed entry, so a reset or a new
+  // search in the meantime is never overwritten.
+  const retryLookup = async (item: LookupResultItem) => {
+    if (!item.failure) return;
+    const next = await lookupOne(item.ped, item.failure.planName);
+    setLookupResults((prev) => prev.map((entry) => (entry === item ? next : entry)));
   };
 
   const handleClearLookupFields = () => {
@@ -4820,6 +4822,8 @@ export default function App() {
                 isLookupLoading={isLookupLoading}
                 lookupResults={lookupResults}
                 executeLookupAll={executeLookupAll}
+                retryLookup={retryLookup}
+                onSignIn={handleGoogleSSO}
                 handleClearLookupFields={handleClearLookupFields}
                 handleMapAnotherPed={handleMapAnotherPed}
                 setReportingItem={setReportingItem}

@@ -90,8 +90,12 @@ describe("Declaration Assist client", () => {
   it("treats a refused /api/match response as a failed lookup, not a result", () => {
     const i = app.indexOf('fetch("/api/match"');
     const block = app.slice(i, i + 1500);
-    expect(block).toMatch(/if \(!response\.ok\) \{\s*throw new Error/);
-    expect(block.indexOf("if (!response.ok)")).toBeLessThan(block.indexOf("tempResults.push"));
+    // Updated 26 Dec 2026: a refused response used to be thrown into a
+    // made-up "Others" answer. It is now read as a failure before any result
+    // is returned (behaviour covered in lookupFailure.test.ts).
+    expect(block).toContain("failure = readLookupFailure(response, data, plan);");
+    expect(block).toMatch(/if \(!failure\) \{[\s\S]*?return \{ ped, result: data, source \};/);
+    expect(block.indexOf("readLookupFailure(")).toBeLessThan(block.indexOf("result: data"));
   });
 });
 

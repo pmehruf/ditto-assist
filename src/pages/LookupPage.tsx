@@ -20,8 +20,8 @@ import { PrimaryCtaButton } from "../components/PrimaryCtaButton";
 import { MascotWithFallback } from "../components/mascots/MascotWithFallback";
 import { DeclarationGuideSection } from "../components/DeclarationGuideSection";
 import { DeclarationAssistantResults } from "../components/DeclarationAssistantResults";
-import { MatchOutput, PlanConfig } from "../types.js";
-import { ReportingItem } from "../types/lookup";
+import { PlanConfig } from "../types.js";
+import { LookupResultItem, ReportingItem } from "../types/lookup";
 import { getPlanInsurerColor, hexToRgba, getContrastTextForPlanColor } from "../utils/planInsurerColors";
 import { getPlanDisplayLabel } from "../utils/planDisplayLabel";
 import { buildGroupedSuggestions, withTypedEntry } from "../constants/pedSynonymGroups";
@@ -55,8 +55,10 @@ interface LookupPageProps {
 
   // Lookup execution + results
   isLookupLoading: boolean;
-  lookupResults: Array<{ ped: string; result: MatchOutput; source: string }>;
+  lookupResults: LookupResultItem[];
   executeLookupAll: (peds: string[], plan: string) => void;
+  retryLookup: (item: LookupResultItem) => Promise<void>;
+  onSignIn: () => void;
   handleClearLookupFields: () => void;
   handleMapAnotherPed: () => void;
 
@@ -105,6 +107,8 @@ export function LookupPage({
   isLookupLoading,
   lookupResults,
   executeLookupAll,
+  retryLookup,
+  onSignIn,
   handleClearLookupFields,
   handleMapAnotherPed,
   setReportingItem,
@@ -143,6 +147,8 @@ export function LookupPage({
             lookupResults={lookupResults}
             onReset={handleClearLookupFields}
             onMapAnotherPed={handleMapAnotherPed}
+            onRetry={retryLookup}
+            onSignIn={onSignIn}
             setReportingItem={setReportingItem}
             setReportingNotes={setReportingNotes}
             illnessSearchQuery={illnessSearchQuery}

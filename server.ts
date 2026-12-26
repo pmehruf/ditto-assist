@@ -61,6 +61,8 @@ import { createCategory, createRule, deleteCategory, deleteRule, listCategories,
 import type { UsersRepository } from "./src/server/db/repositories/index.js";
 import { parseListQuery, pickEnumValue } from "./src/server/pagination.js";
 import { normalizeTactId } from "./src/utils/tactId.js";
+import { parseAiLookupReply } from "./src/server/aiLookupReply.js";
+import type { LookupErrorCode } from "./src/utils/lookupFailure.js";
 import { checkMatchInput } from "./src/server/matchInput.js";
 import { secretMatches, isMalformedJsonBodyError, apiRateLimitKey } from "./src/server/httpGuards.js";
 import {
@@ -477,7 +479,7 @@ app.post("/api/match", requireAuth, matchLimiter, async (req, res) => {
     // sent to the AI fallback and saved as a pending AI Memory entry.
     const input = checkMatchInput(req.body);
     if ("error" in input) {
-      return res.status(400).json({ error: input.error });
+      return res.status(400).json({ error: input.error, code: "invalid_input" satisfies LookupErrorCode });
     }
     const { planName, ped } = input;
 
@@ -494,13 +496,12 @@ app.post("/api/match", requireAuth, matchLimiter, async (req, res) => {
     // DB-authored plans (added or edited via the Add/Edit Plan wizard) are
     // the live source of truth — this is what lets a newly-added plan be matched
     // against immediately, with no code change or redeploy.
-    let dbPlan: Awaited<ReturnType<typeof planConfigsRepo.get>>;
-    try {
-      dbPlan = await planConfigsRepo.get(planName);
-      if (dbPlan) config = dbRowToPlanConfig(dbPlan);
-    } catch (err) {
-      console.error("Failed to load DB plan config:", err);
-    }
+    //
+    // A plan row, restriction or plan-specific mapping that fails to LOAD
+    // fails the whole lookup (the catch below): carrying on without it could
+    // return a normal-looking but wrong question.
+    const dbPlan = await planConfigsRepo.get(planName);
+    if (dbPlan) config = dbRowToPlanConfig(dbPlan);
 
     // Plan-Specific Restrictions (2026-08) — DB-driven, applies uniformly
     // whether `config` above resolved from a DB row or the hardcoded seed.
@@ -509,12 +510,8 @@ app.post("/api/match", requireAuth, matchLimiter, async (req, res) => {
     // further down reuse this same `config`) so isCategoryRestrictedForPed/
     // hasActiveRestriction see live restriction data either way.
     if (config) {
-      try {
-        config.restrictions = toPlanRestrictions(await planRestrictionsRepo.listActiveForPlan(planName));
-      } catch (err) {
-        console.error("Failed to load plan restrictions (continuing with none active):", err);
-      }
-      await attachPlanPedOverrides(config, planName, repos);
+      config.restrictions = toPlanRestrictions(await planRestrictionsRepo.listActiveForPlan(planName));
+      config.pedOverrides = toPlanPedOverrides(await repos.planOverrides.listDetailed(planName));
     }
 
     // Server-side enforcement of the Declaration Assistant Control page's
@@ -529,17 +526,19 @@ app.post("/api/match", requireAuth, matchLimiter, async (req, res) => {
         error: dbPlan.disabledNote?.trim()
           ? `This plan is temporarily disabled: ${dbPlan.disabledNote.trim()}`
           : "This plan is temporarily disabled. Please check back later.",
+        code: "plan_disabled" satisfies LookupErrorCode,
+        note: dbPlan.disabledNote?.trim() || undefined,
       });
     }
 
     // A removed plan (Plan Management's Delete action — see schema.ts's
     // plan_configs.removed comment) must be rejected outright.
     if (dbPlan?.removed) {
-      return res.status(400).json({ error: `Insurance plan '${planName}' not supported.` });
+      return res.status(400).json({ error: `Insurance plan '${planName}' not supported.`, code: "plan_unavailable" satisfies LookupErrorCode });
     }
 
     if (!config) {
-      return res.status(400).json({ error: `Insurance plan '${planName}' not supported.` });
+      return res.status(400).json({ error: `Insurance plan '${planName}' not supported.`, code: "plan_unavailable" satisfies LookupErrorCode });
     }
 
     // ── LEVEL 1 ── Deterministic Engine. Highest priority, unchanged.
@@ -561,17 +560,17 @@ app.post("/api/match", requireAuth, matchLimiter, async (req, res) => {
     try {
       cached = await aiMemoryRepo.findCached(normalizedPed, planName, ENGINE_VERSION);
     } catch (err: any) {
-      // A cache failure must never break a lookup — fall through to Gemini.
-      // Called out loudly because the fallback is invisible from the UI: the
-      // advisor still gets an answer, so a broken L2 looks like "working"
-      // while silently re-billing Gemini on every repeat lookup.
+      // The saved answers could not be read, so an approved or rejected
+      // answer may exist that this lookup can't see. Fail it rather than ask
+      // the AI again and show an answer an admin may already have corrected.
       const missingTable = /relation .*ai_memory.* does not exist/i.test(err?.message || "");
       console.error(
         missingTable
-          ? "[AI MEMORY] Table 'ai_memory' is missing — L2 cache is INACTIVE (every lookup will call Gemini and nothing will reach AI Mapping Review). Run: npm run db:migrate"
-          : "[AI MEMORY] Cache read failed (continuing to Gemini):",
+          ? "[AI MEMORY] Table 'ai_memory' is missing — lookups that need the AI step will fail. Run: npm run db:migrate"
+          : "[AI MEMORY] Cache read failed (lookup reported as failed):",
         missingTable ? "" : err
       );
+      throw err;
     }
 
     if (cached && cached.status !== "archived") {
@@ -830,12 +829,7 @@ app.post("/api/match", requireAuth, matchLimiter, async (req, res) => {
       throw lastError || new Error("Failed to get response from Gemini API across models and retries");
     }
 
-    const text = response.text;
-    if (!text) {
-      throw new Error("No response returned from the Gemini API model.");
-    }
-
-    const result = JSON.parse(text);
+    const result = parseAiLookupReply(response.text, config.questions.length);
 
     // Approved architecture (2026-07-29), Governance Rule 2 + point 7:
     // Gemini's classification is temporary and non-authoritative — used
@@ -989,26 +983,11 @@ app.post("/api/match", requireAuth, matchLimiter, async (req, res) => {
 
   } catch (error: any) {
     console.error("Match API Error: ", error);
-    // Secure general fallback matching standard Apps Script logic on failure
-    const planName = req.body.planName || "Optima Secure";
-    const ped = req.body.ped || "";
-    let config: PlanConfig | undefined;
-    try {
-      const dbPlan = await createRepositories(getDb()).planConfigs.get(planName);
-      if (dbPlan) config = dbRowToPlanConfig(dbPlan);
-    } catch {
-      config = undefined; // the database is the thing that failed: use the generic wording below
-    }
-
-    const fallbackOutput: MatchOutput = {
-      match_type: "FALLBACK",
-      ped_input: ped,
-      matched_question: config ? config.anyOther : "Other Medical conditions",
-      explanation: `Live API Failed (${error.message || error}). Treating as unclassified condition.`
-    };
-    return res.json({
-      ...fallbackOutput,
-      source: "Match API Error Fallback"
+    // A failed lookup is reported as a failure, never as the plan's "Others"
+    // question. The technical detail stays in the server log above.
+    return res.status(503).json({
+      error: "The lookup failed because of a system problem. Please try again.",
+      code: "lookup_failed" satisfies LookupErrorCode,
     });
   }
 });

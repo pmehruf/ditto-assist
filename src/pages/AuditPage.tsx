@@ -29,7 +29,7 @@ interface PaginatedListResponse<T> {
   total: number;
   page: number;
   totalPages: number;
-  tierCounts?: { level1: number; level2: number; level3: number; needsClarification: number; notMedicalAilment: number };
+  tierCounts?: { level1: number; level2: number; level3: number; needsClarification: number; notMedicalAilment: number; lookupFailed: number };
 }
 
 /** search_history sortKeys used by this page's User Activity table -> the
@@ -169,7 +169,7 @@ export function AuditPage({
   const [auditTotalPages, setAuditTotalPages] = useState(1);
   const [auditLoading, setAuditLoading] = useState(true);
   const [auditExporting, setAuditExporting] = useState(false);
-  const [tierCounts, setTierCounts] = useState({ level1: 0, level2: 0, level3: 0, needsClarification: 0, notMedicalAilment: 0 });
+  const [tierCounts, setTierCounts] = useState({ level1: 0, level2: 0, level3: 0, needsClarification: 0, notMedicalAilment: 0, lookupFailed: 0 });
 
   const buildAuditParams = (forExport: boolean) => {
     const params = new URLSearchParams({ paginated: "1" });
@@ -226,6 +226,7 @@ export function AuditPage({
     { name: "Level 3: Fallback", count: tierCounts.level3, color: "#8B5CF6" },
     { name: "Needs Clarification", count: tierCounts.needsClarification, color: "#EF4444" },
     { name: "Not a Medical Ailment", count: tierCounts.notMedicalAilment, color: "#10B981" },
+    { name: "Lookup Failed", count: tierCounts.lookupFailed, color: "#94A3B8" },
   ]), [tierCounts]);
 
   const auditAxisTicks = countAxisTicks(Math.max(...auditChartData.map((entry) => entry.count)));
@@ -506,7 +507,7 @@ export function AuditPage({
                 side in one row, same grid-cols-2 pattern as the Start/End
                 Date row below. Status filters by the shared confidence
                 tier taxonomy (src/utils/matchTier.ts): Level 1/2/3, Needs
-                Clarification, or Not a Medical Ailment — same labels as the
+                Clarification, Not a Medical Ailment, or Lookup Failed — same labels as the
                 MAPPING STATUS column and the Match Category Distribution
                 chart above. Source filters by *how* a mapping was produced
                 (System Rule vs AI Generated), matching the SOURCE column
@@ -533,6 +534,7 @@ export function AuditPage({
                     { value: "Level 3: Fallback", label: "Level 3: Fallback" },
                     { value: "Needs Clarification", label: "Needs Clarification" },
                     { value: "Not a Medical Ailment", label: "Not a Medical Ailment" },
+                    { value: "Lookup Failed", label: "Lookup Failed" },
                   ]}
                 />
               </div>
@@ -805,7 +807,7 @@ export function AuditPage({
                               ? "bg-blue-500/15 text-sky-400 border-blue-500/30 font-sans"
                               : tier.level === 3
                                 ? "bg-amber-500/15 text-amber-400 border-amber-500/30 font-sans"
-                                : "bg-stone-500/15 text-stone-400 border-stone-500/30 font-sans";
+                                : `bg-stone-500/15 border-stone-500/30 font-sans ${theme === "dark" ? "text-stone-400" : "text-stone-700"}`;
                         return (
                           <span className={`px-2.5 py-1 rounded-lg text-[10px] font-black uppercase border whitespace-nowrap ${badgeClass}`}>
                             {tier.levelLabel}

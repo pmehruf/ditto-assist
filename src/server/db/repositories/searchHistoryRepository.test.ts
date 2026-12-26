@@ -69,6 +69,16 @@ describe("SearchHistoryRepository", () => {
     expect(rows).toHaveLength(2);
   });
 
+  it("counts and filters failed lookups apart from Fallback", async () => {
+    for (const matchType of ["P0", "FALLBACK", "FALLBACK", "LOOKUP_FAILED", "UNKNOWN_OLD_VALUE"]) await repo.create({ ...baseEntry, matchType });
+
+    expect(await repo.getTierCounts()).toEqual({ level1: 1, level2: 0, level3: 3, needsClarification: 0, notMedicalAilment: 0, lookupFailed: 1 });
+    const failed = await repo.listPaginated({ statusTier: "Lookup Failed" });
+    expect(failed.data.map((r) => r.matchType)).toEqual(["LOOKUP_FAILED"]);
+    const fallback = await repo.listPaginated({ statusTier: "Level 3: Fallback" });
+    expect(fallback.data.map((r) => r.matchType)).not.toContain("LOOKUP_FAILED");
+  });
+
   it("clearAll empties the table", async () => {
     await repo.create(baseEntry);
     await repo.clearAll();
